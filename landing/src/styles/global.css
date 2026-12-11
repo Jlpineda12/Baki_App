@@ -239,8 +239,237 @@
   88% { transform: scaleX(0.62); opacity: 0.78; }
 }
 
+/* Animaciones interactivas al hacer scroll (estilo FWA + spring Baki) */
+#scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  background: linear-gradient(90deg, #6D4AFF 0%, #18A86B 55%, #FF7A3D 100%);
+  z-index: 60;
+  pointer-events: none;
+  transition: width 80ms linear;
+}
+
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(34px) scale(0.97);
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms),
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms);
+  will-change: opacity, transform;
+}
+[data-reveal="left"] {
+  transform: translateX(-38px) scale(0.98);
+}
+[data-reveal="right"] {
+  transform: translateX(38px) scale(0.98);
+}
+[data-reveal="scale"] {
+  transform: translateY(22px) scale(0.91);
+}
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.fwa-card {
+  position: relative;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 280ms ease;
+  transform-style: preserve-3d;
+}
+.fwa-card:hover {
+  box-shadow: 0 22px 46px rgba(24, 25, 32, 0.09);
+}
+
+/* Chupón animado (doble succión suave idéntica a BakiBuddy.tsx) */
+@keyframes baki-suck {
+  0%, 100% { transform: translate(-50%, 0) scale(1); }
+  14% { transform: translate(-50%, 1px) scale(0.92, 1.07); }
+  26% { transform: translate(-50%, 0) scale(1.04, 0.96); }
+  40% { transform: translate(-50%, 1px) scale(0.91, 1.08); }
+  54% { transform: translate(-50%, 0) scale(1); }
+}
+.baki-suck {
+  animation: baki-suck 1.5s ease-in-out infinite;
+}
+
+@keyframes baki-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.baki-spin-slow {
+  animation: baki-spin-slow 14s linear infinite;
+}
+
+/* Marquee continuo de los 10 amigos Baki */
+@keyframes baki-marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.baki-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: baki-marquee 26s linear infinite;
+}
+.baki-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* Partícula efímera de confeti al hacer clic */
+@keyframes fwa-particle {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.3) rotate(var(--rot)); opacity: 0; }
+}
+.fwa-particle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 90;
+  animation: fwa-particle 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Slider XP táctil */
+.baki-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  outline: none;
+  cursor: pointer;
+}
+.baki-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #FF7A3D;
+  border: 4px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(255, 122, 61, 0.4);
+  cursor: grab;
+  transition: transform 140ms ease;
+}
+.baki-range::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+}
+.baki-range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #FF7A3D;
+  border: 4px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(255, 122, 61, 0.4);
+  cursor: grab;
+}
+
+/* Cursor personalizado Baki (solo escritorio con mouse fino, nunca estorba en táctil) */
+@media (pointer: fine) {
+  body.has-baki-cursor,
+  body.has-baki-cursor a,
+  body.has-baki-cursor button,
+  body.has-baki-cursor input[type="range"] {
+    cursor: none !important;
+  }
+}
+
+#baki-cursor-dot,
+#baki-cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 120;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  will-change: transform;
+}
+
+#baki-cursor-dot {
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background-color: #6D4AFF;
+  transition: opacity 220ms ease, width 160ms ease, height 160ms ease, margin 160ms ease, background-color 160ms ease;
+}
+
+#baki-cursor-ring {
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  margin-top: -19px;
+  border-radius: 999px;
+  border: 2px solid rgba(109, 74, 255, 0.55);
+  background-color: rgba(109, 74, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  transition:
+    opacity 220ms ease,
+    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    border-color 200ms ease;
+}
+
+body.cursor-hover #baki-cursor-ring {
+  width: 54px;
+  height: 54px;
+  margin-left: -27px;
+  margin-top: -27px;
+  border-color: #6D4AFF;
+  background-color: rgba(109, 74, 255, 0.14);
+}
+body.cursor-hover #baki-cursor-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  margin-top: -3px;
+  background-color: #18A86B;
+}
+
+body.cursor-baki #baki-cursor-ring {
+  width: 72px;
+  height: 34px;
+  margin-left: -36px;
+  margin-top: -17px;
+  border-color: #6D4AFF;
+  background-color: #6D4AFF;
+}
+body.cursor-baki #baki-cursor-dot {
+  opacity: 0 !important;
+}
+
+body.cursor-down #baki-cursor-ring {
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  margin-top: -15px;
+}
+
+@media (hover: none), (pointer: coarse) {
+  #baki-cursor-dot,
+  #baki-cursor-ring {
+    display: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .baki-float, .baki-hop, .baki-orbit-a, .baki-orbit-b, .baki-steam, .baki-eyes, .baki-wave, .studio-186-bar {
+  .baki-float, .baki-hero-bounce, .baki-dance-left, .baki-dance-right, .baki-bubble-float, .baki-spark, .baki-hop, .baki-orbit-a, .baki-orbit-b, .baki-steam, .baki-eyes, .baki-wave, .studio-186-bar, .baki-suck, .baki-spin-slow, .baki-marquee-track {
     animation: none;
+  }
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }

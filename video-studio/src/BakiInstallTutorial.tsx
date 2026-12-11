@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, Img, interpolate, Series, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Img, interpolate, Series, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { z } from 'zod';
 import { BakiSvg } from './BakiSvg';
 import { DISPLAY_FONT, SANS_FONT, useBakiFonts } from './fonts';
@@ -97,22 +97,63 @@ const TapFinger: React.FC<{ x: number; y: number; startFrame: number; color: str
   );
 };
 
+const ConfettiBurst: React.FC<{ startFrame: number; cx: number; cy: number }> = ({ startFrame, cx, cy }) => {
+  const frame = useCurrentFrame();
+  const rel = frame - startFrame;
+  if (rel < 0 || rel > 42) return null;
+  const palette = ['#6D4AFF', '#18A86B', '#FF7A3D', '#FFCA3A', '#EE428A', '#1B6EF3'];
+  return (
+    <div style={{ position: 'absolute', left: cx, top: cy, pointerEvents: 'none', zIndex: 20 }}>
+      {Array.from({ length: 12 }).map((_, k) => {
+        const angle = (k / 12) * Math.PI * 2 + 0.2;
+        const dist = interpolate(rel, [0, 34], [14, 155 + (k % 3) * 35], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        });
+        const opacity = interpolate(rel, [0, 8, 38], [0, 1, 0], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        });
+        const x = Math.cos(angle) * dist;
+        const y = Math.sin(angle) * dist + rel * 1.1;
+        return (
+          <div
+            key={k}
+            style={{
+              position: 'absolute',
+              left: x,
+              top: y,
+              width: k % 2 === 0 ? 14 : 10,
+              height: k % 2 === 0 ? 14 : 10,
+              borderRadius: k % 2 === 0 ? 7 : 3,
+              backgroundColor: palette[k % palette.length],
+              opacity,
+              transform: `rotate(${rel * 9 + k * 25}deg)`,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
 const PhoneFrame: React.FC<{ isIos: boolean; children: React.ReactNode }> = ({ isIos, children }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const rise = spring({ frame, fps, config: { damping: 18, stiffness: 120 } });
-  const y = interpolate(rise, [0, 1], [34, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const y = interpolate(rise, [0, 1], [38, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const sc = interpolate(rise, [0, 1], [0.95, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
 
   return (
     <div
       style={{
-        width: 580,
-        height: 890,
-        borderRadius: 72,
+        width: 584,
+        height: 894,
+        borderRadius: 74,
         backgroundColor: COLORS.ink,
         padding: 18,
-        boxShadow: '0 28px 64px rgba(24, 25, 32, 0.16)',
-        transform: `translateY(${y}px)`,
+        boxShadow: '0 34px 72px rgba(24, 25, 32, 0.2), 0 0 0 4px rgba(255,255,255,0.65)',
+        transform: `translateY(${y}px) scale(${sc})`,
         position: 'relative',
       }}
     >
@@ -126,22 +167,30 @@ const PhoneFrame: React.FC<{ isIos: boolean; children: React.ReactNode }> = ({ i
           position: 'relative',
         }}
       >
-        {/* Status bar + Notch / Punch hole */}
+        {/* Status bar realista + Notch / Punch hole */}
         <div
           style={{
             height: 54,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: 'space-between',
+            padding: '0 32px',
             position: 'relative',
             zIndex: 5,
           }}
         >
+          <span style={{ fontFamily: SANS_FONT, fontSize: 17, fontWeight: 800, color: COLORS.ink }}>9:41</span>
           {isIos ? (
-            <div style={{ width: 132, height: 30, borderRadius: 15, backgroundColor: COLORS.ink }} />
+            <div style={{ width: 130, height: 30, borderRadius: 15, backgroundColor: COLORS.ink }} />
           ) : (
             <div style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.ink }} />
           )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ width: 14, height: 10, borderRadius: 3, backgroundColor: COLORS.ink }} />
+            <div style={{ width: 26, height: 13, borderRadius: 4, border: `2px solid ${COLORS.ink}`, padding: 2 }}>
+              <div style={{ width: '82%', height: '100%', borderRadius: 1.5, backgroundColor: COLORS.mint }} />
+            </div>
+          </div>
         </div>
         {children}
       </div>
@@ -445,6 +494,7 @@ const Step2SchoolCode: React.FC<{ isIos: boolean }> = ({ isIos }) => {
         </div>
 
         <TapFinger x={272} y={598} startFrame={46} color={COLORS.violet} />
+        <ConfettiBurst startFrame={60} cx={272} cy={410} />
       </div>
     </PhoneFrame>
   );
@@ -742,6 +792,7 @@ const Step4HomeInstalled: React.FC<{ isIos: boolean }> = ({ isIos }) => {
         </div>
 
         {/* Celebración final */}
+        <ConfettiBurst startFrame={14} cx={410} cy={290} />
         <div
           style={{
             borderRadius: 34,
@@ -865,9 +916,16 @@ export const BakiInstallTutorial: React.FC<InstallTutorialProps> = ({ platform }
   const isIos = platform === 'ios';
 
   return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+    <AbsoluteFill
+      style={{
+        background: isIos
+          ? 'radial-gradient(circle at 50% 18%, #F4F0FF 0%, #FAF8F5 68%)'
+          : 'radial-gradient(circle at 50% 18%, #EBFBF3 0%, #FAF8F5 68%)',
+      }}
+    >
+      <Audio src={staticFile(isIos ? 'audio/ios-audio.mp3' : 'audio/android-audio.mp3')} />
       <Series>
-        <Series.Sequence durationInFrames={75}>
+        <Series.Sequence durationInFrames={90}>
           <HookScene isIos={isIos} />
         </Series.Sequence>
         <Series.Sequence durationInFrames={90}>
@@ -880,7 +938,7 @@ export const BakiInstallTutorial: React.FC<InstallTutorialProps> = ({ platform }
             <Step2SchoolCode isIos={isIos} />
           </StepShell>
         </Series.Sequence>
-        <Series.Sequence durationInFrames={105}>
+        <Series.Sequence durationInFrames={114}>
           <StepShell
             isIos={isIos}
             stepIndex={2}
@@ -889,7 +947,7 @@ export const BakiInstallTutorial: React.FC<InstallTutorialProps> = ({ platform }
             <Step3InstallAction isIos={isIos} />
           </StepShell>
         </Series.Sequence>
-        <Series.Sequence durationInFrames={90}>
+        <Series.Sequence durationInFrames={96}>
           <StepShell isIos={isIos} stepIndex={3} headline="4. ¡Listo en tu pantalla de inicio!">
             <Step4HomeInstalled isIos={isIos} />
           </StepShell>

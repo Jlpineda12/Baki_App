@@ -7,7 +7,7 @@ export const RemotionRoot: React.FC = () => {
     <Composition
       id="BakiInstallTutorial"
       component={BakiInstallTutorial}
-      durationInFrames={450}
+      durationInFrames={480}
       fps={30}
       width={1080}
       height={1350}

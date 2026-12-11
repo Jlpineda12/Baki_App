@@ -28,7 +28,64 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="theme-color" content="#6D4AFF" />
   </head>
-  <body class="min-h-screen bg-canvas text-ink antialiased selection:bg-violet-soft selection:text-violet">
+  <body class="min-h-screen overflow-x-clip bg-canvas text-ink antialiased selection:bg-violet-soft selection:text-violet">
+    <div id="baki-cursor-ring" aria-hidden="true"></div>
+    <div id="baki-cursor-dot" aria-hidden="true"></div>
     <slot />
+    <script>
+      if (window.matchMedia('(pointer: fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const dot = document.getElementById('baki-cursor-dot');
+        const ring = document.getElementById('baki-cursor-ring');
+        let mx = -100, my = -100, rx = -100, ry = -100, visible = false;
+
+        document.addEventListener('pointermove', (e) => {
+          mx = e.clientX;
+          my = e.clientY;
+          if (!visible) {
+            visible = true;
+            rx = mx;
+            ry = my;
+            document.body.classList.add('has-baki-cursor');
+            if (dot) dot.style.opacity = '1';
+            if (ring) ring.style.opacity = '1';
+          }
+          if (dot) dot.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
+
+          const target = e.target instanceof Element ? e.target : null;
+          const overVideo = Boolean(target?.closest('video'));
+          if (overVideo) {
+            if (dot) dot.style.opacity = '0';
+            if (ring) ring.style.opacity = '0';
+            document.body.classList.remove('has-baki-cursor');
+            return;
+          }
+          document.body.classList.add('has-baki-cursor');
+          if (dot) dot.style.opacity = '1';
+          if (ring) ring.style.opacity = '1';
+
+          const isBaki = Boolean(target?.closest('[data-hop-btn]'));
+          const isInteractive = Boolean(target?.closest('a, button, summary, input[type="range"]'));
+          document.body.classList.toggle('cursor-baki', isBaki);
+          document.body.classList.toggle('cursor-hover', !isBaki && isInteractive);
+          if (ring) ring.textContent = isBaki ? '¡Hola!' : '';
+        });
+
+        document.addEventListener('pointerdown', () => document.body.classList.add('cursor-down'));
+        document.addEventListener('pointerup', () => document.body.classList.remove('cursor-down'));
+        document.addEventListener('pointerleave', () => {
+          visible = false;
+          if (dot) dot.style.opacity = '0';
+          if (ring) ring.style.opacity = '0';
+        });
+
+        function follow() {
+          rx += (mx - rx) * 0.16;
+          ry += (my - ry) * 0.16;
+          if (ring) ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+          requestAnimationFrame(follow);
+        }
+        requestAnimationFrame(follow);
+      }
+    </script>
   </body>
 </html>
