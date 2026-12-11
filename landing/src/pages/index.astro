@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import BakiWordmark from '@/components/BakiWordmark.astro';
+import Studio186Badge from '@/components/Studio186Badge.astro';
 import BakiChar from '@/components/BakiChar.astro';
 import InstallGuide from '@/components/InstallGuide.astro';
 import { APP_URL, BAKI_CAST } from '@/lib/bakiCatalog';
@@ -389,9 +390,7 @@ const stages = [
   <footer class="border-t border-hairline bg-white">
     <div class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-5 py-8 sm:flex-row">
       <BakiWordmark height={28} />
-      <p class="text-sm font-bold text-ink-3">
-        Baki · Hecho por <span class="text-ink">186</span>
-      </p>
+      <Studio186Badge />
       <div class="flex items-center gap-6 text-sm font-extrabold text-ink-2">
         <a href="#instalar" class="transition hover:text-violet">Video tutorial</a>
         <a href="/privacidad" class="transition hover:text-violet">Privacidad</a>

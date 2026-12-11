@@ -1,0 +1,42 @@
+---
+interface Props {
+  compact?: boolean;
+}
+const { compact = false } = Astro.props;
+---
+
+<a
+  href="https://jlpineda12.github.io/186/"
+  target="_blank"
+  rel="noopener noreferrer"
+  aria-label="Hecho por 186 — estudio multimedia"
+  class="studio-186-link group inline-flex items-center gap-2.5 rounded-2xl border border-hairline bg-canvas-warm px-3 py-1.5 transition hover:border-[#0b0b0b] hover:bg-[#0b0b0b]"
+>
+  <span class:list={['font-extrabold text-ink-3 transition group-hover:text-[#efede6]/75', compact ? 'text-xs' : 'text-xs sm:text-sm']}>
+    Hecho por
+  </span>
+  <span class="studio-186-chip relative inline-flex flex-col items-center justify-center rounded-xl bg-[#0b0b0b] px-2.5 pt-1 pb-1.5 leading-none transition group-hover:bg-[#161616]">
+    <span
+      class="glitch-186 font-sans text-[17px] font-black tracking-[-0.07em] text-[#efede6]"
+      data-text="186"
+    >
+      186
+    </span>
+    <span class="studio-186-bar mt-0.5 block h-[3px] w-full rounded-full bg-[#d4ff3a]"></span>
+  </span>
+</a>
+
+<script>
+  // Pulso periódico del efecto glitch oficial de 186 (fiel a Jlpineda12/186)
+  const marks = document.querySelectorAll<HTMLElement>('.glitch-186');
+  const trigger = (el: HTMLElement) => {
+    el.classList.remove('is-glitching');
+    void el.offsetWidth;
+    el.classList.add('is-glitching');
+    setTimeout(() => el.classList.remove('is-glitching'), 460);
+  };
+  marks.forEach((el) => {
+    el.closest('.studio-186-link')?.addEventListener('pointerenter', () => trigger(el));
+    setInterval(() => trigger(el), 4600);
+  });
+</script>

@@ -763,8 +763,34 @@ const Step4HomeInstalled: React.FC<{ isIos: boolean }> = ({ isIos }) => {
             <div style={{ fontFamily: SANS_FONT, fontSize: 21, fontWeight: 800, color: COLORS.mint, marginTop: 4 }}>
               Sin tiendas · No vence nunca
             </div>
-            <div style={{ fontFamily: SANS_FONT, fontSize: 18, fontWeight: 600, color: COLORS.ink2, marginTop: 4 }}>
-              Abre en pantalla completa · Hecho por 186
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+              <span style={{ fontFamily: SANS_FONT, fontSize: 17, fontWeight: 700, color: COLORS.ink2 }}>
+                Hecho por
+              </span>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  backgroundColor: '#0b0b0b',
+                  borderRadius: 10,
+                  padding: '4px 10px 6px',
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: SANS_FONT,
+                    fontSize: 19,
+                    fontWeight: 900,
+                    letterSpacing: -1,
+                    color: '#efede6',
+                    lineHeight: 1,
+                  }}
+                >
+                  186
+                </span>
+                <span style={{ width: '100%', height: 3, backgroundColor: '#d4ff3a', borderRadius: 2, marginTop: 3 }} />
+              </span>
             </div>
           </div>
         </div>

@@ -145,8 +145,70 @@
   animation: baki-blink 4.2s ease-in-out infinite;
 }
 
+/* Animación oficial del logotipo 186 (chromatic glitch + barra lima #d4ff3a) */
+.glitch-186 {
+  display: inline-block;
+  position: relative;
+}
+.glitch-186::before,
+.glitch-186::after {
+  content: attr(data-text);
+  pointer-events: none;
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+}
+.glitch-186::before {
+  color: #00f0ff;
+  mix-blend-mode: screen;
+}
+.glitch-186::after {
+  color: #ff2e93;
+  mix-blend-mode: screen;
+}
+.glitch-186.is-glitching::before {
+  opacity: 0.92;
+  animation: 420ms steps(2, end) both glitch-186-a;
+}
+.glitch-186.is-glitching::after {
+  opacity: 0.92;
+  animation: 420ms steps(2, end) both glitch-186-b;
+}
+.glitch-186.is-glitching {
+  animation: 420ms steps(2, end) both glitch-186-jolt;
+}
+@keyframes glitch-186-a {
+  0% { clip-path: inset(0 0 55%); transform: translate(-0.06em, 0.02em); }
+  25% { clip-path: inset(40% 0 20%); transform: translate(0.05em, -0.03em); }
+  50% { clip-path: inset(10% 0 70%); transform: translate(-0.08em, 0); }
+  75% { clip-path: inset(65% 0 0); transform: translate(0.03em, 0.04em); }
+  100% { clip-path: inset(0); opacity: 0; transform: translate(0); }
+}
+@keyframes glitch-186-b {
+  0% { clip-path: inset(50% 0 0); transform: translate(0.07em, -0.02em); }
+  25% { clip-path: inset(0 0 60%); transform: translate(-0.05em, 0.03em); }
+  50% { clip-path: inset(70% 0 5%); transform: translate(0.06em, 0.01em); }
+  75% { clip-path: inset(20% 0 45%); transform: translate(-0.04em, -0.04em); }
+  100% { clip-path: inset(0); opacity: 0; transform: translate(0); }
+}
+@keyframes glitch-186-jolt {
+  0%, 100% { transform: none; }
+  25% { transform: translate(0.02em) skew(-6deg); }
+  50% { transform: translate(-0.02em) skew(4deg); }
+  75% { transform: translate(0.01em); }
+}
+
+.studio-186-bar {
+  transform-origin: left center;
+  animation: bar-186-pulse 3.6s ease-in-out infinite;
+}
+@keyframes bar-186-pulse {
+  0%, 78%, 100% { transform: scaleX(1); opacity: 1; }
+  88% { transform: scaleX(0.62); opacity: 0.78; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .baki-float, .baki-hop, .baki-orbit-a, .baki-orbit-b, .baki-steam, .baki-eyes, .baki-wave {
+  .baki-float, .baki-hop, .baki-orbit-a, .baki-orbit-b, .baki-steam, .baki-eyes, .baki-wave, .studio-186-bar {
     animation: none;
   }
 }
