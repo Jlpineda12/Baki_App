@@ -56,14 +56,30 @@ import { findMission, parseHistory, roleplayTurn } from './services/roleplay.js'
 
 const PORT = Number(process.env.PORT ?? 4000);
 
-function setCorsHeaders(res: ServerResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+function setCorsHeaders(req: IncomingMessage, res: ServerResponse) {
+  const allowedOrigin = (process.env.ALLOWED_ORIGIN || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+  const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin.replace(/\/+$/, '') : '';
+  if (allowedOrigin && process.env.NODE_ENV === 'production') {
+    if (reqOrigin && reqOrigin === allowedOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      res.setHeader('Vary', 'Origin');
+    }
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-App-Key');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
 }
 
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown) {
-  setCorsHeaders(res);
   res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(payload));
 }
@@ -143,6 +159,7 @@ const PWA_INDEX = join(PWA_DIR, 'index.html');
 
 const STATIC_MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.mjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -174,7 +191,12 @@ async function tryServePwa(req: IncomingMessage, res: ServerResponse, pathname: 
   if ((req.method !== 'GET' && req.method !== 'HEAD') || pathname.startsWith('/api/')) return false;
   if (!existsSync(PWA_INDEX)) return false;
 
-  const cleanPath = decodeURIComponent(pathname).replace(/^\/+/, '');
+  let cleanPath: string;
+  try {
+    cleanPath = decodeURIComponent(pathname).replace(/^\/+/, '');
+  } catch {
+    return false;
+  }
   let target = cleanPath ? resolve(PWA_DIR, cleanPath) : PWA_INDEX;
   // Evita directory traversal fuera de PWA_DIR
   if (target !== PWA_DIR && !target.startsWith(PWA_DIR + sep)) return false;
@@ -211,11 +233,11 @@ async function tryServePwa(req: IncomingMessage, res: ServerResponse, pathname: 
   }
 }
 
-const schoolVerifyLimiter = new RateLimiter(15);
+const schoolVerifyLimiter = new RateLimiter(10);
 
 const server = createServer(async (req, res) => {
   try {
-    setCorsHeaders(res);
+    setCorsHeaders(req, res);
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
       res.end();
@@ -258,10 +280,11 @@ const server = createServer(async (req, res) => {
       }
       const expected = process.env.SCHOOL_ACCESS_CODE?.trim() ?? '';
       if (!expected) {
+        // Nunca entregar APP_ACCESS_KEY sin un SCHOOL_ACCESS_CODE verificado.
         sendJson(res, 200, {
           ok: true,
           schoolName: process.env.SCHOOL_NAME?.trim() || '',
-          appKey: process.env.APP_ACCESS_KEY?.trim() || '',
+          appKey: '',
         });
         return;
       }
@@ -468,7 +491,7 @@ const server = createServer(async (req, res) => {
       }
       try {
         const audio = await synthesizeSpeech(text, { locale: body.locale, style: body.style, pitch: body.pitch, rate: body.rate });
-        setCorsHeaders(res);
+        setCorsHeaders(req, res);
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'private, max-age=86400' });
         res.end(audio);
       } catch (err) {
@@ -736,9 +759,9 @@ if (process.env.NODE_ENV !== 'test') {
   if (!process.env.APP_ACCESS_KEY) {
     console.warn('[Baki API] Aviso: APP_ACCESS_KEY vacía; cualquiera en tu red puede usar el servidor.');
   }
-  server.listen(PORT, () => {
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `[Baki API] Session Orchestrator listening on http://localhost:${PORT}`
+      `[Baki API] Listening on http://0.0.0.0:${PORT}`
     );
   });
 }

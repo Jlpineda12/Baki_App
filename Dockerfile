@@ -24,7 +24,7 @@ RUN npm ci --no-audit --no-fund
 
 COPY packages/shared packages/shared
 COPY apps/mobile apps/mobile
-RUN npm run build:pwa
+RUN NODE_OPTIONS=--max-old-space-size=1536 npm run build:pwa
 
 # Etapa 2: imagen final liviana (API de IA + ffmpeg + PWA estática en el mismo origen HTTPS)
 FROM node:22-slim

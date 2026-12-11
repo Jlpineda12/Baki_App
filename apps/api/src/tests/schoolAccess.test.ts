@@ -29,12 +29,25 @@ describe('Acceso privado del colegio (/api/school/*)', () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  it('indica required=false cuando no hay SCHOOL_ACCESS_CODE configurado', async () => {
+  it('indica required=false y nunca filtra APP_ACCESS_KEY cuando no hay SCHOOL_ACCESS_CODE configurado', async () => {
     delete process.env.SCHOOL_ACCESS_CODE;
+    process.env.APP_ACCESS_KEY = 'must-never-leak';
     const res = await fetch(`${baseUrl}/api/school/status`);
     assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(res.headers.get('x-frame-options'), 'DENY');
     const data = (await res.json()) as { required: boolean };
     assert.equal(data.required, false);
+
+    const verifyRes = await fetch(`${baseUrl}/api/school/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: '' }),
+    });
+    assert.equal(verifyRes.status, 200);
+    const verifyData = (await verifyRes.json()) as { ok: boolean; appKey: string };
+    assert.equal(verifyData.ok, true);
+    assert.equal(verifyData.appKey, '');
   });
 
   it('rechaza código incorrecto (403) y entrega appKey solo con el código correcto del colegio', async () => {

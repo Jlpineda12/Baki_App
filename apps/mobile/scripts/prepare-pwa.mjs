@@ -21,6 +21,7 @@ if (existsSync(pubDir)) {
 let html = readFileSync(htmlPath, 'utf8');
 
 const pwaHead = `
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#6D4AFF" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />

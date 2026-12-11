@@ -1,9 +1,8 @@
-# Solo el backend entra a la imagen (ver Dockerfile).
+# Excluir secretos, caches, builds locales y proyectos nativos iOS/Android del contexto Docker.
 **/node_modules
 **/._*
 **/.DS_Store
 .git
-.claude
 .expo
 **/.env
 **/.env.*
@@ -11,6 +10,8 @@
 docs
 supabase
 *.html
-apps/mobile/*
-!apps/mobile/package.json
+apps/mobile/dist
+apps/mobile/web-build
+apps/mobile/ios
+apps/mobile/android
 **/*.test.ts
