@@ -12,6 +12,12 @@ import { BakiBuddy, BakiMiniShape } from './BakiBuddy';
 import { BrandWordmark } from './BrandMark';
 import { FlatIcon, type FlatIconName } from './FlatIcons';
 import { AnimatedNumber, haptic, PressableScale } from './motion';
+import {
+  measureNodeInWindow,
+  notifyTutorialTargetsChanged,
+  registerTutorialTarget,
+  type TutorialTargetId,
+} from './tutorialTargets';
 
 function DrawerRow({
   icon,
@@ -482,10 +488,20 @@ const TABS: Array<{
 export function TabBar() {
   const { tab, setTab, screen, pet } = useGame();
   const [width, setWidth] = useState(0);
+  const tabRefs = useRef<Partial<Record<TabId, View | null>>>({});
   const activeIndex = screen.name === 'tabs' ? TABS.findIndex((t) => t.id === tab) : -1;
   const activeTabMeta = TABS[activeIndex] ?? TABS[0]!;
   const x = useRef(new Animated.Value(0)).current;
   const itemW = width / TABS.length;
+
+  useEffect(() => {
+    const cleanups = TABS.map((t) =>
+      registerTutorialTarget(`tab:${t.id}` as TutorialTargetId, () => measureNodeInWindow(tabRefs.current[t.id])),
+    );
+    return () => {
+      cleanups.forEach((fn) => fn());
+    };
+  }, []);
 
   useEffect(() => {
     if (activeIndex < 0 || !itemW) return;
@@ -498,7 +514,13 @@ export function TabBar() {
   }, [activeIndex, itemW, x]);
 
   const content = (
-    <View style={styles.tabRow} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View
+      style={styles.tabRow}
+      onLayout={(e) => {
+        setWidth(e.nativeEvent.layout.width);
+        notifyTutorialTargetsChanged();
+      }}
+    >
       {itemW > 0 && activeIndex >= 0 ? (
         <Animated.View
           style={[
@@ -514,40 +536,48 @@ export function TabBar() {
       {TABS.map((t) => {
         const active = screen.name === 'tabs' && tab === t.id;
         return (
-          <PressableScale
+          <View
             key={t.id}
-            accessibilityRole="tab"
-            accessibilityLabel={t.label}
-            hapticKind="select"
-            scaleTo={0.9}
-            onPress={() => setTab(t.id)}
+            ref={(node) => {
+              tabRefs.current[t.id] = node;
+            }}
+            collapsable={false}
             style={styles.tab}
           >
-            <View style={styles.tabInner}>
-              {t.id === 'pet' ? (
-                <BakiMiniShape
-                  shapeId={pet.bakiShape ?? 'chocoramo'}
-                  color={active ? pet.bodyColor : THEME.ink3}
-                  size={25}
-                />
-              ) : (
-                <FlatIcon
-                  name={t.icon}
-                  size={23}
-                  color={active ? t.activeColor : THEME.ink3}
-                />
-              )}
-              <Text
-                style={[
-                  styles.tabLabel,
-                  active && { color: t.activeColor, fontWeight: '800' },
-                ]}
-                numberOfLines={1}
-              >
-                {t.id === 'pet' ? displayPetName(pet.name) : t.label}
-              </Text>
-            </View>
-          </PressableScale>
+            <PressableScale
+              accessibilityRole="tab"
+              accessibilityLabel={t.label}
+              hapticKind="select"
+              scaleTo={0.9}
+              onPress={() => setTab(t.id)}
+              style={styles.tabPressable}
+            >
+              <View style={styles.tabInner}>
+                {t.id === 'pet' ? (
+                  <BakiMiniShape
+                    shapeId={pet.bakiShape ?? 'chocoramo'}
+                    color={active ? pet.bodyColor : THEME.ink3}
+                    size={25}
+                  />
+                ) : (
+                  <FlatIcon
+                    name={t.icon}
+                    size={23}
+                    color={active ? t.activeColor : THEME.ink3}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    active && { color: t.activeColor, fontWeight: '800' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {t.id === 'pet' ? displayPetName(pet.name) : t.label}
+                </Text>
+              </View>
+            </PressableScale>
+          </View>
         );
       })}
     </View>
@@ -978,6 +1008,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
   },
   tab: { flex: 1 },
+  tabPressable: { width: '100%' },
   tabInner: { alignItems: 'center', gap: 3, paddingVertical: 7 },
   tabLabel: {
     fontSize: 11,

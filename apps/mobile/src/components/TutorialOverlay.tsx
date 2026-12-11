@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../i18n';
 import { useGame, type TabId } from '../context/GameContext';
@@ -8,6 +8,12 @@ import { playSfx } from '../services/sfx';
 import { FONTS, PASTEL, RADIUS, THEME } from '../theme/colors';
 import { BakiBuddy } from './BakiBuddy';
 import { haptic } from './motion';
+import {
+  measureTutorialTarget,
+  subscribeTutorialTargets,
+  type TargetRect,
+  type TutorialTargetId,
+} from './tutorialTargets';
 
 const NATIVE = Platform.OS !== 'web';
 
@@ -15,11 +21,10 @@ interface TourStep {
   title: string;
   body: string;
   tab?: TabId;
+  spotLabel?: string;
   quiz?: { q: string; options: string[]; answer: number; praise: string };
   cta?: string;
 }
-
-const TAB_ORDER: TabId[] = ['home', 'daily', 'practice', 'pet'];
 
 const STEPS: TourStep[] = [
   {
@@ -30,11 +35,13 @@ const STEPS: TourStep[] = [
     title: 'Tu ruta diaria',
     body: 'Aquí ves tu sesión de 5 minutos, tu semana de racha y tus monedas. Practica un poco cada día para mantenerla encendida.',
     tab: 'home',
+    spotLabel: 'Hoy',
   },
   {
     title: 'Una isla por día',
     body: 'Cada isla reúne vocabulario, listening, reading, speaking y un reto final. La siguiente abre mañana para avanzar sin saturarte.',
     tab: 'practice',
+    spotLabel: 'Islas',
   },
   {
     title: 'Mini reto rápido',
@@ -48,17 +55,19 @@ const STEPS: TourStep[] = [
   },
   {
     title: 'Habla y te escucho',
-    body: 'Toca el micrófono y habla en inglés. Recibirás puntuación de pronunciación, fluidez y consejos claros para mejorar.',
+    body: 'Dentro de cada isla toca el micrófono y habla en inglés. Recibirás puntuación de pronunciación, fluidez y consejos claros para mejorar.',
     tab: 'practice',
+    spotLabel: 'Islas',
   },
   {
     title: 'El Cofre Diario',
     body: 'Cada día llegan palabras y expresiones nuevas con su quiz y práctica de voz. Guarda tus favoritas en tu álbum.',
     tab: 'daily',
+    spotLabel: 'Cofre',
   },
   {
     title: 'Tu estudio Baki',
-    body: 'Elige entre 10 formas de pastelería, colores flat, ojos, accesorios y fondos con textura. Cuanto más practiques, más evoluciono.',
+    body: 'Personaliza los colores de tu compañero y desbloquea accesorios conforme crece de etapa en etapa con tu práctica.',
     tab: 'pet',
   },
   {
@@ -69,25 +78,58 @@ const STEPS: TourStep[] = [
 ];
 
 /**
- * Guía interactiva de Baki (100% flat, sin emojis, sin subtítulos antes de títulos).
+ * Guía interactiva de Baki con medición real de coordenadas de cada botón
+ * (se alinea con precisión en cualquier tamaño de teléfono, tablet o navegador).
  */
 export function TutorialOverlay() {
   const { progress, finishTutorial, setTab, openScreen, pet, petStage } = useGame();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
+  const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
   const enter = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
   const visible = progress.onboarded && progress.tutorialDone === false;
   const step = STEPS[i]!;
   const petName = displayPetName(pet.name);
 
+  // Reinicia al primer paso cada vez que se vuelve a abrir "Ver guía rápida".
+  useEffect(() => {
+    if (visible) {
+      setI(0);
+      setPicked(null);
+    }
+  }, [visible]);
+
+  const refreshTarget = useCallback(async () => {
+    if (!visible || !step.tab) {
+      setTargetRect(null);
+      return;
+    }
+    const rect = await measureTutorialTarget(`tab:${step.tab}` as TutorialTargetId);
+    setTargetRect(rect);
+  }, [visible, step.tab]);
+
   useEffect(() => {
     if (!visible) return;
     enter.setValue(0);
     Animated.spring(enter, { toValue: 1, useNativeDriver: NATIVE, speed: 14, bounciness: 8 }).start();
     if (step.tab) setTab(step.tab);
-  }, [i, visible]);
+    void refreshTarget();
+    const t1 = setTimeout(() => void refreshTarget(), 90);
+    const t2 = setTimeout(() => void refreshTarget(), 260);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [i, visible, step.tab, width, height, refreshTarget]);
+
+  useEffect(() => {
+    if (!visible) return;
+    return subscribeTutorialTargets(() => {
+      void refreshTarget();
+    });
+  }, [visible, refreshTarget]);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -122,25 +164,66 @@ export function TutorialOverlay() {
     finishTutorial();
   };
 
-  const tabIdx = step.tab ? TAB_ORDER.indexOf(step.tab) : -1;
-  const barW = Math.min(width, 460) - 24;
-  const barLeft = (width - barW) / 2;
+  // Reserva espacio exacto arriba del botón señalado para que la tarjeta nunca lo tape.
+  const spotCenterX = targetRect ? targetRect.x + targetRect.width / 2 : 0;
+  const badgeW = 92;
+  const badgeLeft = targetRect ? Math.max(12, Math.min(width - badgeW - 12, spotCenterX - badgeW / 2)) : 0;
+  const cardBottomPad = targetRect ? Math.max(116, Math.round(height - targetRect.y + 44)) : 48;
+  const spotLabel = step.tab === 'pet' ? petName : step.spotLabel;
 
   return (
     <Modal transparent visible animationType="fade" onRequestClose={skip}>
-      <View style={styles.backdrop}>
-        {tabIdx >= 0 ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.spot,
-              {
-                left: barLeft + (barW / 4) * tabIdx + barW / 8 - 42,
-                opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }),
-                transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.08] }) }],
-              },
-            ]}
-          />
+      <View style={[styles.backdrop, { paddingBottom: cardBottomPad }]}>
+        {targetRect ? (
+          <>
+            {/* Etiqueta flotante con flecha exacta sobre el botón real */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.pointerWrap,
+                {
+                  left: badgeLeft,
+                  top: Math.max(8, targetRect.y - 38),
+                  width: badgeW,
+                  transform: [
+                    {
+                      translateY: pulse.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <View style={styles.pointerPill}>
+                <Text style={styles.pointerText} numberOfLines={1}>
+                  {spotLabel}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.pointerCaret,
+                  {
+                    marginLeft: Math.max(12, Math.min(badgeW - 22, spotCenterX - badgeLeft - 6)),
+                  },
+                ]}
+              />
+            </Animated.View>
+
+            {/* Anillo exacto alrededor del botón medido en pantalla */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.spot,
+                {
+                  left: targetRect.x - 4,
+                  top: targetRect.y - 3,
+                  width: targetRect.width + 8,
+                  height: targetRect.height + 6,
+                  opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }),
+                  transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1.04] }) }],
+                },
+              ]}
+            />
+          </>
         ) : null}
 
         <Animated.View
@@ -237,17 +320,42 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     alignItems: 'center',
     padding: 16,
-    paddingBottom: 112,
+  },
+  pointerWrap: {
+    position: 'absolute',
+    alignItems: 'flex-start',
+  },
+  pointerPill: {
+    width: '100%',
+    backgroundColor: '#FFCA3A',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    alignItems: 'center',
+  },
+  pointerText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#181920',
+  },
+  pointerCaret: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 7,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: '#FFCA3A',
+    marginTop: -1,
   },
   spot: {
     position: 'absolute',
-    bottom: 20,
-    width: 84,
-    height: 62,
-    borderRadius: 22,
+    borderRadius: 20,
     borderWidth: 3.5,
     borderColor: '#FFCA3A',
-    backgroundColor: 'rgba(255,202,58,0.18)',
+    backgroundColor: 'rgba(255,202,58,0.16)',
   },
   card: {
     width: '100%',

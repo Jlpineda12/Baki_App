@@ -16,10 +16,6 @@ services:
         value: "20"
       - key: RATE_LIMIT_PER_MIN
         value: "180"
-      # Mientras pruebas sin código del colegio, ALLOW_OPEN_API=1 permite arrancar sin APP_ACCESS_KEY.
-      # Cuando actives el código del colegio, pon SCHOOL_ACCESS_CODE + APP_ACCESS_KEY y borra ALLOW_OPEN_API.
-      - key: ALLOW_OPEN_API
-        value: "1"
       - key: SCHOOL_ACCESS_CODE
         sync: false
       - key: SCHOOL_NAME
