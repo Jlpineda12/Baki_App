@@ -32,6 +32,7 @@ const RING = MIC + 22;
 export function RecorderPanel({
   locale,
   targetSeconds,
+  maxSeconds,
   onResult,
   hint = 'Toca el micrófono y habla en inglés',
   onRecordingChange,
@@ -39,6 +40,8 @@ export function RecorderPanel({
 }: {
   locale: SupportedLocale;
   targetSeconds?: number;
+  /** Límite máximo de grabación en segundos para proteger cuota de IA y evitar audios accidentales. */
+  maxSeconds?: number;
   onResult: (out: RecorderOutput) => void;
   hint?: string;
   onRecordingChange?: (recording: boolean) => void;
@@ -50,6 +53,7 @@ export function RecorderPanel({
   const [typed, setTyped] = useState('');
   const [typing, setTyping] = useState(false);
   const [silentNotice, setSilentNotice] = useState(false);
+  const hardMaxSec = maxSeconds ?? Math.min(90, Math.max(35, (targetSeconds ?? 60) + 15));
 
   useEffect(() => {
     onRecordingChange?.(capture.state === 'recording');
@@ -59,18 +63,29 @@ export function RecorderPanel({
   const recording = capture.state === 'recording';
   const processing = capture.state === 'processing';
 
+  const finishRecording = async () => {
+    haptic('medium');
+    const res = await capture.stop();
+    if (res.silent) {
+      haptic('error');
+      setSilentNotice(true);
+      return;
+    }
+    setSilentNotice(false);
+    onResult({ ...res, typed: false });
+  };
+
+  // Auto-detiene la grabación al alcanzar el límite máximo para que nunca se desperdicie cuota ni se pierda el audio.
+  useEffect(() => {
+    if (recording && capture.elapsedMs >= hardMaxSec * 1000) {
+      void finishRecording();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording, capture.elapsedMs, hardMaxSec]);
+
   const toggle = async () => {
     if (recording) {
-      haptic('medium');
-      const res = await capture.stop();
-      if (res.silent) {
-        // Sin voz: no se pasa un resultado vacío (o inventado); se pide repetir.
-        haptic('error');
-        setSilentNotice(true);
-        return;
-      }
-      setSilentNotice(false);
-      onResult({ ...res, typed: false });
+      await finishRecording();
     } else {
       setSilentNotice(false);
       const ok = await capture.start();

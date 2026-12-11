@@ -98,9 +98,26 @@ function coachProvider(): 'gemini' | 'anthropic' | 'local' {
   return 'local';
 }
 
-/** Límites por IP y minuto: las rutas de IA cuestan dinero, las demás son baratas. */
+/** Límites por IP y minuto + techo diario global para proteger presupuesto de IA en colegios. */
 const aiLimiter = new RateLimiter(Number(process.env.RATE_LIMIT_AI_PER_MIN) || 30);
 const generalLimiter = new RateLimiter(Number(process.env.RATE_LIMIT_PER_MIN) || 240);
+const DAILY_AI_BUDGET = Math.max(100, Number(process.env.DAILY_AI_BUDGET) || 1800);
+const MAX_AUDIO_SECONDS = Math.max(30, Number(process.env.MAX_AUDIO_SECONDS) || 95);
+let dailyAiBucket = { day: new Date().toISOString().slice(0, 10), used: 0 };
+
+function getDailyAiUsage() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (dailyAiBucket.day !== today) dailyAiBucket = { day: today, used: 0 };
+  return dailyAiBucket;
+}
+
+function consumeDailyAiBudget(cost = 1): boolean {
+  const b = getDailyAiUsage();
+  if (b.used + cost > DAILY_AI_BUDGET) return false;
+  b.used += cost;
+  return true;
+}
+
 const AI_ROUTES = new Set([
   '/api/speech/transcribe',
   '/api/speech/review',
@@ -215,8 +232,11 @@ async function tryServePwa(req: IncomingMessage, res: ServerResponse, pathname: 
     const ext = extname(target).toLowerCase();
     const isImmutable = target.includes(`${sep}_expo${sep}static${sep}`);
     const cache =
-      ext === '.html' || target.endsWith(`${sep}sw.js`) || target.endsWith(`${sep}manifest.json`)
-        ? 'no-cache, must-revalidate'
+      ext === '.html' ||
+      target.endsWith(`${sep}sw.js`) ||
+      target.endsWith(`${sep}manifest.json`) ||
+      target.endsWith(`${sep}version.json`)
+        ? 'no-store, no-cache, must-revalidate'
         : isImmutable
           ? 'public, max-age=31536000, immutable'
           : 'public, max-age=86400';
@@ -253,10 +273,13 @@ const server = createServer(async (req, res) => {
 
     // 1. Health check
     if (req.method === 'GET' && url.pathname === '/api/health') {
+      const budget = getDailyAiUsage();
       sendJson(res, 200, {
         status: 'ok',
         service: 'baki-api',
         version: '1.0.0',
+        dailyAiUsed: budget.used,
+        dailyAiBudget: DAILY_AI_BUDGET,
         timestamp: new Date().toISOString(),
       });
       return;
@@ -551,9 +574,17 @@ const server = createServer(async (req, res) => {
           `[Baki API] audio ${levels.durationSec.toFixed(1)} s · pico ${levels.peakDb} dB · medio ${levels.rmsDb} dB · voz ${levels.voicedSec} s` +
             (lastDir ? ` · guardado en ${lastDir}` : '')
         );
+        if (levels.durationSec > MAX_AUDIO_SECONDS) {
+          sendJson(res, 413, { error: `audio_too_long_max_${MAX_AUDIO_SECONDS}s` });
+          return;
+        }
         if (!hasUsableSpeech(levels)) {
           // Audio vacío o casi mudo: no se manda a la IA (inventaría un texto).
           sendJson(res, 200, { transcript: '', confidence: null, durationSec: levels.durationSec, pronunciation: null, provider, silent: true, levels });
+          return;
+        }
+        if (!consumeDailyAiBudget(1)) {
+          sendJson(res, 429, { error: 'daily_budget_reached' });
           return;
         }
         // Grabaciones bajas (teléfono lejos): se sube el volumen para no perder las últimas palabras.
@@ -696,9 +727,13 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // 9. Práctica libre: feedback de Writing / Speaking (Claude si está activo, motor local si no o si falla)
+    // 9. Práctica libre: feedback de Writing / Speaking (IA si está activa y hay presupuesto; motor local si no)
     if (req.method === 'POST' && url.pathname === '/api/coach/feedback') {
       const request = parseCoachRequest(await readJsonBody<unknown>(req));
+      if (!consumeDailyAiBudget(1)) {
+        sendJson(res, 200, buildLocalFeedback(request));
+        return;
+      }
       if (isGeminiCoachEnabled()) {
         try {
           sendJson(res, 200, await generateGeminiFeedback(request));

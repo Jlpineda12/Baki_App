@@ -74,7 +74,7 @@ export function buildSsml(text: string, opts: TtsOptions = {}, forcedVoice?: str
   const voice = forcedVoice ?? resolveAzureVoice(locale, opts.character);
   const style: TtsStyle = STYLES.has(opts.style as TtsStyle) ? (opts.style as TtsStyle) : 'cheerful';
   const rate = percent(opts.rate ?? 1, 0.6, 1.5);
-  const escaped = escapeXml(text.slice(0, 800));
+  const escaped = escapeXml(text.slice(0, 500));
 
   if (EXPRESSIVE_VOICES.has(voice)) {
     // Voces clásicas expresivas aceptan mstts:express-as y ajuste suave de tono (±10%).
@@ -97,7 +97,9 @@ export function buildSsml(text: string, opts: TtsOptions = {}, forcedVoice?: str
 }
 
 const cache = new Map<string, Buffer>();
-const CACHE_MAX = 350;
+// Caché ampliada (2000 frases ≈ 24 MB): en un colegio casi todos repiten las mismas 72 islas,
+// reduciendo hasta ~85% el consumo real de la API de voz.
+const CACHE_MAX = 2000;
 
 async function requestAzureMp3(ssml: string): Promise<Response> {
   return fetch(`https://${process.env.AZURE_SPEECH_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {

@@ -58,7 +58,7 @@ const heroBakis = [
     </h1>
 
     <p class="mx-auto mt-4 max-w-lg text-base font-semibold leading-relaxed text-ink-2 sm:text-lg">
-      Islas guiadas sin scroll infinito, pronunciación real con IA y 10 compañeros que crecen contigo cada día.
+      Diseño amigable paso a paso, calificación de pronunciación con IA y 10 compañeros que crecen contigo cada día.
     </p>
 
     <div class="pointer-events-auto mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-3.5">
@@ -161,9 +161,9 @@ const heroBakis = [
         bodies.push({
           el,
           x: ax,
-          y: Math.max(sz * 0.55, ay - 28),
-          vx: (Math.random() - 0.5) * 1.4,
-          vy: (Math.random() - 0.5) * 1.4,
+          y: ay,
+          vx: 0,
+          vy: 0,
           dx,
           dy,
           mx,
@@ -171,7 +171,7 @@ const heroBakis = [
           phase: i * 0.92,
           r: sz * 0.45,
           size: sz,
-          rot: (i % 2 === 0 ? -1 : 1) * (4 + (i % 3) * 2),
+          rot: (i % 2 === 0 ? -1 : 1) * 3,
           vrot: 0,
           dragged: false,
         });
@@ -246,11 +246,11 @@ const heroBakis = [
     });
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const BOUNCE = 0.72;
+    const BOUNCE = 0.64;
     let t = 0;
 
     function step() {
-      t += 0.022;
+      t += 0.015;
       const arenaRect = arena!.getBoundingClientRect();
       W = arenaRect.width || W;
       H = arenaRect.height || H;
@@ -276,35 +276,36 @@ const heroBakis = [
         b.r = sz * 0.45;
 
         if (!b.dragged) {
-          // Fuerza magnética de empuje cuando el cursor pasa cerca
+          // Fuerza magnética suave cuando el cursor pasa cerca
           if (pointer.inside && !activeDrag && !reducedMotion) {
             const dx = b.x - pointer.x;
             const dy = b.y - pointer.y;
             const dist = Math.hypot(dx, dy);
-            const pushRadius = b.r + 74;
+            const pushRadius = b.r + 68;
             if (dist > 0.1 && dist < pushRadius) {
-              const strength = (1 - dist / pushRadius) * 1.55;
-              b.vx += (dx / dist) * strength + pointer.vx * 0.04;
-              b.vy += (dy / dist) * strength + pointer.vy * 0.04;
-              b.vrot += (dx / dist) * 0.7;
+              const ease = (1 - dist / pushRadius);
+              const strength = ease * ease * 1.65;
+              b.vx += (dx / dist) * strength + pointer.vx * 0.03;
+              b.vy += (dy / dist) * strength + pointer.vy * 0.03;
+              b.vrot += (dx / dist) * 0.45;
             }
           }
 
-          // Retorno flotante súper suave hacia su zona alrededor del titular + respiración orgánica
+          // Flotación limpia, serena y fluida en órbita suave alrededor del texto central
           const { ax, ay } = getAnchor(b);
-          const floatX = ax + Math.cos(t * 0.85 + b.phase) * 10;
-          const floatY = ay + Math.sin(t * 1.15 + b.phase) * 12;
-          b.vx += (floatX - b.x) * 0.0042;
-          b.vy += (floatY - b.y) * 0.0042;
+          const floatX = ax + Math.cos(t * 0.72 + b.phase) * 7;
+          const floatY = ay + Math.sin(t * 1.05 + b.phase) * 10;
+          b.vx += (floatX - b.x) * 0.0065;
+          b.vy += (floatY - b.y) * 0.0065;
 
-          b.vx *= 0.955;
-          b.vy *= 0.955;
+          b.vx *= 0.925;
+          b.vy *= 0.925;
           b.x += b.vx;
           b.y += b.vy;
           b.rot += b.vrot;
-          b.vrot *= 0.93;
-          const targetRot = Math.sin(t + b.phase) * 5;
-          b.rot += (targetRot - b.rot) * 0.04;
+          b.vrot *= 0.88;
+          const targetRot = Math.sin(t * 0.9 + b.phase) * 3.5;
+          b.rot += (targetRot - b.rot) * 0.06;
 
           // Rebote elástico contra el escudo invisible del texto central
           if (shield) {
@@ -400,13 +401,13 @@ const heroBakis = [
         }
       }
 
-      // Render 2D nítido en píxeles enteros (cero scale > 1 => cero pixelado)
+      // Render subpíxel ultra-suave sin escalar (1.0x nativo => 60fps sedosos y cero pixelado)
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i]!;
-        const px = Math.round(b.x - b.size / 2);
-        const py = Math.round(b.y - b.size / 2);
-        const rot = Math.max(-28, Math.min(28, b.rot)).toFixed(1);
-        b.el.style.transform = `translate(${px}px, ${py}px) rotate(${rot}deg)`;
+        const px = (b.x - b.size / 2).toFixed(2);
+        const py = (b.y - b.size / 2).toFixed(2);
+        const rot = Math.max(-24, Math.min(24, b.rot)).toFixed(2);
+        b.el.style.transform = `translate3d(${px}px, ${py}px, 0) rotate(${rot}deg)`;
       }
 
       requestAnimationFrame(step);

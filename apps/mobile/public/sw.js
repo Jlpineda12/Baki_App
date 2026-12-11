@@ -1,11 +1,13 @@
-// Service Worker minimalista de Baki PWA:
-// - Permite instalar Baki como app nativa en iPhone y Android sin vencimiento.
-// - Nunca cachea llamadas `/api/*` (IA, voz y validación del colegio siempre van en vivo).
-const CACHE = 'baki-pwa-v1';
+// Service Worker de Baki PWA con actualización automática en iPhone, Android y escritorio:
+// - Cada despliegue estampa un BUILD_ID único en CACHE para invalidar versiones viejas al instante.
+// - Nunca cachea `/api/*` ni `/version.json` ni `index.html` (siempre pide la versión más reciente a red).
+const CACHE = 'baki-pwa-__BAKI_BUILD_ID__';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/manifest.json', '/icons/icon-192.png'])));
+  event.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(['/manifest.json', '/icons/icon-192.png'])).catch(() => undefined),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -17,11 +19,26 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname === '/version.json' || url.pathname === '/sw.js') return;
+
+  // Navegación HTML siempre fresh desde la red para que iOS/Android reciban despliegues nuevos al abrir la app.
+  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(new Request(request, { cache: 'no-store' })).catch(() => caches.match(request)),
+    );
+    return;
+  }
+
   event.respondWith(
     fetch(request).catch(() => caches.match(request)),
   );

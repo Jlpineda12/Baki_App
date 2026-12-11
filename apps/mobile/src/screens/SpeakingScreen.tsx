@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
 import { AiThinking } from '../components/AiThinking';
@@ -24,8 +24,11 @@ import { Badge, Button, Card, Chip, Eyebrow, ScreenHeader, ui, type IconName } f
 import { playAudioUrl } from '../hooks/useSpeechCapture';
 import { getCoachFeedback } from '../services/coach';
 import { applyReview } from '../services/transcribe';
-import { sayEnglish } from '../services/neuralTts';
+import { sayEnglish, stopAllAudio } from '../services/neuralTts';
 import { THEME, TYPE } from '../theme/colors';
+
+/** Máximo de intentos evaluados con IA por tema/frase: protege cuota de APIs y guarda siempre el mayor puntaje. */
+const MAX_SPEAKING_ATTEMPTS = 3;
 
 type Mode = 'topic' | 'readaloud';
 
@@ -64,7 +67,11 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
   const [loading, setLoading] = useState(false);
   const [recorderKey, setRecorderKey] = useState(0);
   const [reviewing, setReviewing] = useState(false);
+  const [attemptsUsed, setAttemptsUsed] = useState(0);
+  const [bestScore, setBestScore] = useState<number | null>(null);
   const attemptRef = useRef(0);
+
+  useEffect(() => () => stopAllAudio(), []);
 
   const say = (t: string) => sayEnglish(t, locale);
   const fluency = useMemo(
@@ -73,6 +80,7 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
   );
 
   const reset = () => {
+    stopAllAudio();
     attemptRef.current += 1;
     setReviewing(false);
     setRecording(null);
@@ -82,16 +90,22 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
   };
 
   const nextTopic = () => {
+    stopAllAudio();
     const sameLevel = SPEAKING_TOPICS.filter((t) => t.level === topic.level);
     const pool = sameLevel.length > 1 ? sameLevel : SPEAKING_TOPICS;
     const next = pool[(pool.indexOf(topic) + 1) % pool.length]!;
     setTopic(next);
     setQuestion(next.promptEn);
+    setAttemptsUsed(0);
+    setBestScore(null);
     reset();
   };
 
+  const canTryAgain = attemptsUsed < MAX_SPEAKING_ATTEMPTS;
+
   const analyze = async () => {
     if (!recording || loading) return;
+    stopAllAudio();
     setLoading(true);
     let fb: CoachFeedback;
     try {
@@ -102,7 +116,6 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
         text: transcript.trim(),
         targetWords: topic.targetWords,
         minWords: Math.round(topic.suggestedSeconds * 1.2),
-        // Solo hay métricas acústicas reales si se grabó con el micrófono.
         audio: recording.typed ? undefined : recording.metrics,
         pronunciation: recording.typed ? null : recording.pronunciation,
       });
@@ -110,13 +123,18 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
       setLoading(false);
       return;
     }
+    const nextAttempts = attemptsUsed + 1;
+    const topScore = bestScore === null ? fb.overallScore : Math.max(bestScore, fb.overallScore);
+    setAttemptsUsed(nextAttempts);
+    setBestScore(topScore);
     setFeedback(fb);
     setLoading(false);
+    // Siempre guarda el mejor puntaje alcanzado (nunca baja la nota del estudiante).
     completeActivity({
       kind: 'speaking',
       title: topic.title,
       refId: topic.id,
-      score: fb.overallScore,
+      score: topScore,
       speakingSec: recording.typed ? 0 : recording.metrics.voicedMs / 1000,
     });
   };
@@ -126,7 +144,19 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
       <Reveal index={0}>
         <Card>
           <View style={ui.rowBetween}>
-            <Badge label={`Tema · ${topic.level}`} color={THEME.red} bg="#FFF0F3" icon="chatbubbles" />
+            <View style={[ui.row, { flexWrap: 'wrap' }]}>
+              <Badge label={`Tema · ${topic.level}`} color={THEME.red} bg="#FFF0F3" icon="chatbubbles" />
+              <Badge
+                label={
+                  bestScore !== null
+                    ? `Mejor: ${bestScore}% · ${attemptsUsed}/${MAX_SPEAKING_ATTEMPTS}`
+                    : `Intentos: ${attemptsUsed}/${MAX_SPEAKING_ATTEMPTS}`
+                }
+                color={bestScore !== null ? THEME.green : THEME.violet}
+                bg={bestScore !== null ? '#EAF8EF' : '#F3F0FF'}
+                icon={bestScore !== null ? 'trophy' : 'mic'}
+              />
+            </View>
             {embedded ? null : <Button label="Otro tema" small variant="secondary" icon="shuffle" onPress={nextTopic} />}
           </View>
           <Text style={TYPE.title1}>{topic.title}</Text>
@@ -176,7 +206,8 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
               key={recorderKey}
               locale={locale}
               targetSeconds={topic.suggestedSeconds}
-              hint={`Habla unos ${topic.suggestedSeconds} segundos`}
+              maxSeconds={Math.min(90, topic.suggestedSeconds + 15)}
+              hint={`Habla unos ${topic.suggestedSeconds} segundos (intento ${Math.min(attemptsUsed + 1, MAX_SPEAKING_ATTEMPTS)} de ${MAX_SPEAKING_ATTEMPTS})`}
               onResult={(out) => {
                 const attempt = ++attemptRef.current;
                 setRecording(out);
@@ -268,9 +299,38 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
       {feedback ? (
         <>
           <FeedbackView feedback={feedback} onSpeak={say} />
+          {bestScore !== null ? (
+            <Card tone="green" style={{ paddingVertical: 12 }}>
+              <View style={ui.rowBetween}>
+                <Text style={[TYPE.callout, { fontWeight: '700', color: THEME.ink }]}>
+                  Mejor puntaje guardado: {bestScore}%
+                </Text>
+                <Badge
+                  label={`${attemptsUsed}/${MAX_SPEAKING_ATTEMPTS} intentos`}
+                  color={canTryAgain ? THEME.violet : THEME.green}
+                  bg="#FFFFFF"
+                />
+              </View>
+              {!canTryAgain ? (
+                <Text style={TYPE.footnote}>
+                  Completaste tus {MAX_SPEAKING_ATTEMPTS} intentos en este tema y guardamos tu puntaje más alto.
+                </Text>
+              ) : null}
+            </Card>
+          ) : null}
           <View style={ui.row}>
-            <Button label="Otra vez" variant="secondary" icon="refresh" onPress={reset} style={{ flex: 1 }} />
-            {feedback.followUpQuestion ? (
+            {canTryAgain ? (
+              <Button
+                label={`Intentar mejorar (${MAX_SPEAKING_ATTEMPTS - attemptsUsed} rest.)`}
+                variant="secondary"
+                icon="refresh"
+                onPress={reset}
+                style={{ flex: 1 }}
+              />
+            ) : !embedded ? (
+              <Button label="Probar otro tema" variant="secondary" icon="shuffle" onPress={nextTopic} style={{ flex: 1 }} />
+            ) : null}
+            {feedback.followUpQuestion && canTryAgain ? (
               <Button
                 label="Siguiente pregunta"
                 icon="chatbubble-ellipses"
@@ -313,8 +373,12 @@ function ReadAloudPractice() {
   const attemptRef = useRef(0);
   const [noTranscript, setNoTranscript] = useState(false);
   const [attempts, setAttempts] = useState<number[]>([]);
+  const [phraseTries, setPhraseTries] = useState(0);
+  const [phraseBest, setPhraseBest] = useState<number | null>(null);
   const [rewarded, setRewarded] = useState(false);
   const sentence = sentences.length ? sentences[idx % sentences.length]! : 'I practise English a little every day.';
+
+  useEffect(() => () => stopAllAudio(), []);
 
   const onResult = (out: RecorderOutput) => {
     const attempt = ++attemptRef.current;
@@ -333,15 +397,18 @@ function ReadAloudPractice() {
     setNoTranscript(false);
     const r = alignWords(sentence, out.transcript);
     setResult(r);
-    // Con Azure, el puntaje es la pronunciación real medida en el audio; si no, la coincidencia de palabras.
-    const next = [...attempts, out.pronunciation ? out.pronunciation.pronScore : r.accuracy];
+    const currentScore = out.pronunciation ? out.pronunciation.pronScore : r.accuracy;
+    const bestForPhrase = phraseBest === null ? currentScore : Math.max(phraseBest, currentScore);
+    setPhraseBest(bestForPhrase);
+    setPhraseTries((n) => n + 1);
+    const next = [...attempts, bestForPhrase];
     setAttempts(next);
     if (next.length >= 3 && !rewarded) {
       setRewarded(true);
       completeActivity({
         kind: 'speaking',
         title: 'Pronunciación: lectura en voz alta',
-        score: Math.round(next.reduce((a, b) => a + b, 0) / next.length),
+        score: Math.max(...next),
         speakingSec: next.length * 4,
       });
     }
@@ -369,11 +436,26 @@ function ReadAloudPractice() {
         </Card>
       </Reveal>
       <Card>
-        <RecorderPanel key={idx} locale={locale} hint="Lee la frase en voz alta" onResult={onResult} referenceText={sentence} />
+        {phraseTries < MAX_SPEAKING_ATTEMPTS ? (
+          <RecorderPanel
+            key={`${idx}-${phraseTries}`}
+            locale={locale}
+            maxSeconds={25}
+            hint={`Lee la frase en voz alta (intento ${phraseTries + 1} de ${MAX_SPEAKING_ATTEMPTS})`}
+            onResult={onResult}
+            referenceText={sentence}
+          />
+        ) : (
+          <View style={{ gap: 10, alignItems: 'center', paddingVertical: 8 }}>
+            <Badge label={`Mejor puntaje en esta frase: ${phraseBest ?? 0}%`} color={THEME.green} bg="#EAF8EF" icon="trophy" />
+            <Text style={[TYPE.footnote, { textAlign: 'center' }]}>
+              Ya usaste tus {MAX_SPEAKING_ATTEMPTS} intentos en esta frase. Continúa con la siguiente para seguir sumando.
+            </Text>
+          </View>
+        )}
         {noTranscript ? (
           <Text style={TYPE.footnote}>
-            Tu audio se grabó, pero el servidor de IA no está disponible. Revisa la conexión o la configuración del servidor
-            (ver README) para puntuar la pronunciación.
+            Tu audio se grabó, pero el servicio de evaluación está temporalmente ocupado. Inténtalo de nuevo en unos segundos.
           </Text>
         ) : null}
       </Card>
@@ -391,9 +473,12 @@ function ReadAloudPractice() {
                 small
                 icon="arrow-forward"
                 onPress={() => {
+                  stopAllAudio();
                   setIdx((i) => i + 1);
                   setResult(null);
                   setPron(null);
+                  setPhraseTries(0);
+                  setPhraseBest(null);
                   setReviewing(false);
                   attemptRef.current += 1;
                 }}
