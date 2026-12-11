@@ -441,15 +441,17 @@ const STAGE_VISUAL: Record<
     eyeBoost: number;
     useOriginForm: boolean;
     pacifier: boolean;
+    backwardCap: boolean;
+    wiseBeard: boolean;
     warmSparks: boolean;
     masterSparks: boolean;
   }
 > = {
-  egg: { scale: 0.72, eyeBoost: 1.08, useOriginForm: true, pacifier: false, warmSparks: false, masterSparks: false },
-  baby: { scale: 0.77, eyeBoost: 1.12, useOriginForm: false, pacifier: true, warmSparks: false, masterSparks: false },
-  kid: { scale: 0.88, eyeBoost: 1.05, useOriginForm: false, pacifier: false, warmSparks: true, masterSparks: false },
-  teen: { scale: 0.98, eyeBoost: 1.0, useOriginForm: false, pacifier: false, warmSparks: false, masterSparks: false },
-  adult: { scale: 1.06, eyeBoost: 1.0, useOriginForm: false, pacifier: false, warmSparks: false, masterSparks: true },
+  egg: { scale: 0.72, eyeBoost: 1.08, useOriginForm: true, pacifier: false, backwardCap: false, wiseBeard: false, warmSparks: false, masterSparks: false },
+  baby: { scale: 0.77, eyeBoost: 1.12, useOriginForm: false, pacifier: true, backwardCap: false, wiseBeard: false, warmSparks: false, masterSparks: false },
+  kid: { scale: 0.88, eyeBoost: 1.05, useOriginForm: false, pacifier: false, backwardCap: false, wiseBeard: false, warmSparks: true, masterSparks: false },
+  teen: { scale: 0.98, eyeBoost: 1.0, useOriginForm: false, pacifier: false, backwardCap: true, wiseBeard: false, warmSparks: false, masterSparks: false },
+  adult: { scale: 1.06, eyeBoost: 1.0, useOriginForm: false, pacifier: false, backwardCap: false, wiseBeard: true, warmSparks: false, masterSparks: true },
 };
 
 /**
@@ -659,7 +661,10 @@ export function BakiBuddy({
   const bodyDetails = useOrigin ? origin.details ?? [] : shape.details ?? [];
   const bodyExtra = useOrigin ? undefined : shape.extraPath;
   const bodyExtraStroke = useOrigin ? false : Boolean(shape.extraStroke);
-  const showSteam = useOrigin ? false : Boolean(shape.hasSteam);
+  const wearsCap = Boolean(stageMeta?.backwardCap && accessory === 'none');
+  const wearsBeard = Boolean(stageMeta?.wiseBeard);
+  // Sin vapor en etapa Origen ni cuando lleva la gorra puesta (cubre la parte superior)
+  const showSteam = useOrigin || wearsCap ? false : Boolean(shape.hasSteam);
   const bodyTilt = useOrigin ? origin.tilt : shape.tilt;
 
   const clipId = `bakiClip-${shape.id}-${useOrigin ? 'o' : 'f'}-${palette.id}-${size}`;
@@ -742,6 +747,26 @@ export function BakiBuddy({
           ) : null}
 
           <G transform={`rotate(${bodyTilt} 60 60)`}>
+
+            {/* Gorra street hacia atrás 100% monocromática en etapa Joven (`teen`) */}
+            {wearsCap ? (
+              <G>
+                <Path
+                  d={`M ${ex - 48} ${ty - 2} C ${ex - 49} ${ty - 6} ${ex - 43} ${ty - 8} ${ex - 28} ${ty - 7} L ${ex - 28} ${ty + 1} C ${ex - 41} ${ty + 2} ${ex - 47} ${ty + 2} ${ex - 48} ${ty - 2} Z`}
+                  fill={palette.tone}
+                />
+                <Path
+                  d={`M ${ex - 32} ${ty + 2} C ${ex - 32} ${ty - 15} ${ex - 19} ${ty - 21} ${ex} ${ty - 21} C ${ex + 19} ${ty - 21} ${ex + 32} ${ty - 15} ${ex + 32} ${ty + 2} C ${ex + 20} ${ty + 5} ${ex - 20} ${ty + 5} ${ex - 32} ${ty + 2} Z`}
+                  fill={palette.tone}
+                />
+                <Path
+                  d={`M ${ex - 28} ${ty} C ${ex - 28} ${ty - 6} ${ex - 22} ${ty - 8} ${ex - 18} ${ty} Z`}
+                  fill={palette.fill}
+                />
+                <Circle cx={ex} cy={ty - 21.5} r="3.4" fill={palette.eye} />
+                <Rect x={ex - 7} y={ty - 12} width="14" height="4.5" rx="2.25" fill={palette.eye} opacity="0.9" />
+              </G>
+            ) : null}
 
             {/* Accesorios superiores limpios y flat */}
             {accessory === 'candle' ? (
@@ -873,6 +898,21 @@ export function BakiBuddy({
                 <Rect x={ex - 5} y={ey + 12.5} width="10" height="4.2" rx="2.1" fill={palette.eye} opacity="0.92" />
               ) : null}
             </G>
+
+            {/* Barba sabia 100% monocromática en etapa Leyenda / Maestro (`adult`) */}
+            {wearsBeard && state !== 'speaking' ? (
+              <G transform={`translate(${gazeX} 0)`}>
+                <Path
+                  d={`M ${ex - 19} ${ey + 11} C ${ex - 19} ${ey + 8} ${ex - 13} ${ey + 7} ${ex} ${ey + 7} C ${ex + 13} ${ey + 7} ${ex + 19} ${ey + 8} ${ex + 19} ${ey + 11} C ${ex + 19} ${ey + 23} ${ex + 11} ${ey + 35} ${ex} ${ey + 37} C ${ex - 11} ${ey + 35} ${ex - 19} ${ey + 23} ${ex - 19} ${ey + 11} Z`}
+                  fill={palette.eye}
+                />
+                <Path
+                  d={`M ${ex - 12} ${ey + 13} C ${ex - 8} ${ey + 16} ${ex - 3} ${ey + 16} ${ex} ${ey + 13} C ${ex + 3} ${ey + 16} ${ex + 8} ${ey + 16} ${ex + 12} ${ey + 13} C ${ex + 9} ${ey + 10.5} ${ex + 3.5} ${ey + 10.5} ${ex} ${ey + 12.2} C ${ex - 3.5} ${ey + 10.5} ${ex - 9} ${ey + 10.5} ${ex - 12} ${ey + 13} Z`}
+                  fill={palette.tone}
+                  opacity="0.32"
+                />
+              </G>
+            ) : null}
 
             {/* Gafas minimalistas */}
             {accessory === 'glasses' ? (

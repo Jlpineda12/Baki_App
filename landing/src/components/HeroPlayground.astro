@@ -1,0 +1,437 @@
+---
+import BakiChar from '@/components/BakiChar.astro';
+import { APP_URL, BAKI_CAST } from '@/lib/bakiCatalog';
+
+const playgroundCast = [
+  { item: BAKI_CAST[0]!, phrase: 'Hi there! · ¡Hola!', note: 523.25 },
+  { item: BAKI_CAST[1]!, phrase: "Let's speak! · ¡Hablemos!", note: 587.33 },
+  { item: BAKI_CAST[2]!, phrase: 'Awesome! · ¡Genial!', note: 659.25 },
+  { item: BAKI_CAST[3]!, phrase: '5 min a day! · 5 min al día', note: 698.46 },
+  { item: BAKI_CAST[4]!, phrase: 'Good job! · ¡Buen trabajo!', note: 783.99 },
+  { item: BAKI_CAST[5]!, phrase: 'You got this! · ¡Tú puedes!', note: 880.0 },
+  { item: BAKI_CAST[6]!, phrase: 'Nice voice! · ¡Buena voz!', note: 987.77 },
+  { item: BAKI_CAST[7]!, phrase: "Let's go! · ¡Vamos!", note: 1046.5 },
+];
+---
+
+<section
+  id="hero-stage"
+  data-scroll-section
+  class="relative bg-white pt-8 pb-8 sm:pt-12 sm:pb-12 md:pt-14 md:pb-14"
+>
+  <div class="mx-auto max-w-5xl px-4 sm:px-5">
+    <!-- Titular editorial monumental con Bakis vivos integrados dentro del texto (estilo Recent.design / FWA) -->
+    <div class="mx-auto max-w-4xl text-center">
+      <h1 class="font-display text-[clamp(2.35rem,6.4vw,4.95rem)] font-bold leading-[1.03] tracking-tight text-ink">
+        <span class="inline-block">Aprende</span>
+        <button
+          type="button"
+          data-hop-btn
+          data-cursor-label="¡Hola!"
+          aria-label="Ponqué"
+          class="mx-1 inline-flex h-[1.06em] w-[1.28em] cursor-pointer items-center justify-center rounded-[0.34em] bg-violet-soft align-[-0.18em] transition-transform duration-200 hover:-translate-y-1 focus:outline-none sm:mx-2"
+        >
+          <BakiChar item={BAKI_CAST[0]!} size={78} class="h-[0.94em] w-[0.94em]" uid="hero-inline-ponque" />
+        </button>
+        <span class="inline-block text-violet">inglés</span>
+        <br />
+        <span class="inline-block">de verdad</span>
+        <button
+          type="button"
+          data-hop-btn
+          data-cursor-label="¡Vamos!"
+          aria-label="Tinto"
+          class="mx-1 inline-flex h-[1.06em] w-[1.28em] cursor-pointer items-center justify-center rounded-[0.34em] bg-peach-soft align-[-0.18em] transition-transform duration-200 hover:-translate-y-1 focus:outline-none sm:mx-2"
+        >
+          <BakiChar item={BAKI_CAST[1]!} size={78} class="h-[0.94em] w-[0.94em]" uid="hero-inline-tinto" />
+        </button>
+        <span class="inline-block">en 5 min.</span>
+      </h1>
+
+      <p class="mx-auto mt-5 max-w-xl text-base font-semibold leading-relaxed text-ink-2 sm:text-lg">
+        Islas guiadas sin scroll infinito, pronunciación real con IA y 10 compañeros que crecen contigo cada día.
+      </p>
+
+      <!-- Botones principales centrados visibles arriba del pliegue -->
+      <div class="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-3.5">
+        <a
+          href={APP_URL}
+          data-warm-app
+          data-magnetic
+          data-cursor-label="¡Vamos!"
+          class="btn-baki-primary inline-flex w-full max-w-[260px] items-center justify-center rounded-2xl px-8 py-4 text-sm font-extrabold tracking-wide sm:w-auto sm:text-base"
+        >
+          EMPEZAR AHORA
+        </a>
+        <a
+          href="#instalar"
+          data-magnetic
+          data-cursor-label="Video"
+          class="btn-baki-secondary inline-flex w-full max-w-[260px] items-center justify-center rounded-2xl px-7 py-4 text-sm font-extrabold tracking-wide sm:w-auto sm:text-base"
+        >
+          CÓMO INSTALARLA
+        </a>
+      </div>
+    </div>
+
+    <!-- Escenario interactivo con física 2D real (Codrops / FWA): agarra, empuja y lanza los Bakis -->
+    <div
+      id="baki-playground"
+      data-spotlight
+      data-cursor-label="Juega"
+      class="spotlight-card hero-dot-grid relative mt-8 h-[235px] w-full overflow-hidden rounded-[34px] border-2 border-hairline bg-canvas-warm select-none sm:mt-10 sm:h-[290px] sm:rounded-[44px]"
+    >
+      <!-- Barra superior sutil dentro del escenario -->
+      <div class="pointer-events-none absolute inset-x-4 top-3.5 z-20 flex items-center justify-between gap-2 sm:inset-x-6 sm:top-4">
+        <div
+          id="playground-speech"
+          class="inline-flex items-center gap-2 rounded-full border border-hairline bg-white/95 px-3.5 py-1.5 font-display text-xs font-bold text-ink shadow-xs transition-all duration-200 sm:text-sm"
+        >
+          <span class="h-2.5 w-2.5 rounded-full bg-mint"></span>
+          <span id="playground-speech-text">Agarra o empuja un Baki</span>
+        </div>
+
+        <button
+          type="button"
+          id="playground-shake"
+          data-cursor-label="¡Saltar!"
+          class="pointer-events-auto cursor-pointer rounded-full border-2 border-hairline bg-white px-3.5 py-1.5 font-display text-xs font-bold text-violet transition hover:border-violet hover:bg-violet-soft sm:px-4 sm:text-sm"
+        >
+          Lanzar todos
+        </button>
+      </div>
+
+      <!-- Detalles geométricos flat sutiles del piso -->
+      <svg class="pointer-events-none absolute top-14 left-7 h-4 w-4 text-peach/70 sm:top-16 sm:left-12 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z" />
+      </svg>
+      <svg class="pointer-events-none absolute top-16 right-9 h-3.5 w-3.5 text-violet/50 sm:right-16 sm:h-4 sm:w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <rect x="4" y="4" width="16" height="16" rx="5" />
+      </svg>
+
+      <!-- Los 8 compañeros Baki con física real 2D (cero scale > 1, 100% nítidos) -->
+      {playgroundCast.map(({ item, phrase, note }, idx) => (
+        <button
+          type="button"
+          class="baki-phys-body absolute top-0 left-0 z-10 cursor-grab touch-none p-0 focus:outline-none active:cursor-grabbing"
+          data-phys-idx={String(idx)}
+          data-phrase={phrase}
+          data-note={String(note)}
+          data-cursor-label="¡Lánzame!"
+          aria-label={`${item.label} — ${phrase}`}
+        >
+          <BakiChar
+            item={item}
+            size={92}
+            class="h-[62px] w-[62px] sm:h-[88px] sm:w-[88px]"
+            uid={`phys-${item.id}`}
+          />
+        </button>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  const arena = document.getElementById('baki-playground');
+  const bodyEls = [...document.querySelectorAll<HTMLElement>('.baki-phys-body')];
+  const speechText = document.getElementById('playground-speech-text');
+  const shakeBtn = document.getElementById('playground-shake');
+
+  if (arena && bodyEls.length) {
+    let audioCtx: AudioContext | null = null;
+    function playNote(freq = 659.25) {
+      try {
+        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = audioCtx || new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.18, audioCtx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.065, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.15);
+      } catch {}
+    }
+
+    function showPhrase(el: HTMLElement) {
+      const phrase = el.getAttribute('data-phrase');
+      if (speechText && phrase) {
+        speechText.textContent = phrase;
+      }
+    }
+
+    interface Body {
+      el: HTMLElement;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      r: number;
+      size: number;
+      rot: number;
+      vrot: number;
+      dragged: boolean;
+    }
+
+    let W = arena.clientWidth;
+    let H = arena.clientHeight;
+    const bodies: Body[] = [];
+
+    function measureSize() {
+      return window.innerWidth < 640 ? 62 : 88;
+    }
+
+    function initBodies() {
+      W = arena!.clientWidth;
+      H = arena!.clientHeight;
+      const sz = measureSize();
+      const pad = sz * 0.65;
+      const span = Math.max(sz, W - pad * 2);
+
+      bodies.length = 0;
+      bodyEls.forEach((el, i) => {
+        const ratio = bodyEls.length > 1 ? i / (bodyEls.length - 1) : 0.5;
+        const x = pad + ratio * span + (Math.random() - 0.5) * 14;
+        const y = 32 - i * 24 - Math.random() * 28;
+        bodies.push({
+          el,
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: 0,
+          r: sz * 0.44,
+          size: sz,
+          rot: (Math.random() - 0.5) * 14,
+          vrot: (Math.random() - 0.5) * 1.4,
+          dragged: false,
+        });
+      });
+    }
+
+    initBodies();
+
+    let pointer = { x: -999, y: -999, vx: 0, vy: 0, inside: false };
+    let activeDrag: { body: Body; pointerId: number; lastX: number; lastY: number } | null = null;
+
+    arena.addEventListener('pointermove', (e) => {
+      const rect = arena.getBoundingClientRect();
+      const nx = e.clientX - rect.left;
+      const ny = e.clientY - rect.top;
+      pointer.vx = nx - pointer.x;
+      pointer.vy = ny - pointer.y;
+      pointer.x = nx;
+      pointer.y = ny;
+      pointer.inside = true;
+
+      if (activeDrag && activeDrag.pointerId === e.pointerId) {
+        const b = activeDrag.body;
+        const dx = nx - activeDrag.lastX;
+        const dy = ny - activeDrag.lastY;
+        b.x = Math.max(b.r + 6, Math.min(W - b.r - 6, nx));
+        b.y = Math.max(b.r + 48, Math.min(H - b.r - 4, ny));
+        b.vx = Math.max(-22, Math.min(22, dx * 0.95));
+        b.vy = Math.max(-22, Math.min(22, dy * 0.95));
+        b.vrot = dx * 0.4;
+        activeDrag.lastX = nx;
+        activeDrag.lastY = ny;
+      }
+    });
+
+    arena.addEventListener('pointerleave', () => {
+      pointer.inside = false;
+      if (activeDrag) {
+        activeDrag.body.dragged = false;
+        activeDrag = null;
+      }
+    });
+
+    bodyEls.forEach((el, idx) => {
+      el.addEventListener('pointerdown', (e) => {
+        const b = bodies[idx];
+        if (!b) return;
+        const rect = arena.getBoundingClientRect();
+        const nx = e.clientX - rect.left;
+        const ny = e.clientY - rect.top;
+        b.dragged = true;
+        b.vy = -5;
+        activeDrag = { body: b, pointerId: e.pointerId, lastX: nx, lastY: ny };
+        el.setPointerCapture?.(e.pointerId);
+        showPhrase(el);
+        playNote(Number(el.getAttribute('data-note') || '659.25'));
+      });
+
+      const release = (e: PointerEvent) => {
+        if (activeDrag && activeDrag.pointerId === e.pointerId) {
+          const b = activeDrag.body;
+          b.dragged = false;
+          // Si solo fue un toque sin arrastrar, dale un salto alegre
+          if (Math.hypot(b.vx, b.vy) < 2.2) {
+            b.vy = -12.5;
+            b.vx = (Math.random() - 0.5) * 7;
+            b.vrot = (Math.random() - 0.5) * 9;
+          }
+          activeDrag = null;
+        }
+      };
+      el.addEventListener('pointerup', release);
+      el.addEventListener('pointercancel', release);
+    });
+
+    shakeBtn?.addEventListener('click', () => {
+      bodies.forEach((b, i) => {
+        b.vy = -(10 + Math.random() * 6);
+        b.vx = (Math.random() - 0.5) * 10;
+        b.vrot = (Math.random() - 0.5) * 10;
+        if (i === 0) playNote(587.33);
+      });
+      setTimeout(() => playNote(880), 90);
+      if (speechText) speechText.textContent = '¡Todos a practicar inglés!';
+    });
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const GRAVITY = 0.52;
+    const BOUNCE = 0.58;
+    const FRICTION = 0.985;
+
+    function step() {
+      W = arena!.clientWidth;
+      H = arena!.clientHeight;
+      const sz = measureSize();
+
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i]!;
+        b.size = sz;
+        b.r = sz * 0.44;
+
+        if (!b.dragged) {
+          // Fuerza suave del cursor al pasar cerca (estilo Codrops / FWA)
+          if (pointer.inside && !activeDrag && !reducedMotion) {
+            const dx = b.x - pointer.x;
+            const dy = b.y - pointer.y;
+            const dist = Math.hypot(dx, dy);
+            const pushRadius = b.r + 54;
+            if (dist > 0.1 && dist < pushRadius) {
+              const strength = (1 - dist / pushRadius) * 1.45;
+              b.vx += (dx / dist) * strength + pointer.vx * 0.035;
+              b.vy += (dy / dist) * strength - 0.55;
+              b.vrot += (dx / dist) * 0.65;
+            }
+          }
+
+          b.vy += GRAVITY;
+          b.vx *= FRICTION;
+          b.vy *= 0.996;
+          b.x += b.vx;
+          b.y += b.vy;
+          b.rot += b.vrot;
+          b.vrot *= 0.94;
+          // Auto-enderezarse suave cuando descansa en el piso
+          b.rot *= 0.96;
+
+          const floorY = H - b.r - 10;
+          const ceilY = 52 + b.r;
+          if (b.y > floorY) {
+            b.y = floorY;
+            if (Math.abs(b.vy) > 1.4) {
+              b.vy = -b.vy * BOUNCE;
+            } else {
+              b.vy = 0;
+              b.vx *= 0.92;
+            }
+          }
+          if (b.y < ceilY && b.vy < 0) {
+            b.y = ceilY;
+            b.vy = -b.vy * 0.5;
+          }
+          if (b.x < b.r + 8) {
+            b.x = b.r + 8;
+            b.vx = Math.abs(b.vx) * BOUNCE;
+          } else if (b.x > W - b.r - 8) {
+            b.x = W - b.r - 8;
+            b.vx = -Math.abs(b.vx) * BOUNCE;
+          }
+        }
+      }
+
+      // Colisiones elásticas entre los 8 Bakis
+      for (let i = 0; i < bodies.length; i++) {
+        for (let j = i + 1; j < bodies.length; j++) {
+          const a = bodies[i]!;
+          const b = bodies[j]!;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = a.r + b.r;
+          if (dist > 0.01 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = (minDist - dist) * 0.52;
+            if (!a.dragged) {
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+            }
+            if (!b.dragged) {
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+            }
+            const rvx = b.vx - a.vx;
+            const rvy = b.vy - a.vy;
+            const velAlongNormal = rvx * nx + rvy * ny;
+            if (velAlongNormal < 0) {
+              const imp = -(1 + 0.55) * velAlongNormal * 0.5;
+              if (!a.dragged) {
+                a.vx -= imp * nx;
+                a.vy -= imp * ny;
+                a.vrot -= nx * 1.1;
+              }
+              if (!b.dragged) {
+                b.vx += imp * nx;
+                b.vy += imp * ny;
+                b.vrot += nx * 1.1;
+              }
+            }
+          }
+        }
+      }
+
+      // Pintar con coordenadas redondeadas 2D (cero scale > 1 => cero pixelado SVG)
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i]!;
+        const px = Math.round(b.x - b.size / 2);
+        const py = Math.round(b.y - b.size / 2);
+        const rot = Math.max(-28, Math.min(28, b.rot)).toFixed(1);
+        b.el.style.transform = `translate(${px}px, ${py}px) rotate(${rot}deg)`;
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    if (reducedMotion) {
+      // Colocar ordenados en el suelo sin movimiento continuo
+      const floorY = H - measureSize() * 0.44 - 10;
+      bodies.forEach((b) => {
+        b.y = floorY;
+        const px = Math.round(b.x - b.size / 2);
+        const py = Math.round(b.y - b.size / 2);
+        b.el.style.transform = `translate(${px}px, ${py}px)`;
+      });
+    } else {
+      requestAnimationFrame(step);
+    }
+
+    window.addEventListener('resize', () => {
+      W = arena.clientWidth;
+      H = arena.clientHeight;
+      bodies.forEach((b) => {
+        b.x = Math.max(b.r + 8, Math.min(W - b.r - 8, b.x));
+      });
+    });
+  }
+</script>

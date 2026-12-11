@@ -175,6 +175,18 @@
   shape-rendering: geometricPrecision;
 }
 
+/* Textura editorial flat sutil para el patio físico del Hero */
+.hero-dot-grid {
+  background-image: radial-gradient(rgba(109, 74, 255, 0.14) 1.35px, transparent 1.35px);
+  background-size: 22px 22px;
+}
+
+/* Cortina de scroll suave: cada sección anterior se oculta progresivamente bajo la que entra */
+[data-scroll-section] {
+  position: relative;
+  transition: opacity 90ms linear;
+}
+
 .baki-eyes {
   transform-box: fill-box;
   transform-origin: center;

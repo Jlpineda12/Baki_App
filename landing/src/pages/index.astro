@@ -3,19 +3,11 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import BakiWordmark from '@/components/BakiWordmark.astro';
 import Studio186Badge from '@/components/Studio186Badge.astro';
 import BakiChar from '@/components/BakiChar.astro';
+import HeroPlayground from '@/components/HeroPlayground.astro';
 import EvolutionTheater from '@/components/EvolutionTheater.astro';
 import WaveDivider from '@/components/WaveDivider.astro';
 import InstallGuide from '@/components/InstallGuide.astro';
 import { APP_URL, BAKI_CAST } from '@/lib/bakiCatalog';
-
-const heroCluster = [
-  { item: BAKI_CAST[1]!, pos: 'top-[3%] left-[5%] sm:top-[4%] sm:left-[8%]', anim: 'baki-dance-left', delay: '0ms', cls: 'h-[66px] w-[66px] sm:h-[94px] sm:w-[94px]', depth: 1.2 }, // Tinto
-  { item: BAKI_CAST[2]!, pos: 'top-[2%] right-[6%] sm:top-[2%] sm:right-[10%]', anim: 'baki-dance-right', delay: '320ms', cls: 'h-[64px] w-[64px] sm:h-[92px] sm:w-[92px]', depth: 1.1 }, // Empanada
-  { item: BAKI_CAST[3]!, pos: 'top-[42%] left-[-2%] sm:left-[0%]', anim: 'baki-orbit-b', delay: '650ms', cls: 'h-[60px] w-[60px] sm:h-[86px] sm:w-[86px]', depth: 0.9 }, // Arepa
-  { item: BAKI_CAST[6]!, pos: 'top-[40%] right-[-1%] sm:right-[1%]', anim: 'baki-orbit-a', delay: '480ms', cls: 'h-[60px] w-[60px] sm:h-[86px] sm:w-[86px]', depth: 1.0 }, // Cupcake
-  { item: BAKI_CAST[5]!, pos: 'bottom-[4%] left-[8%] sm:bottom-[5%] sm:left-[12%]', anim: 'baki-dance-right', delay: '220ms', cls: 'h-[62px] w-[62px] sm:h-[88px] sm:w-[88px]', depth: 1.15 }, // Pandebono
-  { item: BAKI_CAST[4]!, pos: 'bottom-[3%] right-[8%] sm:bottom-[3%] sm:right-[11%]', anim: 'baki-dance-left', delay: '540ms', cls: 'h-[64px] w-[64px] sm:h-[90px] sm:w-[90px]', depth: 1.05 }, // Dona
-];
 
 const cefrStrip = [
   { code: 'A1', label: 'Desde cero', color: '#18A86B' },
@@ -131,7 +123,7 @@ const compareRows = [
   <div id="scroll-progress" aria-hidden="true"></div>
 
   <!-- Cabecera limpia -->
-  <header class="sticky top-0 z-30 border-b border-hairline/80 bg-white/95 backdrop-blur-md">
+  <header class="sticky top-0 z-[80] border-b border-hairline/80 bg-white/95 backdrop-blur-md">
     <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-5 sm:py-3.5">
       <a href="/" class="focus:outline-none">
         <BakiWordmark height={30} />
@@ -154,123 +146,37 @@ const compareRows = [
   </header>
 
   <main class="overflow-x-clip">
-    <!-- Hero abierto sobre blanco (los ojos de todos los Baki siguen tu cursor en tiempo real) -->
-    <section class="mx-auto max-w-5xl px-5 pt-8 pb-12 md:pt-14 md:pb-16">
-      <div class="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
-        <div class="lg:col-span-6">
-          <div
-            id="hero-parallax"
-            class="relative mx-auto flex aspect-square w-full max-w-[330px] items-center justify-center select-none sm:max-w-[440px]"
-          >
-            <div class="pointer-events-none absolute inset-[12%] rounded-full bg-violet-soft/85"></div>
-            <div class="pointer-events-none absolute inset-[22%] rounded-full border-2 border-dashed border-violet/20"></div>
+    <!-- Hero editorial interactivo con Bakis en el titular + patio físico 2D (FWA / Codrops / Recent.design) -->
+    <HeroPlayground />
 
-            <svg class="baki-spark pointer-events-none absolute top-[14%] left-[44%] h-5 w-5 text-peach sm:h-6 sm:w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z" />
-            </svg>
-            <svg class="baki-spark pointer-events-none absolute bottom-[18%] right-[40%] h-4 w-4 text-mint sm:h-5 sm:w-5" style="animation-delay: 900ms;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <circle cx="12" cy="12" r="7" />
-            </svg>
-            <svg class="baki-spark pointer-events-none absolute top-[26%] right-[24%] h-3.5 w-3.5 text-violet sm:h-4 sm:w-4" style="animation-delay: 1400ms;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="4" y="4" width="16" height="16" rx="5" />
-            </svg>
+    <!-- Bloque cortina 1: Curva + franja CEFR + Ruta de islas -->
+    <div data-scroll-section class="relative z-10 bg-white">
+      <WaveDivider from="#FFFFFF" to="#FAF8F5" variant="arch" />
 
-            <div class="baki-bubble-float pointer-events-none absolute top-[16%] left-[29%] z-20 rounded-2xl rounded-bl-sm bg-mint px-3 py-1 font-display text-xs font-bold text-white shadow-sm sm:top-[18%] sm:left-[33%] sm:px-3.5 sm:py-1.5 sm:text-sm">
-              Hi there!
-            </div>
+      <section class="bg-canvas-warm py-6" aria-label="Niveles de inglés disponibles">
+        <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 overflow-x-auto px-5">
+          {cefrStrip.map((lvl, idx) => (
             <div
-              class="baki-bubble-float pointer-events-none absolute right-[20%] bottom-[19%] z-20 rounded-2xl rounded-tr-sm bg-violet px-3 py-1 font-display text-xs font-bold text-white shadow-sm sm:right-[25%] sm:bottom-[21%] sm:px-3.5 sm:py-1.5 sm:text-sm"
-              style="animation-delay: 1100ms;"
+              data-reveal="up"
+              style={`--delay: ${idx * 55}ms;`}
+              class="flex shrink-0 items-center gap-2.5 rounded-2xl border border-hairline bg-white px-3.5 py-2"
             >
-              Let's go!
-            </div>
-
-            {heroCluster.map(({ item, pos, anim, delay, cls, depth }) => (
-              <button
-                type="button"
-                data-hop-btn
-                data-depth={String(depth)}
-                aria-label={item.label}
-                class={`hero-layer absolute z-10 cursor-pointer p-1 transition-transform duration-200 hover:-translate-y-1.5 focus:outline-none ${pos}`}
+              <span
+                class="flex h-7 w-7 items-center justify-center rounded-xl font-display text-xs font-bold text-white"
+                style={`background-color: ${lvl.color};`}
               >
-                <div class={anim} style={`animation-delay: ${delay};`}>
-                  <BakiChar item={item} size={96} class={cls} uid={`hero-orbit-${item.id}`} />
-                </div>
-              </button>
-            ))}
-
-            <button
-              type="button"
-              data-hop-btn
-              data-depth="0.5"
-              aria-label="Baki"
-              class="hero-layer relative z-20 cursor-pointer transition-transform duration-200 hover:-translate-y-1.5 focus:outline-none"
-            >
-              <div class="baki-hero-bounce">
-                <BakiChar item={BAKI_CAST[0]!} size={186} class="h-[132px] w-[132px] sm:h-[186px] sm:w-[186px]" uid="hero-center-ponque" />
-              </div>
-            </button>
-          </div>
+                {lvl.code}
+              </span>
+              <span class="text-xs font-extrabold text-ink">{lvl.label}</span>
+            </div>
+          ))}
         </div>
+      </section>
 
-        <div class="flex flex-col items-center text-center lg:col-span-6 lg:items-start lg:text-left">
-          <h1 class="font-display text-4xl font-bold leading-[1.08] tracking-tight text-ink sm:text-[50px]">
-            La forma más divertida, clara y real de aprender inglés.
-          </h1>
-          <p class="mt-4 max-w-md text-base font-semibold leading-relaxed text-ink-2 sm:text-lg">
-            5 minutos al día con islas guiadas, pronunciación evaluada con IA y compañeros que crecen contigo.
-          </p>
+      <WaveDivider from="#FAF8F5" to="#FFFFFF" variant="wave" />
 
-          <div class="mt-8 flex w-full max-w-[340px] flex-col gap-3.5">
-            <a
-              href={APP_URL}
-              data-warm-app
-              data-magnetic
-              data-cursor-label="¡Vamos!"
-              class="btn-baki-primary inline-flex w-full items-center justify-center rounded-2xl px-8 py-4 text-base font-extrabold tracking-wide"
-            >
-              EMPEZAR AHORA
-            </a>
-            <a
-              href="#instalar"
-              data-magnetic
-              data-cursor-label="Video"
-              class="btn-baki-secondary inline-flex w-full items-center justify-center rounded-2xl px-7 py-4 text-base font-extrabold tracking-wide"
-            >
-              CÓMO INSTALARLA
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Curva orgánica hacia la franja de niveles CEFR (cero corte recto) -->
-    <WaveDivider from="#FFFFFF" to="#FAF8F5" variant="arch" />
-
-    <section class="bg-canvas-warm py-6" aria-label="Niveles de inglés disponibles">
-      <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 overflow-x-auto px-5">
-        {cefrStrip.map((lvl, idx) => (
-          <div
-            data-reveal="up"
-            style={`--delay: ${idx * 55}ms;`}
-            class="flex shrink-0 items-center gap-2.5 rounded-2xl border border-hairline bg-white px-3.5 py-2"
-          >
-            <span
-              class="flex h-7 w-7 items-center justify-center rounded-xl font-display text-xs font-bold text-white"
-              style={`background-color: ${lvl.color};`}
-            >
-              {lvl.code}
-            </span>
-            <span class="text-xs font-extrabold text-ink">{lvl.label}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-
-    <WaveDivider from="#FAF8F5" to="#FFFFFF" variant="wave" />
-
-    <!-- Bloque 1: Islas interactivas paso a paso con brillo spotlight al cursor -->
-    <section id="ruta" class="mx-auto max-w-5xl px-5 py-14 md:py-22">
+      <!-- Bloque 1: Islas interactivas paso a paso con brillo spotlight al cursor -->
+      <section id="ruta" class="mx-auto max-w-5xl px-5 py-14 md:py-22">
       <div class="grid items-center gap-12 lg:grid-cols-12">
         <div class="lg:col-span-5" data-reveal="left">
           <h2 class="font-display text-4xl font-bold leading-tight text-violet sm:text-5xl">
@@ -335,10 +241,12 @@ const compareRows = [
           </div>
         </div>
       </div>
-    </section>
+      </section>
+    </div>
 
-    <!-- Bloque 2: Pronunciación real con IA + Ecualizador magnético reactivo al cursor -->
-    <section class="mx-auto max-w-5xl px-5 py-12 md:py-20">
+    <!-- Bloque cortina 2: Pronunciación IA + Ecualizador magnético -->
+    <section data-scroll-section class="relative z-20 bg-white py-12 md:py-20">
+      <div class="mx-auto max-w-5xl px-5">
       <div class="grid items-center gap-12 lg:grid-cols-12">
         <div class="order-2 lg:order-1 lg:col-span-6" data-reveal="left">
           <div
@@ -425,16 +333,18 @@ const compareRows = [
           </p>
         </div>
       </div>
+      </div>
     </section>
 
-    <!-- Curva orgánica hacia el Teatro de Evolución monocromático -->
-    <WaveDivider from="#FFFFFF" to="#FAF8F5" variant="scallop" />
+    <!-- Bloque cortina 3: Curva orgánica + Teatro de Evolución monocromático -->
+    <div data-scroll-section class="relative z-30">
+      <WaveDivider from="#FFFFFF" to="#FAF8F5" variant="scallop" />
+      <EvolutionTheater />
+    </div>
 
-    <!-- Bloque 3: Evolución 100% monocromática (Grano -> Bebé con chupón -> Joven con gorra hacia atrás -> Adulto -> Leyenda) -->
-    <EvolutionTheater />
-
-    <!-- Curva orgánica de regreso al blanco para la sección comercial -->
-    <WaveDivider from="#FAF8F5" to="#FFFFFF" variant="wave" flip />
+    <!-- Bloque cortina 4: Propuesta comercial + Comparativa + Cinta -->
+    <div data-scroll-section class="relative z-40 bg-white">
+      <WaveDivider from="#FAF8F5" to="#FFFFFF" variant="wave" flip />
 
     <!-- Bloque 4: Propuesta comercial (Estudiantes, Colegios, Padres) + Comparativa -->
     <section id="ventajas" class="mx-auto max-w-5xl px-5 py-14 md:py-22">
@@ -510,15 +420,17 @@ const compareRows = [
         ))}
       </div>
     </section>
+    </div>
 
-    <!-- Curva orgánica hacia la sección de video tutorial -->
-    <WaveDivider from="#FFFFFF" to="#FAF8F5" variant="arch" />
+    <!-- Bloque cortina 5: Video tutorial HD con música + QR -->
+    <div data-scroll-section class="relative z-50">
+      <WaveDivider from="#FFFFFF" to="#FAF8F5" variant="arch" />
+      <InstallGuide />
+    </div>
 
-    <!-- Video tutorial HD Remotion con audio (iPhone & Android) + QR -->
-    <InstallGuide />
-
-    <!-- Onda orgánica hacia el cierre violeta full-bleed (cero corte recto) -->
-    <WaveDivider from="#FAF8F5" to="#6D4AFF" variant="wave" />
+    <!-- Bloque cortina 6: Onda orgánica + Cierre violeta full-bleed -->
+    <div class="relative z-[60]">
+      <WaveDivider from="#FAF8F5" to="#6D4AFF" variant="wave" />
 
     <section class="bg-violet pt-8 pb-16 text-white md:pt-12 md:pb-24">
       <div class="mx-auto max-w-4xl px-5 text-center" data-reveal="scale">
@@ -548,6 +460,7 @@ const compareRows = [
         </div>
       </div>
     </section>
+    </div>
   </main>
 
   <footer class="bg-white">
@@ -705,7 +618,7 @@ const compareRows = [
     });
   }
 
-  // 5. Salto alegre + confeti + micro-sonido + paralaje en el Hero
+  // 5. Salto alegre + confeti + micro-sonido + efecto cortina al hacer scroll (oculta suave la sección anterior)
   document.querySelectorAll('[data-hop-btn]').forEach((btn, idx) => {
     btn.addEventListener('click', (e) => {
       btn.classList.remove('baki-hop');
@@ -717,23 +630,37 @@ const compareRows = [
     });
   });
 
-  const heroBox = document.getElementById('hero-parallax');
-  const heroLayers = document.querySelectorAll('.hero-layer');
-  if (heroBox && window.matchMedia('(pointer: fine)').matches) {
-    heroBox.addEventListener('pointermove', (e) => {
-      const r = heroBox.getBoundingClientRect();
-      const nx = (e.clientX - r.left) / r.width - 0.5;
-      const ny = (e.clientY - r.top) / r.height - 0.5;
-      heroLayers.forEach((el) => {
-        const d = Number(el.getAttribute('data-depth') || '1');
-        el.style.transform = `translate3d(${Math.round(nx * 20 * d)}px, ${Math.round(ny * 16 * d)}px, 0)`;
+  const scrollSections = [...document.querySelectorAll('[data-scroll-section]')];
+  if (scrollSections.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let rafScroll = 0;
+    function updateCurtainScroll() {
+      rafScroll = 0;
+      const vh = window.innerHeight || 800;
+      scrollSections.forEach((sec) => {
+        const r = sec.getBoundingClientRect();
+        // Cuando la sección anterior empieza a salir por arriba, se atenúa y retrocede suavemente bajo la siguiente
+        if (r.top < 0 && r.bottom > 0) {
+          const denom = Math.max(240, Math.min(r.height, vh * 1.1));
+          const progress = Math.min(1, Math.max(0, -r.top / denom));
+          const fade = Math.max(0, (progress - 0.12) / 0.88);
+          const opacity = 1 - fade * 0.72;
+          const shift = Math.round(fade * 44);
+          sec.style.opacity = opacity.toFixed(3);
+          sec.style.transform = `translateY(${shift}px)`;
+        } else if (r.top >= 0) {
+          sec.style.opacity = '1';
+          sec.style.transform = '';
+        }
       });
-    });
-    heroBox.addEventListener('pointerleave', () => {
-      heroLayers.forEach((el) => {
-        el.style.transform = 'translate3d(0, 0, 0)';
-      });
-    });
+    }
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!rafScroll) rafScroll = requestAnimationFrame(updateCurtainScroll);
+      },
+      { passive: true },
+    );
+    updateCurtainScroll();
   }
 
   // 6. Interacción de las 4 etapas de una isla (clic o hover en escritorio)

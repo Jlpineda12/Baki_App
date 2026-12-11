@@ -30,7 +30,7 @@ const androidSteps = [
         Instálala en 30 segundos
       </h2>
       <p class="mt-3 text-base font-semibold text-ink-2 sm:text-lg">
-        Mira el video guiado con audio paso a paso para tu celular. Sin App Store, sin Google Play y sin fecha de vencimiento.
+        Mira el video guiado paso a paso para tu celular. Sin App Store, sin Google Play y sin fecha de vencimiento.
       </p>
 
       <div class="mt-7 inline-flex rounded-2xl border-2 border-hairline bg-white p-1.5" role="tablist" aria-label="Elegir celular">
@@ -68,6 +68,8 @@ const androidSteps = [
               loop
               playsinline
               controls
+              controlslist="nodownload noplaybackrate"
+              disablepictureinpicture
               preload="metadata"
               class="aspect-[4/5] w-full rounded-[24px] bg-canvas-warm object-cover"
             ></video>
@@ -79,6 +81,8 @@ const androidSteps = [
               loop
               playsinline
               controls
+              controlslist="nodownload noplaybackrate"
+              disablepictureinpicture
               preload="metadata"
               class="hidden aspect-[4/5] w-full rounded-[24px] bg-canvas-warm object-cover"
             ></video>
@@ -100,22 +104,14 @@ const androidSteps = [
                 <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                 <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
               </svg>
-              <span id="sound-label">Activar audio</span>
+              <span id="sound-label">Activar música</span>
             </button>
           </div>
 
-          <div class="mt-3 flex items-center justify-between gap-2 px-1">
+          <div class="mt-3 flex items-center justify-center px-1">
             <span id="video-caption" class="text-xs font-extrabold text-ink-2">
-              Video HD con voz · iPhone
+              Video HD con música · iPhone
             </span>
-            <a
-              id="video-download"
-              href="/videos/instalar-iphone.mp4"
-              download="Baki-instalar-iPhone.mp4"
-              class="rounded-full bg-violet-soft px-3 py-1.5 text-xs font-extrabold text-violet transition hover:opacity-85"
-            >
-              Descargar MP4
-            </a>
           </div>
         </div>
       </div>
@@ -190,7 +186,6 @@ const androidSteps = [
   const videoIos = document.getElementById('video-ios') as HTMLVideoElement | null;
   const videoAndroid = document.getElementById('video-android') as HTMLVideoElement | null;
   const caption = document.getElementById('video-caption');
-  const download = document.getElementById('video-download') as HTMLAnchorElement | null;
   const soundBtn = document.getElementById('video-sound-btn');
   const soundLabel = document.getElementById('sound-label');
   const iconOff = document.getElementById('sound-icon-off');
@@ -199,6 +194,9 @@ const androidSteps = [
   let currentOs: 'ios' | 'android' = 'ios';
   let soundOn = false;
 
+  videoIos?.addEventListener('contextmenu', (e) => e.preventDefault());
+  videoAndroid?.addEventListener('contextmenu', (e) => e.preventDefault());
+
   function activeVideo() {
     return currentOs === 'ios' ? videoIos : videoAndroid;
   }
@@ -206,7 +204,7 @@ const androidSteps = [
   function syncSoundUi() {
     if (videoIos) videoIos.muted = !soundOn || currentOs !== 'ios';
     if (videoAndroid) videoAndroid.muted = !soundOn || currentOs !== 'android';
-    if (soundLabel) soundLabel.textContent = soundOn ? 'Audio activo' : 'Activar audio';
+    if (soundLabel) soundLabel.textContent = soundOn ? 'Música activa' : 'Activar música';
     iconOff?.classList.toggle('hidden', soundOn);
     iconOn?.classList.toggle('hidden', !soundOn);
     soundBtn?.classList.toggle('bg-violet', soundOn);
@@ -255,11 +253,7 @@ const androidSteps = [
     }
     syncSoundUi();
     if (caption) {
-      caption.textContent = isIos ? 'Video HD con voz · iPhone' : 'Video HD con voz · Android';
-    }
-    if (download) {
-      download.href = isIos ? '/videos/instalar-iphone.mp4' : '/videos/instalar-android.mp4';
-      download.download = isIos ? 'Baki-instalar-iPhone.mp4' : 'Baki-instalar-Android.mp4';
+      caption.textContent = isIos ? 'Video HD con música · iPhone' : 'Video HD con música · Android';
     }
   }
 
