@@ -9,6 +9,7 @@ import {
   useSpeechCapture,
   type CaptureResult,
 } from '../hooks/useSpeechCapture';
+import { stopAllAudio } from '../services/neuralTts';
 import { THEME, TYPE } from '../theme/colors';
 import { BakiBuddy, VoiceDots } from './BakiBuddy';
 import { FlatIcon } from './FlatIcons';
@@ -209,8 +210,10 @@ export function RecorderPanel({
         <View style={styles.errorBox}>
           <FlatIcon name="mic-off" size={18} color={THEME.red} />
           <Text style={styles.error}>
-            No se escuchó tu voz. Revisa que el micrófono no esté tapado, acerca el teléfono y vuelve a intentarlo.
-            En Ajustes › Expo Go confirma que el micrófono esté permitido.
+            No se escuchó tu voz. Revisa que el micrófono no esté tapado, acércate un poco y vuelve a intentarlo.{' '}
+            {Platform.OS === 'web'
+              ? 'Confirma que el permiso del micrófono esté activado en tu navegador.'
+              : 'En Ajustes de tu teléfono confirma que el micrófono esté permitido.'}
           </Text>
         </View>
       ) : null}
@@ -223,7 +226,13 @@ export function RecorderPanel({
       ) : null}
 
       {!recording && !processing ? (
-        <Pressable onPress={() => setTyping(true)} hitSlop={8}>
+        <Pressable
+          onPress={() => {
+            stopAllAudio();
+            setTyping(true);
+          }}
+          hitSlop={8}
+        >
           <Text style={styles.typeLink}>Prefiero escribir</Text>
         </Pressable>
       ) : null}

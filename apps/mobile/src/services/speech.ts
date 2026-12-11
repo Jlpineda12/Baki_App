@@ -17,6 +17,15 @@ interface SpeakOptions {
 
 /** Cada reproducción nueva o stopSpeaking() invalida la anterior (corta pausas pendientes). */
 let generation = 0;
+let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+let activeDone: (() => void) | null = null;
+const extraStoppers = new Set<() => void>();
+
+/** Permite que otros módulos de audio (neural TTS, grabaciones) se cancelen cuando empieza una nueva voz. */
+export function registerSpeechPreempt(fn: () => void): () => void {
+  extraStoppers.add(fn);
+  return () => extraStoppers.delete(fn);
+}
 
 const hasWebSpeech = () =>
   Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -28,19 +37,39 @@ function webVoicesFor(locale: SupportedLocale): SpeechSynthesisVoice[] {
   const pool = exact.length ? exact : sameLang;
   const score = (v: SpeechSynthesisVoice) =>
     /natural|neural|google|samantha|daniel|serena|karen|aria|jenny/i.test(v.name) ? 1 : 0;
-  // Prioriza voces naturales conocidas
   return [...pool].sort((a, b) => score(b) - score(a));
 }
 
 if (hasWebSpeech()) {
-  // Chrome carga las voces de forma asíncrona
   window.speechSynthesis.getVoices();
+}
+
+function finishActive() {
+  if (pendingTimer) {
+    clearTimeout(pendingTimer);
+    pendingTimer = null;
+  }
+  const done = activeDone;
+  activeDone = null;
+  done?.();
 }
 
 export function stopSpeaking() {
   generation++;
-  if (hasWebSpeech()) window.speechSynthesis.cancel();
-  else Speech.stop();
+  finishActive();
+  if (hasWebSpeech()) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  } else {
+    try {
+      Speech.stop();
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export function speakEnglishPhrase(
@@ -65,16 +94,31 @@ export function speakSequence(
     options.onDone?.();
     return;
   }
-  // La velocidad elegida en Ajustes se aplica a todo el inglés que suena.
   const rate = Math.max(0.4, Math.min(1.6, (options.rate ?? 0.95) * getVoicePrefs().speed));
   const other: SupportedLocale = locale === 'en-GB' ? 'en-US' : 'en-GB';
   const localeFor = (voice: number) => (options.mixAccents && voice === 1 ? other : locale);
 
-  // Con pausas o acentos mezclados se reproduce fragmento a fragmento (encadenado);
-  // si no, todo va a la cola del sintetizador de una vez (más fluido).
   const chained = (options.gapMs ?? 0) > 0 || !!options.mixAccents;
+
+  // Cancela cualquier otro audio activo (TTS neuronal, balbuceo, grabación) antes de hablar.
+  for (const fn of extraStoppers) {
+    try {
+      fn();
+    } catch {
+      // ignore
+    }
+  }
   stopSpeaking();
   const gen = generation;
+
+  let doneCalled = false;
+  const doneOnce = () => {
+    if (doneCalled) return;
+    doneCalled = true;
+    if (activeDone === doneOnce) activeDone = null;
+    options.onDone?.();
+  };
+  activeDone = doneOnce;
 
   if (hasWebSpeech()) {
     const synth = window.speechSynthesis;
@@ -85,20 +129,26 @@ export function speakSequence(
       const u = new SpeechSynthesisUtterance(seg.text);
       u.lang = lang;
       u.rate = rate;
-      // Con acentos mezclados cada hablante tiene su propia lista de voces: se usa la primera.
       const voice = options.mixAccents ? voices[0] : voices[voiceIdx % Math.max(voices.length, 1)];
       if (voice) u.voice = voice;
-      // Si solo hay una voz, diferencia hablantes por tono
       u.pitch = options.pitch ?? (voiceIdx === 1 && voices.length < 2 ? 1.25 : 1);
       return u;
     };
     if (!chained) {
       clean.forEach((seg, idx) => {
         const u = makeUtterance(seg);
-        if (idx === 0) u.onstart = () => options.onStart?.();
+        if (idx === 0) {
+          u.onstart = () => {
+            if (gen === generation) options.onStart?.();
+          };
+        }
         if (idx === clean.length - 1) {
-          u.onend = () => options.onDone?.();
-          u.onerror = () => options.onDone?.();
+          u.onend = () => {
+            if (gen === generation) doneOnce();
+          };
+          u.onerror = () => {
+            if (gen === generation) doneOnce();
+          };
         }
         synth.speak(u);
       });
@@ -107,11 +157,16 @@ export function speakSequence(
     options.onStart?.();
     const playAt = (idx: number) => {
       if (gen !== generation) return;
-      if (idx >= clean.length) return options.onDone?.();
+      if (idx >= clean.length) return doneOnce();
       const u = makeUtterance(clean[idx]!);
       const next = () => {
-      setTimeout(() => playAt(idx + 1), idx < clean.length - 1 ? options.gapMs ?? 0 : 0);
-    };
+        if (gen !== generation) return;
+        const delay = idx < clean.length - 1 ? options.gapMs ?? 0 : 0;
+        pendingTimer = setTimeout(() => {
+          pendingTimer = null;
+          playAt(idx + 1);
+        }, delay);
+      };
       u.onend = next;
       u.onerror = next;
       synth.speak(u);
@@ -120,11 +175,9 @@ export function speakSequence(
     return;
   }
 
-  // iPhone: la sesión de audio debe estar lista ANTES de hablar; si no, con el interruptor de
-  // silencio activado la voz del teléfono no suena.
   void initAppAudio().then(() => {
     if (gen !== generation) return;
-    speakNative(clean, locale, options, rate, chained, localeFor, gen);
+    speakNative(clean, locale, options, rate, chained, localeFor, gen, doneOnce);
   });
 }
 
@@ -135,8 +188,10 @@ function speakNative(
   rate: number,
   chained: boolean,
   localeFor: (voice: number) => SupportedLocale,
-  gen: number
+  gen: number,
+  doneOnce: () => void
 ) {
+  if (gen !== generation) return;
   options.onStart?.();
   if (!chained) {
     clean.forEach((seg, idx) => {
@@ -145,19 +200,24 @@ function speakNative(
         language: locale,
         rate,
         pitch: options.pitch ?? (seg.voice === 1 ? 1.2 : 1),
-        onDone: isLast ? () => options.onDone?.() : undefined,
-        onStopped: isLast ? () => options.onDone?.() : undefined,
-        onError: () => options.onDone?.(),
+        onDone: isLast ? () => { if (gen === generation) doneOnce(); } : undefined,
+        onStopped: isLast ? () => { if (gen === generation) doneOnce(); } : undefined,
+        onError: () => { if (gen === generation) doneOnce(); },
       });
     });
     return;
   }
   const playAt = (idx: number) => {
     if (gen !== generation) return;
-    if (idx >= clean.length) return options.onDone?.();
+    if (idx >= clean.length) return doneOnce();
     const seg = clean[idx]!;
     const next = () => {
-      setTimeout(() => playAt(idx + 1), idx < clean.length - 1 ? options.gapMs ?? 0 : 0);
+      if (gen !== generation) return;
+      const delay = idx < clean.length - 1 ? options.gapMs ?? 0 : 0;
+      pendingTimer = setTimeout(() => {
+        pendingTimer = null;
+        playAt(idx + 1);
+      }, delay);
     };
     Speech.speak(seg.text, {
       language: localeFor(seg.voice ?? 0),
@@ -166,7 +226,7 @@ function speakNative(
       onDone: next,
       onError: next,
       onStopped: () => {
-        if (gen === generation) options.onDone?.();
+        if (gen === generation) doneOnce();
       },
     });
   };

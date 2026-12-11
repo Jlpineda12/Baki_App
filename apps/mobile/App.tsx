@@ -4,7 +4,6 @@ import {
   BackHandler,
   Easing,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -22,7 +21,8 @@ import { AppStateProvider } from './src/context/AppStateContext';
 import { GameProvider, useGame, type Screen } from './src/context/GameContext';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { stopAllAudio } from './src/services/neuralTts';
 import { navigationRef, type RootStackParamList } from './src/navigation/navigationRef';
 import { CompanionTraveler, RewardToast, TabBar, TopBar } from './src/components/AppChrome';
 import { PaperTextureOverlay } from './src/components/TexturedBackdrop';
@@ -61,7 +61,8 @@ installCrashGuard();
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const style = document.createElement('style');
   style.textContent =
-    'body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;background:#FAF9F6}' +
+    'html,body,#root{height:100%;height:100dvh;min-height:100dvh;width:100%;margin:0;padding:0;overflow:hidden;overscroll-behavior:none;background:#FAF9F6}' +
+    'body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}' +
     'input,textarea{outline:none}';
   document.head.appendChild(style);
 }
@@ -222,8 +223,13 @@ function ScreenTransition({
 }
 
 function Shell() {
-  const { ready, currentAccount, progress, pet, streakView, syncNavigation, screen } = useGame();
+  const { ready, currentAccount, progress, pet, streakView, syncNavigation, screen, tab } = useGame();
   const [splashDone, setSplashDone] = useState(false);
+
+  // Al cambiar de pestaña o pantalla, cancela de inmediato cualquier audio previo para evitar solapamientos.
+  useEffect(() => {
+    stopAllAudio();
+  }, [tab, screen]);
   const [schoolGate, setSchoolGate] = useState<SchoolGateState>({
     checking: true,
     required: false,
@@ -371,7 +377,7 @@ export default function App() {
       <SafeAreaProvider>
         <GameProvider>
           <AppStateProvider>
-            <SafeAreaView style={styles.safeArea}>
+            <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
               <ErrorBoundary variant="app" name="app">
                 <Shell />
               </ErrorBoundary>

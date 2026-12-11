@@ -35,7 +35,7 @@ import {
   ui,
   type IconName,
 } from '../components/ui';
-import { sayEnglish } from '../services/neuralTts';
+import { sayEnglish, stopAllAudio } from '../services/neuralTts';
 import { applyReview } from '../services/transcribe';
 import { collectedDates, WordAlbum } from '../components/WordAlbum';
 import { FONTS, PASTEL, RADIUS, SHADOW, THEME, TYPE, type GradientKey } from '../theme/colors';
@@ -90,6 +90,10 @@ export function DailyScreen() {
   const [selectedId, setSelectedId] = useState<string>(drop.featured.id);
   const [libraryItem, setLibraryItem] = useState<DailyItem | null>(null);
   const [view, setView] = useState<'today' | 'library'>('today');
+
+  useEffect(() => {
+    stopAllAudio();
+  }, [selectedId, libraryItem, view]);
   const done = progress.dailyQuizDone[todayKey] ?? [];
   const dropDone = drop.items.filter((i) => done.includes(i.id)).length;
 

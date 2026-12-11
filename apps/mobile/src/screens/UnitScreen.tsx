@@ -1,15 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import {
+  buildGrammarPractice,
+  buildLessonPractice,
   buildUnitQuiz,
+  buildVocabPractice,
   getUnit,
   isStepUnlocked,
   LISTENING_PROFILES,
   QUIZ_PASS,
-  seededShuffle,
   unitActivityId,
-  unitQuestionBank,
   unitsForLevel,
   unitStars,
   UNIT_STEPS,
@@ -29,8 +30,8 @@ import { Badge, Body, Button, Card, Eyebrow, Muted, ProgressBar, ScreenHeader, T
 import { playSfx } from '../services/sfx';
 import { BakiBuddy } from '../components/BakiBuddy';
 import { SCENE_META, unitSceneTheme } from '../game/unitScenes';
-import { speakSequence, stopSpeaking } from '../services/speech';
-import { sayEnglish } from '../services/neuralTts';
+import { speakSequence } from '../services/speech';
+import { sayEnglish, stopAllAudio } from '../services/neuralTts';
 import { FONTS, PASTEL, RADIUS, THEME, TYPE } from '../theme/colors';
 import { ListeningScreen } from './ListeningScreen';
 import { ReadingScreen } from './ReadingScreen';
@@ -108,15 +109,17 @@ function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; don
   const showEs = spanishSupport(unit);
   const { height } = useWindowDimensions();
   const compact = height < 720;
-  const check = useMemo(
-    () => seededShuffle(unitQuestionBank(unit).filter((q) => /^(¿Qué significa|Which word matches)/.test(q.q)), unit.id).slice(0, 4),
-    [unit]
-  );
+  const [attempt, setAttempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
+  const check = useMemo(() => buildVocabPractice(unit, attempt, 6), [unit, attempt]);
 
   const [phase, setPhase] = useState<'cards' | 'quiz'>('cards');
   const [i, setI] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [quizDone, setQuizDone] = useState(done);
+
+  useEffect(() => {
+    stopAllAudio();
+  }, [i, phase]);
 
   const total = unit.vocab.length;
   const v = unit.vocab[Math.min(i, total - 1)];
@@ -137,7 +140,28 @@ function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; don
             </PressableScale>
             <Badge label="Desbloquea Gramática" color="#6D4AFF" bg={PASTEL.violet} icon="sparkle" />
           </View>
-          <QuizRunner title="Repaso de vocabulario" items={check} onComplete={() => setQuizDone(true)} />
+          <QuizRunner
+            key={`${unit.id}-v-${attempt}`}
+            title="Repaso de vocabulario"
+            items={check}
+            onComplete={() => setQuizDone(true)}
+          />
+          {quizDone ? (
+            <View style={{ alignItems: 'center' }}>
+              <PressableScale
+                onPress={() => {
+                  stopAllAudio();
+                  setAttempt((a) => a + 1);
+                  setQuizDone(false);
+                }}
+                style={styles.backChip}
+                hapticKind="select"
+              >
+                <FlatIcon name="sparkle" size={14} color="#6D4AFF" />
+                <Text style={[styles.backChipText, { color: '#6D4AFF' }]}>Practicar con otras preguntas</Text>
+              </PressableScale>
+            </View>
+          ) : null}
         </ScrollView>
         <View style={styles.stickyFooter}>
           <Button
@@ -268,19 +292,15 @@ function FormulaBlocks({ row }: { row: string }) {
 
 function GrammarStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
   const g = unit.grammar;
-  const items = useMemo<QuizItem[]>(
-    () =>
-      g.practice.slice(0, 4).map((it) => ({
-        q: it.q,
-        opts: it.opts,
-        a: Math.max(0, it.opts.indexOf(it.a)),
-        why: it.why,
-      })),
-    [g]
-  );
+  const [attempt, setAttempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
+  const items = useMemo<QuizItem[]>(() => buildGrammarPractice(unit, attempt, 6), [unit, attempt]);
 
   const [phase, setPhase] = useState<'rule' | 'quiz'>('rule');
   const [finished, setFinished] = useState(done);
+
+  useEffect(() => {
+    stopAllAudio();
+  }, [phase]);
 
   if (phase === 'quiz') {
     return (
@@ -299,6 +319,7 @@ function GrammarStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; d
             <Badge label="Desbloquea Situaciones" color="#0EA5A0" bg={PASTEL.mint} icon="sparkle" />
           </View>
           <QuizRunner
+            key={`${unit.id}-g-${attempt}`}
             title="Practica la regla"
             icon="pencil"
             color="#6D4AFF"
@@ -306,6 +327,22 @@ function GrammarStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; d
             compactOptions
             onComplete={() => setFinished(true)}
           />
+          {finished ? (
+            <View style={{ alignItems: 'center' }}>
+              <PressableScale
+                onPress={() => {
+                  stopAllAudio();
+                  setAttempt((a) => a + 1);
+                  setFinished(false);
+                }}
+                style={styles.backChip}
+                hapticKind="select"
+              >
+                <FlatIcon name="sparkle" size={14} color="#6D4AFF" />
+                <Text style={[styles.backChipText, { color: '#6D4AFF' }]}>Practicar con otras preguntas</Text>
+              </PressableScale>
+            </View>
+          ) : null}
         </ScrollView>
         <View style={styles.stickyFooter}>
           <Button
@@ -389,14 +426,21 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
   const [showScript, setShowScript] = useState(profile.transcript === 'always');
   const [said, setSaid] = useState<RecorderOutput | null>(null);
 
+  const [attempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
   const lesson: UnitLesson | undefined = lessons[idx];
+  const lessonQuiz = useMemo(() => buildLessonPractice(unit, idx, attempt), [unit, idx, attempt]);
   const speakers = useMemo(() => (lesson ? [...new Set(lesson.dialogue.map(([who]) => who))] : []), [lesson]);
   const allAnswered = lessons.every((_, k) => answered[k]);
+
+  useEffect(() => {
+    stopAllAudio();
+    setPlaying(false);
+  }, [sub, idx]);
 
   if (!lesson) return null;
 
   const switchLesson = (nextIdx: number) => {
-    stopSpeaking();
+    stopAllAudio();
     setPlaying(false);
     setIdx(nextIdx);
     setSub('phrases');
@@ -406,7 +450,7 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
 
   const play = () => {
     if (playing) {
-      stopSpeaking();
+      stopAllAudio();
       setPlaying(false);
       return;
     }
@@ -510,11 +554,11 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
 
         {sub === 'quiz' ? (
           <QuizRunner
-            key={`${unit.id}-${idx}`}
+            key={`${unit.id}-${idx}-${attempt}`}
             title="¿Qué dirías?"
             icon="checkmark-circle"
             color="#0EA5A0"
-            items={lesson.practice}
+            items={lessonQuiz}
             onComplete={() => setAnswered((a) => ({ ...a, [idx]: true }))}
           />
         ) : null}
@@ -609,7 +653,7 @@ function SkillStep({
 
 function QuizStep({ unit }: { unit: Unit }) {
   const { finishUnitQuiz, goBack } = useGame();
-  const [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
   const quiz = useMemo(() => buildUnitQuiz(unit, attempt), [unit, attempt]);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | undefined>(undefined);
@@ -729,6 +773,12 @@ export function UnitScreen({ unitId }: { unitId: string }) {
   const firstPending = UNIT_STEPS.find((s) => !done.includes(s) && isStepUnlocked(s, up)) ?? 'quiz';
   const [step, setStep] = useState<UnitStep>(firstPending);
   const [showInfo, setShowInfo] = useState(false);
+
+  useEffect(() => {
+    stopAllAudio();
+  }, [step]);
+
+  useEffect(() => () => stopAllAudio(), []);
 
   if (!unit) {
     return (

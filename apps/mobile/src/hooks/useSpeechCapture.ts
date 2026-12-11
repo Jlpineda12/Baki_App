@@ -11,8 +11,8 @@ import {
 } from 'expo-audio';
 import type { PronunciationReport, SpeechAudioMetrics, SupportedLocale } from '@lingopulse/shared';
 import { File, Paths } from 'expo-file-system';
+import { registerExternalAudioStopper, stopAllAudio } from '../services/neuralTts';
 import { suspendSfx } from '../services/sfx';
-import { stopSpeaking } from '../services/speech';
 import { reviewRecording, transcribeRecording, type PronunciationReview, type ServerTranscript } from '../services/transcribe';
 import {
   floatTo16k,
@@ -330,7 +330,7 @@ export function useSpeechCapture(
         return false;
       }
       suspendSfx(true);
-      stopSpeaking();
+      stopAllAudio();
       await AudioModule.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       const stream = new AudioModule.AudioStream({ sampleRate: LIVE_SAMPLE_RATE, channels: 1, encoding: 'int16' });
       c.pcm = [];
@@ -376,7 +376,7 @@ export function useSpeechCapture(
       }
       // Silencio total antes de abrir el micrófono: efectos y voz de la mascota pueden interrumpir la grabación en iOS.
       suspendSfx(true);
-      stopSpeaking();
+      stopAllAudio();
       await AudioModule.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       const recorder = new AudioModule.AudioRecorder(SPEECH_RECORDING);
       await recorder.prepareToRecordAsync();
@@ -399,50 +399,108 @@ export function useSpeechCapture(
     }
   };
 
+  const pickBestWebMimeType = (): string | undefined => {
+    if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return undefined;
+    const candidates = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4;codecs=mp4a.40.2',
+      'audio/mp4',
+      'audio/ogg;codecs=opus',
+    ];
+    return candidates.find((m) => MediaRecorder.isTypeSupported(m));
+  };
+
   const startWeb = async (): Promise<boolean> => {
     const c = r.current;
     if (!support.secureContext) {
-      setError('El navegador solo permite el micrófono en https:// o localhost. Abre la app con el enlace https (ver README).');
+      setError('El micrófono solo funciona en una conexión segura https://. Abre Baki desde el enlace oficial.');
       return false;
     }
+    // Silencio total inmediato antes de abrir el micrófono (evita eco de la voz de Baki en tu grabación)
+    stopAllAudio();
+    suspendSfx(true);
     try {
-      c.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
-    } catch {
-      setError('No pude acceder al micrófono. Revisa los permisos del navegador.');
+      try {
+        c.stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+          },
+        });
+      } catch (constraintErr: any) {
+        if (constraintErr?.name === 'OverconstrainedError' || constraintErr?.name === 'TypeError') {
+          c.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } else {
+          throw constraintErr;
+        }
+      }
+      // Si el usuario salió o canceló mientras esperaba el permiso, libera el micrófono de inmediato.
+      if (!c.active) {
+        c.stream.getTracks().forEach((t) => t.stop());
+        c.stream = null;
+        suspendSfx(false);
+        return false;
+      }
+    } catch (err: any) {
+      suspendSfx(false);
+      const name = err?.name ?? '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setError('Activa el permiso del micrófono en tu navegador o en Ajustes del celular y vuelve a intentarlo.');
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setError('No detecté ningún micrófono conectado en este dispositivo.');
+      } else if (name === 'NotReadableError') {
+        setError('El micrófono está siendo usado por otra app. Ciérrala e inténtalo de nuevo.');
+      } else {
+        setError('No pude acceder al micrófono. Revisa los permisos del navegador.');
+      }
       return false;
     }
     Object.assign(c, { chunks: [], finals: [], confidences: [], interim: '' });
 
     try {
-      c.recorder = new MediaRecorder(c.stream);
+      const mimeType = pickBestWebMimeType();
+      c.recorder = mimeType
+        ? new MediaRecorder(c.stream, { mimeType, audioBitsPerSecond: 64000 })
+        : new MediaRecorder(c.stream);
       c.recorder.ondataavailable = (e) => e.data.size && c.chunks.push(e.data);
       c.recorder.start(250);
     } catch {
-      c.recorder = null;
+      try {
+        c.recorder = new MediaRecorder(c.stream);
+        c.recorder.ondataavailable = (e) => e.data.size && c.chunks.push(e.data);
+        c.recorder.start(250);
+      } catch {
+        c.recorder = null;
+      }
     }
 
     try {
       const Ctx = (window as any).AudioContext ?? (window as any).webkitAudioContext;
       c.audioCtx = new Ctx() as AudioContext;
+      if (c.audioCtx.state === 'suspended') {
+        await c.audioCtx.resume().catch(() => undefined);
+      }
       const source = c.audioCtx.createMediaStreamSource(c.stream);
       const analyser = c.audioCtx.createAnalyser();
       analyser.fftSize = 1024;
       source.connect(analyser);
       // Evaluación en vivo: el audio sale a Azure mientras se habla (PCM 16 kHz en trozos de ~85 ms).
       const live = await openLive().catch(() => null);
-      if (live) {
+      if (live && c.active) {
         const ctx = c.audioCtx;
         const proc = ctx.createScriptProcessor(4096, 1, 1);
         proc.onaudioprocess = (e) => {
           if (c.active) c.live?.send(floatTo16k(e.inputBuffer.getChannelData(0), ctx.sampleRate));
         };
         source.connect(proc);
-        // Chrome solo procesa si el nodo llega a la salida; su salida es silencio (no hay eco).
         proc.connect(ctx.destination);
         c.processor = proc;
         c.live = live;
+      } else if (live) {
+        live.cancel();
       }
       const buf = new Float32Array(analyser.fftSize);
       c.timer = setInterval(() => {
@@ -662,6 +720,7 @@ export function useSpeechCapture(
     const live = c.live;
     c.live = null;
     cleanupWeb();
+    suspendSfx(false);
     if (!transcribeRef.current) {
       live?.cancel();
       return { transcript: webTranscript, audioUrl, metrics: vadMetrics, pronunciation: null, source: blob };
@@ -669,12 +728,13 @@ export function useSpeechCapture(
     // Evaluación en vivo (ya casi lista); si falló, se sube la grabación como siempre.
     let server: ServerTranscript | null = live ? await live.finish() : null;
     if (!server && blob) server = await transcribeRecording(blob, locale, referenceRef.current);
+    const tooQuiet = !server?.transcript && !webTranscript && vadMetrics.voicedMs < 180;
     return {
       transcript: server?.transcript || webTranscript,
       audioUrl,
       metrics: { ...vadMetrics, assessedPronunciation: server?.pronunciation?.pronScore ?? null },
       pronunciation: server?.pronunciation ?? null,
-      silent: !!server?.silent && !webTranscript,
+      silent: (!!server?.silent && !webTranscript) || tooQuiet,
       review: blob && server?.reviewAvailable ? reviewRecording(blob, locale, referenceRef.current, server.audioId) : null,
     };
   };
@@ -746,20 +806,53 @@ export function estimatedMetricsFromText(text: string): SpeechAudioMetrics {
 }
 
 let currentPlayer: AudioPlayer | null = null;
+let currentWebPlayback: HTMLAudioElement | null = null;
 
-/** Reproduce una grabación (blob URL en web, archivo local en el teléfono). */
+function stopPlaybackUrl() {
+  if (currentWebPlayback) {
+    try {
+      currentWebPlayback.pause();
+      currentWebPlayback.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    currentWebPlayback = null;
+  }
+  if (currentPlayer) {
+    try {
+      currentPlayer.pause();
+      currentPlayer.release();
+    } catch {
+      // ignore
+    }
+    currentPlayer = null;
+  }
+}
+
+registerExternalAudioStopper(stopPlaybackUrl);
+
+/** Reproduce una grabación (blob URL en web, archivo local en el teléfono) cancelando cualquier audio previo. */
 export async function playAudioUrl(url: string) {
+  stopAllAudio();
   if (IS_WEB) {
     if (typeof window === 'undefined' || !(window as any).Audio) return;
     const el = new (window as any).Audio(url) as HTMLAudioElement;
-    el.play().catch(() => undefined);
+    currentWebPlayback = el;
+    el.onended = () => {
+      if (currentWebPlayback === el) currentWebPlayback = null;
+    };
+    el.onerror = () => {
+      if (currentWebPlayback === el) currentWebPlayback = null;
+    };
+    el.play().catch(() => {
+      if (currentWebPlayback === el) currentWebPlayback = null;
+    });
     return;
   }
   try {
-    currentPlayer?.release();
     const player = createAudioPlayer({ uri: url }, { keepAudioSessionActive: true });
-    player.play();
     currentPlayer = player;
+    player.play();
   } catch {
     // ignore
   }
