@@ -1,0 +1,20 @@
+---
+interface Props {
+  height?: number;
+}
+const { height = 34 } = Astro.props;
+---
+
+<span class="inline-flex items-center gap-2 select-none" aria-label="Baki">
+  <svg width={height} height={height} viewBox="0 0 120 120" fill="none" aria-hidden="true">
+    <path
+      d="M 24 44 C 24 27 33 23 60 23 C 87 23 96 27 96 44 L 97 76 C 97 93 88 99 60 99 C 32 99 23 93 23 76 Z"
+      fill="#181920"
+    />
+    <rect x="44" y="59" width="8.5" height="19" rx="4.25" fill="#FFFFFF" />
+    <rect x="67.5" y="59" width="8.5" height="19" rx="4.25" fill="#FFFFFF" />
+  </svg>
+  <span class="font-display text-[26px] font-bold tracking-tight text-ink leading-none">
+    baki<span class="text-violet">.</span>
+  </span>
+</span>

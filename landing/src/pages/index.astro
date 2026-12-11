@@ -1,0 +1,494 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import BakiWordmark from '@/components/BakiWordmark.astro';
+import BakiChar from '@/components/BakiChar.astro';
+import InstallGuide from '@/components/InstallGuide.astro';
+import { APP_URL, BAKI_CAST } from '@/lib/bakiCatalog';
+
+const heroFriends = [
+  { item: BAKI_CAST[1]!, cls: 'top-2 left-3 baki-orbit-a', size: 78 }, // Tinto
+  { item: BAKI_CAST[2]!, cls: 'top-4 right-4 baki-orbit-b', size: 76 }, // Empanada
+  { item: BAKI_CAST[3]!, cls: 'bottom-6 left-4 baki-orbit-b', size: 74 }, // Arepa
+  { item: BAKI_CAST[4]!, cls: 'bottom-4 right-5 baki-orbit-a', size: 76 }, // Dona
+];
+
+const compareRows = [
+  {
+    feature: 'Pronunciación con IA por fonemas y consejos en español',
+    baki: 'Azure Speech + Gemini en vivo',
+    other: 'Solo “correcto / incorrecto”',
+  },
+  {
+    feature: 'Voces naturales en inglés',
+    baki: 'Voces HD distintas por personaje (US y UK)',
+    other: 'Voz sintética repetitiva',
+  },
+  {
+    feature: 'Anuncios y límite de vidas',
+    baki: 'Cero anuncios y práctica sin corazones',
+    other: 'Anuncios largos y vidas limitadas',
+  },
+  {
+    feature: 'Privacidad para colegios y familias',
+    baki: 'Código escolar privado + PIN obligatorio',
+    other: 'Cuentas públicas con rastreadores',
+  },
+  {
+    feature: 'Compañero interactivo',
+    baki: '10 personajes que evolucionan en 5 etapas',
+    other: 'Mascota fija sin evolución real',
+  },
+];
+
+const stages = [
+  { id: '0', label: '1. Origen', desc: 'Nace pequeño como ingrediente: Grano, Maíz, Cacao o Masa.', scale: '0.72', xp: '0 XP' },
+  { id: '1', label: '2. Bebé', desc: 'Estrena su chupón monocromático y toma su primera forma.', scale: '0.80', xp: '250 XP' },
+  { id: '2', label: '3. Joven', desc: 'Desbloquea accesorios, gafas, coronas y personalidad.', scale: '0.90', xp: '1.500 XP' },
+  { id: '3', label: '4. Adulto', desc: 'Acompaña tus islas intermedias con toda su energía.', scale: '1.00', xp: '3.500 XP' },
+  { id: '4', label: '5. Leyenda', desc: 'Forma máxima lograda con tu constancia diaria en inglés.', scale: '1.10', xp: '7.000 XP' },
+];
+---
+
+<BaseLayout
+  title="Baki — La forma más divertida y real de aprender inglés"
+  description="Aprende inglés en 5 minutos al día con islas guiadas, pronunciación real con IA, voces HD y 10 compañeros Baki que evolucionan contigo."
+>
+  <!-- Cabecera limpia estilo Duolingo -->
+  <header class="sticky top-0 z-30 border-b border-hairline bg-white/95 backdrop-blur-md">
+    <div class="mx-auto flex max-w-5xl items-center justify-between px-5 py-3.5">
+      <a href="/" class="focus:outline-none">
+        <BakiWordmark />
+      </a>
+      <nav class="hidden items-center gap-7 text-sm font-extrabold text-ink-2 md:flex">
+        <a href="#ventajas" class="transition hover:text-violet">Por qué Baki</a>
+        <a href="#evolucion" class="transition hover:text-violet">Personajes</a>
+        <a href="#instalar" class="transition hover:text-violet">Video tutorial</a>
+        <a href="/privacidad" class="transition hover:text-violet">Privacidad</a>
+      </nav>
+      <a
+        href={APP_URL}
+        data-warm-app
+        class="btn-baki-primary inline-flex items-center gap-1.5 rounded-2xl px-5 py-2.5 text-sm font-extrabold"
+      >
+        ABRIR BAKI
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero split estilo Refero/Duolingo (Personajes animados a la izquierda, mensaje y CTAs a la derecha) -->
+    <section class="mx-auto max-w-5xl px-5 pt-10 pb-14 md:pt-16 md:pb-20">
+      <div class="grid items-center gap-10 lg:grid-cols-12">
+        <!-- Escena interactiva de personajes Baki -->
+        <div class="lg:col-span-6">
+          <div class="relative mx-auto flex aspect-square max-w-[430px] items-center justify-center rounded-[42px] bg-violet-soft p-6">
+            {heroFriends.map(({ item, cls, size }) => (
+              <button
+                type="button"
+                data-hop-btn
+                aria-label={`Saludar a ${item.label}`}
+                class={`absolute cursor-pointer rounded-3xl bg-white/85 p-2 transition hover:scale-110 ${cls}`}
+              >
+                <BakiChar item={item} size={size} uid={`orbit-${item.id}`} />
+              </button>
+            ))}
+
+            <!-- Baki protagonista (tocarlo lo hace saltar feliz) -->
+            <button
+              type="button"
+              id="hero-main-btn"
+              data-hop-btn
+              aria-label="Tocar a Baki"
+              class="relative z-10 flex cursor-pointer flex-col items-center focus:outline-none"
+            >
+              <div id="hero-main-wrap">
+                {BAKI_CAST.map((item, idx) => (
+                  <div
+                    data-hero-char={item.id}
+                    class:list={[idx === 0 ? 'block' : 'hidden']}
+                  >
+                    <BakiChar item={item} size={196} animate uid={`main-${item.id}`} />
+                  </div>
+                ))}
+              </div>
+              <span
+                id="hero-speech"
+                class="mt-2 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-ink shadow-xs"
+              >
+                Baki · Tócame para saludar
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mensaje principal + botones táctiles (cero subtítulos arriba del título) -->
+        <div class="text-center lg:col-span-6 lg:text-left">
+          <h1 class="font-display text-4xl font-bold leading-[1.08] tracking-tight text-ink sm:text-[52px]">
+            La forma más divertida, clara y real de aprender inglés.
+          </h1>
+          <p class="mx-auto mt-5 max-w-lg text-lg font-semibold leading-relaxed text-ink-2 lg:mx-0">
+            5 minutos al día con islas paso a paso, pronunciación evaluada con IA y un compañero que crece contigo desde los 6 hasta los 50+ años.
+          </p>
+
+          <div class="mt-8 flex flex-col gap-3.5 sm:flex-row sm:justify-center lg:justify-start">
+            <a
+              href={APP_URL}
+              data-warm-app
+              class="btn-baki-primary inline-flex items-center justify-center rounded-2xl px-8 py-4 text-base font-extrabold tracking-wide"
+            >
+              EMPEZAR AHORA
+            </a>
+            <a
+              href="#instalar"
+              class="btn-baki-secondary inline-flex items-center justify-center rounded-2xl px-7 py-4 text-base font-extrabold tracking-wide"
+            >
+              VER VIDEO DE INSTALACIÓN
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Barra interactiva de los 10 compañeros (estilo barra inferior del hero de Duolingo) -->
+    <section class="border-y border-hairline bg-canvas-warm py-4" aria-label="Los 10 compañeros de Baki">
+      <div class="mx-auto flex max-w-5xl items-center gap-2 overflow-x-auto px-5 pb-1">
+        {BAKI_CAST.map((item, idx) => (
+          <button
+            type="button"
+            data-pick-char={item.id}
+            data-name={item.defaultName}
+            data-label={item.label}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+            class:list={[
+              'char-strip-btn flex shrink-0 cursor-pointer items-center gap-2 rounded-2xl border-2 px-3 py-2 transition',
+              idx === 0
+                ? 'border-violet bg-violet-soft text-violet'
+                : 'border-transparent bg-white text-ink hover:border-hairline',
+            ]}
+          >
+            <BakiChar item={item} size={34} uid={`strip-${item.id}`} />
+            <span class="text-xs font-extrabold">{item.label}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+
+    <!-- Bloque 1: Divertido, efectivo, en 5 minutos -->
+    <section class="mx-auto max-w-5xl px-5 py-16 md:py-24">
+      <div class="grid items-center gap-12 lg:grid-cols-12">
+        <div class="lg:col-span-6">
+          <h2 class="font-display text-4xl font-bold leading-tight text-violet sm:text-5xl">
+            divertido. efectivo. en 5 minutos.
+          </h2>
+          <p class="mt-4 text-base font-semibold leading-relaxed text-ink-2 sm:text-lg">
+            Cada isla divide el aprendizaje en pantallas limpias y secuenciales: primero dominas el vocabulario, desbloqueas la gramática visual, practicas situaciones reales y cierras con un reto corto. Cero relleno y cero scroll infinito.
+          </p>
+        </div>
+
+        <div class="lg:col-span-6">
+          <div class="rounded-[34px] border-2 border-hairline bg-sky-soft p-6 sm:p-8">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between rounded-2xl bg-white p-4">
+                <div class="flex items-center gap-3">
+                  <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-mint font-display text-base font-bold text-white">✓</span>
+                  <div>
+                    <p class="font-display text-base font-bold text-ink">1. Vocabulario visual</p>
+                    <p class="text-xs font-bold text-ink-3">Tarjetas con audio HD y repaso rápido</p>
+                  </div>
+                </div>
+                <span class="rounded-full bg-mint-soft px-3 py-1 text-xs font-extrabold text-mint">Completado</span>
+              </div>
+
+              <div class="flex items-center justify-between rounded-2xl border-2 border-violet bg-white p-4">
+                <div class="flex items-center gap-3">
+                  <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet font-display text-base font-bold text-white">2</span>
+                  <div>
+                    <p class="font-display text-base font-bold text-ink">2. Gramática por bloques</p>
+                    <p class="text-xs font-bold text-ink-3">Reglas visuales claras sin textos pesados</p>
+                  </div>
+                </div>
+                <span class="rounded-full bg-violet-soft px-3 py-1 text-xs font-extrabold text-violet">En curso</span>
+              </div>
+
+              <div class="flex items-center justify-between rounded-2xl bg-white/75 p-4 opacity-80">
+                <div class="flex items-center gap-3">
+                  <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-canvas-warm font-display text-base font-bold text-ink-3">3</span>
+                  <div>
+                    <p class="font-display text-base font-bold text-ink">3. Situaciones, Speaking y Quiz</p>
+                    <p class="text-xs font-bold text-ink-3">Se desbloquean al completar cada paso</p>
+                  </div>
+                </div>
+                <span class="text-xs font-extrabold text-ink-3">Siguiente</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bloque 2: Pronunciación real con IA (alternado) -->
+    <section class="mx-auto max-w-5xl px-5 py-14 md:py-20">
+      <div class="grid items-center gap-12 lg:grid-cols-12">
+        <div class="order-2 lg:order-1 lg:col-span-6">
+          <div class="rounded-[34px] border-2 border-hairline bg-mint-soft p-6 sm:p-8">
+            <div class="rounded-3xl bg-white p-5">
+              <div class="flex items-center justify-between">
+                <p class="font-display text-lg font-bold text-ink">“I want to improve my English.”</p>
+                <span class="rounded-full bg-mint-soft px-3 py-1 text-xs font-extrabold text-mint">97% Precisión</span>
+              </div>
+
+              <!-- Onda animada de voz en tiempo real -->
+              <div class="mt-5 flex h-12 items-center justify-center gap-1.5" aria-hidden="true">
+                {[0.4, 0.85, 0.6, 1, 0.75, 0.95, 0.5, 0.9, 0.65, 1, 0.55, 0.8].map((h, i) => (
+                  <span
+                    class="baki-wave w-2 rounded-full bg-mint"
+                    style={`height: ${Math.round(h * 42)}px; animation-delay: ${i * 95}ms;`}
+                  ></span>
+                ))}
+              </div>
+
+              <div class="mt-5 grid grid-cols-3 gap-2.5 text-center">
+                <div class="rounded-2xl bg-canvas-warm p-3">
+                  <p class="font-display text-2xl font-bold text-mint">97%</p>
+                  <p class="text-xs font-extrabold text-ink-3">Precisión</p>
+                </div>
+                <div class="rounded-2xl bg-canvas-warm p-3">
+                  <p class="font-display text-2xl font-bold text-violet">100%</p>
+                  <p class="text-xs font-extrabold text-ink-3">Fluidez</p>
+                </div>
+                <div class="rounded-2xl bg-canvas-warm p-3">
+                  <p class="font-display text-2xl font-bold text-peach">HD</p>
+                  <p class="text-xs font-extrabold text-ink-3">Voz neural</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="order-1 lg:order-2 lg:col-span-6">
+          <h2 class="font-display text-4xl font-bold leading-tight text-mint sm:text-5xl">
+            pronunciación real con IA.
+          </h2>
+          <p class="mt-4 text-base font-semibold leading-relaxed text-ink-2 sm:text-lg">
+            Baki combina evaluación acústica por fonemas de Azure Speech con explicaciones pedagógicas de Gemini en español. Sabes exactamente qué sonido mejorar y escuchas modelos con voces neuronales HD distintas para cada compañero.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bloque 3: Evolución interactiva en 5 etapas -->
+    <section id="evolucion" class="mx-auto max-w-5xl px-5 py-16 md:py-24">
+      <div class="grid items-center gap-12 lg:grid-cols-12">
+        <div class="lg:col-span-6">
+          <h2 class="font-display text-4xl font-bold leading-tight text-peach sm:text-5xl">
+            crece contigo cada día.
+          </h2>
+          <p class="mt-4 text-base font-semibold leading-relaxed text-ink-2 sm:text-lg">
+            Tu Baki no es una pegatina estática: nace como un pequeño ingrediente, pasa por su etapa bebé con chupón, desbloquea accesorios al llegar a Joven y evoluciona hasta convertirse en Leyenda con tu práctica diaria.
+          </p>
+
+          <div class="mt-6 flex flex-wrap gap-2">
+            {stages.map((st, idx) => (
+              <button
+                type="button"
+                data-stage-btn={st.id}
+                data-scale={st.scale}
+                data-desc={st.desc}
+                data-xp={st.xp}
+                aria-pressed={idx === 0 ? 'true' : 'false'}
+                class:list={[
+                  'stage-btn cursor-pointer rounded-2xl border-2 px-3.5 py-2 text-xs font-extrabold transition',
+                  idx === 0
+                    ? 'border-peach bg-peach text-white'
+                    : 'border-hairline bg-white text-ink-2 hover:border-peach hover:text-ink',
+                ]}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="lg:col-span-6">
+          <div class="rounded-[34px] border-2 border-hairline bg-peach-soft p-7 text-center">
+            <div class="mx-auto flex h-48 w-48 items-center justify-center rounded-full bg-white">
+              <div id="evo-buddy" class="transition-transform duration-300" style="transform: scale(0.72);">
+                <BakiChar item={BAKI_CAST[1]!} size={148} animate uid="evo-tinto" />
+              </div>
+            </div>
+            <p id="evo-xp" class="mt-4 font-display text-xl font-bold text-peach">0 XP</p>
+            <p id="evo-desc" class="mx-auto mt-1 max-w-sm text-sm font-semibold text-ink-2">
+              Nace pequeño como ingrediente: Grano, Maíz, Cacao o Masa.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparativa de calidad: Baki vs Competencia -->
+    <section id="ventajas" class="mx-auto max-w-5xl px-5 py-16 md:py-24">
+      <div class="mx-auto max-w-2xl text-center">
+        <h2 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-5xl">
+          Por qué Baki supera a otras apps
+        </h2>
+        <p class="mt-3 text-base font-semibold text-ink-2 sm:text-lg">
+          Construida para aprender de verdad en el colegio o en casa, sin trucos para hacerte pagar ni distracciones.
+        </p>
+      </div>
+
+      <div class="mt-10 overflow-hidden rounded-[32px] border-2 border-hairline bg-white">
+        <div class="grid grid-cols-12 border-b border-hairline bg-canvas-warm px-5 py-4 text-xs font-extrabold uppercase tracking-wider text-ink-3 sm:px-7">
+          <div class="col-span-5 sm:col-span-5">Qué importa al aprender</div>
+          <div class="col-span-4 text-violet sm:col-span-4">Baki</div>
+          <div class="col-span-3 sm:col-span-3">Otras apps</div>
+        </div>
+        <div class="divide-y divide-hairline">
+          {compareRows.map((row) => (
+            <div class="grid grid-cols-12 items-center gap-3 px-5 py-4 sm:px-7">
+              <div class="col-span-5 text-sm font-extrabold text-ink sm:col-span-5">{row.feature}</div>
+              <div class="col-span-4 text-sm font-extrabold text-mint sm:col-span-4">✓ {row.baki}</div>
+              <div class="col-span-3 text-xs font-semibold text-ink-3 sm:col-span-3 sm:text-sm">{row.other}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Video tutorial de instalación iPhone & Android + QR -->
+    <InstallGuide />
+
+    <!-- Cierre full-bleed violeta estilo Duolingo -->
+    <section class="bg-violet py-16 text-white md:py-24">
+      <div class="mx-auto max-w-4xl px-5 text-center">
+        <div class="mx-auto flex items-end justify-center gap-3 sm:gap-5">
+          <div class="baki-orbit-a"><BakiChar item={BAKI_CAST[2]!} size={74} uid="cta-emp" /></div>
+          <div class="baki-float"><BakiChar item={BAKI_CAST[0]!} size={108} uid="cta-ponq" /></div>
+          <div class="baki-orbit-b"><BakiChar item={BAKI_CAST[5]!} size={78} uid="cta-bono" /></div>
+        </div>
+
+        <h2 class="mt-6 font-display text-4xl font-bold leading-tight sm:text-5xl">
+          Aprende inglés con Baki hoy mismo.
+        </h2>
+        <p class="mx-auto mt-3 max-w-xl text-base font-semibold text-white/85 sm:text-lg">
+          Abre la app, crea tu compañero en 5 pasos y empieza tu primera isla ahora.
+        </p>
+
+        <div class="mt-8 flex justify-center">
+          <a
+            href={APP_URL}
+            data-warm-app
+            class="inline-flex items-center gap-2 rounded-2xl border-b-4 border-[#D6D0EC] bg-white px-9 py-4 text-base font-extrabold text-violet transition hover:-translate-y-0.5"
+          >
+            EMPEZAR CON BAKI →
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-hairline bg-white">
+    <div class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-5 py-8 sm:flex-row">
+      <BakiWordmark height={28} />
+      <p class="text-sm font-bold text-ink-3">
+        Baki · Aprende inglés en 5 minutos al día
+      </p>
+      <div class="flex items-center gap-6 text-sm font-extrabold text-ink-2">
+        <a href="#instalar" class="transition hover:text-violet">Video tutorial</a>
+        <a href="/privacidad" class="transition hover:text-violet">Privacidad</a>
+        <a href={APP_URL} data-warm-app class="text-violet transition hover:opacity-80">Abrir Baki</a>
+      </div>
+    </div>
+  </footer>
+</BaseLayout>
+
+<script define:vars={{ APP_URL }}>
+  // Salto alegre al tocar cualquier personaje en el hero
+  document.querySelectorAll('[data-hop-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      btn.classList.remove('baki-hop');
+      void btn.offsetWidth;
+      btn.classList.add('baki-hop');
+    });
+  });
+
+  // Selector de la barra de 10 personajes
+  const heroChars = document.querySelectorAll('[data-hero-char]');
+  const stripBtns = document.querySelectorAll('[data-pick-char]');
+  const heroSpeech = document.getElementById('hero-speech');
+  const heroWrap = document.getElementById('hero-main-wrap');
+
+  stripBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-pick-char');
+      const name = btn.getAttribute('data-name') || 'Baki';
+      const label = btn.getAttribute('data-label') || '';
+
+      heroChars.forEach((el) => {
+        const show = el.getAttribute('data-hero-char') === id;
+        el.classList.toggle('block', show);
+        el.classList.toggle('hidden', !show);
+      });
+
+      stripBtns.forEach((b) => {
+        const active = b === btn;
+        b.setAttribute('aria-pressed', String(active));
+        b.classList.toggle('border-violet', active);
+        b.classList.toggle('bg-violet-soft', active);
+        b.classList.toggle('text-violet', active);
+        b.classList.toggle('border-transparent', !active);
+        b.classList.toggle('bg-white', !active);
+        b.classList.toggle('text-ink', !active);
+      });
+
+      if (heroWrap) {
+        heroWrap.classList.remove('baki-pop');
+        void heroWrap.offsetWidth;
+        heroWrap.classList.add('baki-pop');
+      }
+      if (heroSpeech) {
+        heroSpeech.textContent = `${name} · ${label} — ¡Listo para practicar!`;
+      }
+    });
+  });
+
+  // Selector interactivo de las 5 etapas de evolución
+  const stageBtns = document.querySelectorAll('[data-stage-btn]');
+  const evoBuddy = document.getElementById('evo-buddy');
+  const evoXp = document.getElementById('evo-xp');
+  const evoDesc = document.getElementById('evo-desc');
+
+  stageBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sc = btn.getAttribute('data-scale') || '1';
+      const xp = btn.getAttribute('data-xp') || '';
+      const desc = btn.getAttribute('data-desc') || '';
+
+      stageBtns.forEach((b) => {
+        const active = b === btn;
+        b.setAttribute('aria-pressed', String(active));
+        b.classList.toggle('border-peach', active);
+        b.classList.toggle('bg-peach', active);
+        b.classList.toggle('text-white', active);
+        b.classList.toggle('border-hairline', !active);
+        b.classList.toggle('bg-white', !active);
+        b.classList.toggle('text-ink-2', !active);
+      });
+
+      if (evoBuddy) evoBuddy.style.transform = `scale(${sc})`;
+      if (evoXp) evoXp.textContent = xp;
+      if (evoDesc) evoDesc.textContent = desc;
+    });
+  });
+
+  // Pre-calentamiento silencioso de Baki en Render
+  let warmed = false;
+  function warmServer() {
+    if (warmed) return;
+    warmed = true;
+    fetch(`${APP_URL}/api/health`, { mode: 'no-cors' }).catch(() => {});
+  }
+  setTimeout(warmServer, 1200);
+  document.querySelectorAll('[data-warm-app]').forEach((el) => {
+    el.addEventListener('pointerenter', warmServer, { once: true });
+  });
+</script>

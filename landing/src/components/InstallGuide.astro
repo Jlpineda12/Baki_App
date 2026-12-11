@@ -1,0 +1,235 @@
+---
+import QRCode from 'qrcode';
+import { APP_URL } from '@/lib/bakiCatalog';
+
+const qrSvg = await QRCode.toString(APP_URL, {
+  type: 'svg',
+  margin: 1,
+  color: { dark: '#181920', light: '#FFFFFF' },
+});
+
+const iosSteps = [
+  { n: '1', title: 'Abre Safari', body: 'Entra a Baki desde Safari (no Chrome ni el navegador de WhatsApp).' },
+  { n: '2', title: 'Escribe tu código escolar', body: 'Solo se pide una vez para desbloquear tu cuenta privada.' },
+  { n: '3', title: 'Toca Compartir abajo', body: 'Es el cuadrito con la flecha hacia arriba en la barra inferior.' },
+  { n: '4', title: 'Agregar a pantalla de inicio', body: 'Queda el ícono de Baki en pantalla completa y no vence nunca.' },
+];
+
+const androidSteps = [
+  { n: '1', title: 'Abre Google Chrome', body: 'Entra al enlace de Baki o escanea el código QR con tu cámara.' },
+  { n: '2', title: 'Escribe tu código escolar', body: 'Desbloquea el acceso privado de tu colegio una sola vez.' },
+  { n: '3', title: 'Toca los 3 puntos arriba', body: 'También puedes usar “Instalar en tu celular” en el menú lateral.' },
+  { n: '4', title: 'Instalar aplicación', body: 'Queda como app real en tu teléfono, sin tiendas y sin vencimiento.' },
+];
+---
+
+<section id="instalar" class="border-y border-hairline bg-canvas-warm py-16 md:py-24">
+  <div class="mx-auto max-w-5xl px-5">
+    <div class="mx-auto max-w-2xl text-center">
+      <h2 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-5xl">
+        Instálala en 30 segundos
+      </h2>
+      <p class="mt-3 text-base font-semibold text-ink-2 sm:text-lg">
+        Mira el video tutorial paso a paso para tu celular. Sin App Store, sin Google Play y sin fecha de vencimiento.
+      </p>
+
+      <div class="mt-7 inline-flex rounded-2xl border-2 border-hairline bg-white p-1.5" role="tablist" aria-label="Elegir celular">
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-os-tab="ios"
+          class="os-tab cursor-pointer rounded-xl bg-violet px-6 py-2.5 text-sm font-extrabold text-white transition"
+        >
+          iPhone / iPad
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-os-tab="android"
+          class="os-tab cursor-pointer rounded-xl px-6 py-2.5 text-sm font-extrabold text-ink-2 transition hover:text-ink"
+        >
+          Android
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-10 grid gap-8 lg:grid-cols-12 lg:items-center">
+      <!-- Video tutorial MP4 real (iPhone / Android) -->
+      <div class="lg:col-span-5">
+        <div class="mx-auto max-w-[360px] overflow-hidden rounded-[32px] border-2 border-hairline bg-white p-3">
+          <video
+            id="video-ios"
+            src="/videos/instalar-iphone.mp4"
+            autoplay
+            muted
+            loop
+            playsinline
+            controls
+            preload="metadata"
+            class="aspect-[720/920] w-full rounded-[24px] bg-canvas-warm object-cover"
+          ></video>
+          <video
+            id="video-android"
+            src="/videos/instalar-android.mp4"
+            autoplay
+            muted
+            loop
+            playsinline
+            controls
+            preload="metadata"
+            class="hidden aspect-[720/920] w-full rounded-[24px] bg-canvas-warm object-cover"
+          ></video>
+
+          <div class="mt-3 flex items-center justify-between gap-2 px-1">
+            <span id="video-caption" class="text-xs font-extrabold text-ink-2">
+              Video guía · Safari en iPhone
+            </span>
+            <a
+              id="video-download"
+              href="/videos/instalar-iphone.mp4"
+              download="Baki-instalar-iPhone.mp4"
+              class="rounded-full bg-violet-soft px-3 py-1.5 text-xs font-extrabold text-violet transition hover:opacity-85"
+            >
+              Descargar MP4
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pasos escritos + QR para clase -->
+      <div class="space-y-6 lg:col-span-7">
+        <ol id="panel-ios" class="grid gap-3.5 sm:grid-cols-2">
+          {iosSteps.map((s) => (
+            <li class="rounded-3xl border-2 border-hairline bg-white p-5">
+              <div class="flex items-center gap-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-violet-soft font-display text-base font-bold text-violet">
+                  {s.n}
+                </span>
+                <h3 class="font-display text-lg font-bold text-ink">{s.title}</h3>
+              </div>
+              <p class="mt-2.5 text-sm font-semibold leading-relaxed text-ink-2">{s.body}</p>
+            </li>
+          ))}
+        </ol>
+
+        <ol id="panel-android" class="hidden gap-3.5 sm:grid-cols-2">
+          {androidSteps.map((s) => (
+            <li class="rounded-3xl border-2 border-hairline bg-white p-5">
+              <div class="flex items-center gap-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-mint-soft font-display text-base font-bold text-mint">
+                  {s.n}
+                </span>
+                <h3 class="font-display text-lg font-bold text-ink">{s.title}</h3>
+              </div>
+              <p class="mt-2.5 text-sm font-semibold leading-relaxed text-ink-2">{s.body}</p>
+            </li>
+          ))}
+        </ol>
+
+        <!-- QR + Copiar enlace -->
+        <div class="flex flex-col items-center gap-5 rounded-3xl border-2 border-hairline bg-white p-5 sm:flex-row">
+          <div class="w-32 shrink-0 rounded-2xl border border-hairline bg-white p-2" set:html={qrSvg} />
+          <div class="flex-1 text-center sm:text-left">
+            <h3 class="font-display text-xl font-bold text-ink">Escanea el QR o abre el enlace</h3>
+            <p class="mt-1 text-sm font-semibold text-ink-2">
+              Ideal para proyectar en el salón o enviar por WhatsApp a las familias.
+            </p>
+            <div class="mt-3 flex flex-wrap justify-center gap-2.5 sm:justify-start">
+              <a
+                href={APP_URL}
+                data-warm-app
+                class="btn-baki-primary inline-flex items-center gap-1.5 rounded-2xl px-5 py-2.5 text-sm font-extrabold"
+              >
+                ABRIR BAKI
+                <span aria-hidden="true">→</span>
+              </a>
+              <button
+                type="button"
+                id="copy-app-url"
+                data-url={APP_URL}
+                class="btn-baki-secondary cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-extrabold"
+              >
+                Copiar enlace
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const tabs = document.querySelectorAll<HTMLButtonElement>('[data-os-tab]');
+  const iosPanel = document.getElementById('panel-ios');
+  const androidPanel = document.getElementById('panel-android');
+  const videoIos = document.getElementById('video-ios') as HTMLVideoElement | null;
+  const videoAndroid = document.getElementById('video-android') as HTMLVideoElement | null;
+  const caption = document.getElementById('video-caption');
+  const download = document.getElementById('video-download') as HTMLAnchorElement | null;
+
+  function selectOs(os: 'ios' | 'android') {
+    const isIos = os === 'ios';
+    tabs.forEach((btn) => {
+      const active = btn.dataset.osTab === os;
+      btn.setAttribute('aria-selected', String(active));
+      btn.classList.toggle('bg-violet', active && isIos);
+      btn.classList.toggle('bg-mint', active && !isIos);
+      btn.classList.toggle('text-white', active);
+      btn.classList.toggle('text-ink-2', !active);
+    });
+    if (iosPanel && androidPanel) {
+      iosPanel.classList.toggle('hidden', !isIos);
+      iosPanel.classList.toggle('grid', isIos);
+      androidPanel.classList.toggle('hidden', isIos);
+      androidPanel.classList.toggle('grid', !isIos);
+    }
+    if (videoIos && videoAndroid) {
+      videoIos.classList.toggle('hidden', !isIos);
+      videoAndroid.classList.toggle('hidden', isIos);
+      if (isIos) {
+        videoAndroid.pause();
+        videoIos.currentTime = 0;
+        videoIos.play().catch(() => {});
+      } else {
+        videoIos.pause();
+        videoAndroid.currentTime = 0;
+        videoAndroid.play().catch(() => {});
+      }
+    }
+    if (caption) {
+      caption.textContent = isIos ? 'Video guía · Safari en iPhone' : 'Video guía · Chrome en Android';
+    }
+    if (download) {
+      download.href = isIos ? '/videos/instalar-iphone.mp4' : '/videos/instalar-android.mp4';
+      download.download = isIos ? 'Baki-instalar-iPhone.mp4' : 'Baki-instalar-Android.mp4';
+    }
+  }
+
+  if (/android/i.test(navigator.userAgent)) {
+    selectOs('android');
+  }
+
+  tabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectOs(btn.dataset.osTab === 'android' ? 'android' : 'ios');
+    });
+  });
+
+  const copyBtn = document.getElementById('copy-app-url');
+  copyBtn?.addEventListener('click', async () => {
+    const url = copyBtn.getAttribute('data-url') ?? '';
+    try {
+      await navigator.clipboard.writeText(url);
+      const prev = copyBtn.textContent;
+      copyBtn.textContent = 'Enlace copiado ✓';
+      setTimeout(() => {
+        copyBtn.textContent = prev;
+      }, 2000);
+    } catch {
+      // Fallback silencioso
+    }
+  });
+</script>

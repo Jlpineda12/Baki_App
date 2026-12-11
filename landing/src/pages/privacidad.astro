@@ -1,0 +1,88 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import BakiWordmark from '@/components/BakiWordmark.astro';
+import { APP_URL } from '@/lib/bakiCatalog';
+---
+
+<BaseLayout
+  title="Política de privacidad — Baki"
+  description="Cómo protege Baki la privacidad de los estudiantes, los datos locales en el dispositivo y el uso de voz con IA."
+>
+  <header class="border-b border-hairline bg-canvas">
+    <div class="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
+      <a href="/">
+        <BakiWordmark height={30} />
+      </a>
+      <a
+        href={APP_URL}
+        class="rounded-full bg-violet px-4 py-2 text-sm font-extrabold text-white transition hover:opacity-95"
+      >
+        Abrir Baki
+      </a>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-3xl px-5 py-12">
+    <article class="rounded-[28px] border border-hairline bg-surface p-7 sm:p-10 space-y-6">
+      <div>
+        <h1 class="font-display text-3xl font-bold text-ink">Política de privacidad de Baki</h1>
+        <p class="mt-1 text-sm font-semibold text-ink-3">Última actualización: diciembre de 2026</p>
+      </div>
+
+      <p class="text-base leading-relaxed text-ink-2">
+        Baki es una aplicación educativa para aprender inglés en 5 minutos al día con tu compañero interactivo. Esta política explica qué datos usamos, cómo los protegemos y qué controles tienes.
+      </p>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-xl font-bold text-ink">1. Datos que permanecen en tu dispositivo</h2>
+        <p class="text-sm leading-relaxed text-ink-2">
+          Tu nombre de perfil, PIN de seguridad, nivel de inglés, progreso en las islas, racha, monedas y la personalización de tu compañero Baki se guardan localmente en tu dispositivo. No solicitamos correo electrónico, número de teléfono ni ubicación geográfica.
+        </p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-xl font-bold text-ink">2. Voz y textos para la corrección con IA</h2>
+        <p class="text-sm leading-relaxed text-ink-2">
+          Solo si aceptas el permiso dentro de la aplicación, al realizar actividades de pronunciación o escritura inteligente enviamos tu grabación o texto de forma cifrada (HTTPS) a nuestro servidor, que utiliza servicios de inteligencia artificial (Google Gemini y Microsoft Azure Speech) exclusivamente para transcribir, evaluar pronunciación y darte consejos pedagógicos. El audio se procesa en memoria temporal (máximo 10 minutos) y luego se descarta.
+        </p>
+        <p class="text-sm leading-relaxed text-ink-2">
+          Puedes retirar este permiso en cualquier momento desde <strong>Ajustes → Retirar permiso de IA</strong>; la aplicación seguirá funcionando con el corrector local.
+        </p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-xl font-bold text-ink">3. Lo que nunca hacemos</h2>
+        <p class="text-sm leading-relaxed text-ink-2">
+          No mostramos anuncios, no incluimos rastreadores publicitarios de terceros, no vendemos información personal y no compartimos datos con redes sociales.
+        </p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-xl font-bold text-ink">4. Permiso de micrófono</h2>
+        <p class="text-sm leading-relaxed text-ink-2">
+          El micrófono únicamente se activa cuando el estudiante presiona el botón de grabar durante un ejercicio de pronunciación. Puedes revocar el permiso desde los ajustes de tu navegador o dispositivo en cualquier momento.
+        </p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-xl font-bold text-ink">5. Eliminación de cuenta y datos</h2>
+        <p class="text-sm leading-relaxed text-ink-2">
+          Desde <strong>Ajustes → Eliminar cuenta</strong> dentro de Baki puedes borrar de forma permanente tu perfil, tu progreso, tu compañero y tus preferencias.
+        </p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-xl font-bold text-ink">6. Uso por menores de edad</h2>
+        <p class="text-sm leading-relaxed text-ink-2">
+          Baki está diseñado para estudiantes y aprendices de 6 a 50+ años. Los menores de edad deben utilizar la aplicación bajo la autorización de su colegio o un adulto responsable al activar las funciones de voz con IA.
+        </p>
+      </section>
+
+      <div class="pt-4 border-t border-hairline">
+        <a href="/" class="text-sm font-extrabold text-violet hover:underline">
+          ← Volver al inicio
+        </a>
+      </div>
+    </article>
+  </main>
+</BaseLayout>

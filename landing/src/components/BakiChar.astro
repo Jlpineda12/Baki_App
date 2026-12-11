@@ -1,0 +1,86 @@
+---
+import type { BakiItem } from '@/lib/bakiCatalog';
+
+interface Props {
+  item: BakiItem;
+  size?: number;
+  animate?: boolean;
+  uid?: string;
+}
+
+const { item, size = 120, animate = false, uid = item.id } = Astro.props;
+const clipId = `clip-${uid}-${item.id}`;
+const scale = item.eyeScale ?? 1;
+const dx = 10.5 * scale;
+const ew = 7.4 * scale;
+const eh = 16.5 * scale;
+const er = ew / 2;
+const clippedDetails = (item.details ?? []).filter((d) => d.clipped !== false);
+const outerDetails = (item.details ?? []).filter((d) => d.clipped === false);
+const resolveColor = (c: string) => (c === 'tone' ? item.tone : c === 'fill' ? item.fill : c);
+---
+
+<svg
+  width={size}
+  height={size}
+  viewBox="0 0 120 120"
+  fill="none"
+  role="img"
+  aria-label={item.label}
+  class:list={[animate && 'baki-float']}
+  style={`--baki-tilt: ${item.tilt}deg;`}
+>
+  <defs>
+    <clipPath id={clipId}>
+      <path d={item.path} fill-rule={item.evenOdd ? 'evenodd' : 'nonzero'} />
+    </clipPath>
+  </defs>
+
+  {item.hasSteam && (
+    <g class="baki-steam" stroke={item.tone} stroke-width="3.2" stroke-linecap="round" opacity="0.55">
+      <path d="M 42 25 C 39 19 45 14 42 8" />
+      <path d="M 54 23 C 51 16 57 11 54 5" />
+      <path d="M 66 25 C 63 19 69 14 66 8" />
+    </g>
+  )}
+
+  {item.extraPath && (
+    item.extraStroke ? (
+      <path d={item.extraPath} stroke={item.fill} stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    ) : (
+      <path d={item.extraPath} fill={item.fill} />
+    )
+  )}
+
+  <path d={item.path} fill={item.fill} fill-rule={item.evenOdd ? 'evenodd' : 'nonzero'} />
+
+  <g clip-path={`url(#${clipId})`}>
+    {item.glazePath && <path d={item.glazePath} fill={item.tone} />}
+    {clippedDetails.map((d) => (
+      <path d={d.d} fill={resolveColor(d.color)} opacity={d.opacity ?? 1} />
+    ))}
+  </g>
+
+  {outerDetails.map((d) => (
+    <path d={d.d} fill={resolveColor(d.color)} opacity={d.opacity ?? 1} />
+  ))}
+
+  <g class="baki-eyes">
+    <rect
+      x={item.eyeX - dx - ew / 2}
+      y={item.eyeY - eh / 2}
+      width={ew}
+      height={eh}
+      rx={er}
+      fill={item.eye}
+    />
+    <rect
+      x={item.eyeX + dx - ew / 2}
+      y={item.eyeY - eh / 2}
+      width={ew}
+      height={eh}
+      rx={er}
+      fill={item.eye}
+    />
+  </g>
+</svg>
