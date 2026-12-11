@@ -131,7 +131,39 @@
   100% { transform: scale(1); }
 }
 
+@keyframes baki-hero-bounce {
+  0%, 100% { transform: translateY(0px) rotate(-3deg) scale(1, 1); }
+  22% { transform: translateY(4px) rotate(-4deg) scale(1.04, 0.96); }
+  52% { transform: translateY(-16px) rotate(2deg) scale(0.97, 1.04); }
+  78% { transform: translateY(2px) rotate(-2deg) scale(1.02, 0.98); }
+}
+
+@keyframes baki-dance-left {
+  0%, 100% { transform: translate(0, 0) rotate(-8deg); }
+  50% { transform: translate(-6px, -14px) rotate(4deg); }
+}
+
+@keyframes baki-dance-right {
+  0%, 100% { transform: translate(0, 0) rotate(7deg); }
+  50% { transform: translate(7px, -16px) rotate(-5deg); }
+}
+
+@keyframes baki-bubble-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.04); }
+}
+
+@keyframes baki-spark-twinkle {
+  0%, 100% { transform: scale(0.8) rotate(0deg); opacity: 0.45; }
+  50% { transform: scale(1.22) rotate(18deg); opacity: 1; }
+}
+
 .baki-float { animation: baki-float 3.2s ease-in-out infinite; }
+.baki-hero-bounce { animation: baki-hero-bounce 3.6s ease-in-out infinite; }
+.baki-dance-left { animation: baki-dance-left 3.9s ease-in-out infinite; }
+.baki-dance-right { animation: baki-dance-right 4.3s ease-in-out infinite; }
+.baki-bubble-float { animation: baki-bubble-float 3.4s ease-in-out infinite; }
+.baki-spark { animation: baki-spark-twinkle 2.8s ease-in-out infinite; }
 .baki-hop { animation: baki-hop 650ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
 .baki-orbit-a { animation: baki-orbit-a 4.1s ease-in-out infinite; }
 .baki-orbit-b { animation: baki-orbit-b 4.7s ease-in-out infinite; }
