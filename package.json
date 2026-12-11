@@ -14,9 +14,7 @@
     "dev:ios": "npm --workspace=@lingopulse/mobile run ios",
     "dev:android": "npm --workspace=@lingopulse/mobile run android",
     "typecheck": "npm --workspace=@lingopulse/shared run typecheck && npm --workspace=@lingopulse/api run typecheck && npm --workspace=@lingopulse/mobile run typecheck",
-    "test": "npm --workspace=@lingopulse/shared run test && npm --workspace=@lingopulse/api run test",
-    "dev:site": "npm --workspace=@lingopulse/web run dev",
-    "build:site": "npm --workspace=@lingopulse/web run build"
+    "test": "npm --workspace=@lingopulse/shared run test && npm --workspace=@lingopulse/api run test"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -26,9 +24,6 @@
   },
   "overrides": {
     "expo-asset": "~57.0.20",
-    "expo-font": "~57.0.4",
-    "@astrojs/vite-plugin-astro": "0.1.3",
-    "@astrojs/runtime": "0.1.2",
-    "@astrojs/react-renderer": "0.1.3"
+    "expo-font": "~57.0.4"
   }
 }

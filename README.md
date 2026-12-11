@@ -1,6 +1,6 @@
 # baki — Aprende inglés en 5 minutos al día
 
-Aplicación móvil (**iOS, Android y Web** con Expo + React Native) y sitio web (**Astro**) para practicar inglés todos los días con **Baki**, un compañero interactivo de panadería y café que evoluciona contigo mientras mejoras tu speaking, listening, reading y writing.
+Aplicación móvil (**iOS, Android y vista web en Expo** con React Native) para practicar inglés todos los días con **Baki**, un compañero interactivo de panadería y café que evoluciona contigo mientras mejoras tu speaking, listening, reading y writing.
 
 ## Qué incluye
 
@@ -46,12 +46,6 @@ Copia `.env.example` a `.env`, configura tus claves (`GEMINI_API_KEY`, `AZURE_SP
 npm run dev:api
 ```
 
-### Sitio web (Astro)
-
-```bash
-npm run dev:site
-```
-
 ### Pruebas y verificación de tipos
 
 ```bash
@@ -64,7 +58,6 @@ npm test && npm run typecheck
 packages/shared/   Identidad Baki (10 siluetas + 10 orígenes), tokens, contenido A1–C2, unidades y motor de corrección
 apps/mobile/       App móvil y web en Expo + React Native (pantallas, BakiBuddy, animaciones Rive, audio)
 apps/api/          Backend de IA (Gemini, Azure Speech/TTS, Voice Arena, Roleplay, seguridad HTTP/WS)
-apps/web/          Sitio web en Astro + islas React
 docs/              Especificaciones de producto, privacidad y guías de publicación en tiendas
 supabase/          Migraciones y seed de base de datos
 ```
