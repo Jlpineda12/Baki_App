@@ -1,0 +1,40 @@
+---
+interface Props {
+  from?: string;
+  to: string;
+  variant?: 'wave' | 'arch' | 'scallop';
+  flip?: boolean;
+}
+const { from = 'transparent', to, variant = 'wave', flip = false } = Astro.props;
+---
+
+<div
+  class="pointer-events-none relative -my-px w-full overflow-hidden leading-none select-none"
+  style={`background-color: ${from};`}
+  aria-hidden="true"
+>
+  <svg
+    viewBox="0 0 1440 88"
+    preserveAspectRatio="none"
+    class:list={['block h-11 w-full sm:h-16 md:h-20', flip && 'scale-x-[-1]']}
+  >
+    {variant === 'wave' && (
+      <path
+        d="M0,48 C240,94 480,4 720,44 C960,84 1200,12 1440,52 L1440,88 L0,88 Z"
+        fill={to}
+      />
+    )}
+    {variant === 'arch' && (
+      <path
+        d="M0,76 Q720,-24 1440,76 L1440,88 L0,88 Z"
+        fill={to}
+      />
+    )}
+    {variant === 'scallop' && (
+      <path
+        d="M0,56 C180,88 360,20 540,52 C720,84 900,18 1080,50 C1260,82 1360,34 1440,46 L1440,88 L0,88 Z"
+        fill={to}
+      />
+    )}
+  </svg>
+</div>

@@ -6,9 +6,10 @@ interface Props {
   size?: number;
   animate?: boolean;
   uid?: string;
+  class?: string;
 }
 
-const { item, size = 120, animate = false, uid = item.id } = Astro.props;
+const { item, size = 120, animate = false, uid = item.id, class: className = '' } = Astro.props;
 const clipId = `clip-${uid}-${item.id}`;
 const scale = item.eyeScale ?? 1;
 const dx = 10.5 * scale;
@@ -25,9 +26,10 @@ const resolveColor = (c: string) => (c === 'tone' ? item.tone : c === 'fill' ? i
   height={size}
   viewBox="0 0 120 120"
   fill="none"
+  shape-rendering="geometricPrecision"
   role="img"
   aria-label={item.label}
-  class:list={[animate && 'baki-float']}
+  class:list={['baki-svg block max-w-full', animate && 'baki-float', className]}
   style={`--baki-tilt: ${item.tilt}deg;`}
 >
   <defs>
@@ -65,22 +67,24 @@ const resolveColor = (c: string) => (c === 'tone' ? item.tone : c === 'fill' ? i
     <path d={d.d} fill={resolveColor(d.color)} opacity={d.opacity ?? 1} />
   ))}
 
-  <g class="baki-eyes">
-    <rect
-      x={item.eyeX - dx - ew / 2}
-      y={item.eyeY - eh / 2}
-      width={ew}
-      height={eh}
-      rx={er}
-      fill={item.eye}
-    />
-    <rect
-      x={item.eyeX + dx - ew / 2}
-      y={item.eyeY - eh / 2}
-      width={ew}
-      height={eh}
-      rx={er}
-      fill={item.eye}
-    />
+  <g data-track-eyes>
+    <g class="baki-eyes">
+      <rect
+        x={item.eyeX - dx - ew / 2}
+        y={item.eyeY - eh / 2}
+        width={ew}
+        height={eh}
+        rx={er}
+        fill={item.eye}
+      />
+      <rect
+        x={item.eyeX + dx - ew / 2}
+        y={item.eyeY - eh / 2}
+        width={ew}
+        height={eh}
+        rx={er}
+        fill={item.eye}
+      />
+    </g>
   </g>
 </svg>

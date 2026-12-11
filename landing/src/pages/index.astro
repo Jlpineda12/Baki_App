@@ -3,16 +3,18 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import BakiWordmark from '@/components/BakiWordmark.astro';
 import Studio186Badge from '@/components/Studio186Badge.astro';
 import BakiChar from '@/components/BakiChar.astro';
+import EvolutionTheater from '@/components/EvolutionTheater.astro';
+import WaveDivider from '@/components/WaveDivider.astro';
 import InstallGuide from '@/components/InstallGuide.astro';
 import { APP_URL, BAKI_CAST } from '@/lib/bakiCatalog';
 
 const heroCluster = [
-  { item: BAKI_CAST[1]!, pos: 'top-[4%] left-[8%]', anim: 'baki-dance-left', delay: '0ms', size: 96, depth: 1.2 }, // Tinto
-  { item: BAKI_CAST[2]!, pos: 'top-[2%] right-[10%]', anim: 'baki-dance-right', delay: '320ms', size: 94, depth: 1.1 }, // Empanada
-  { item: BAKI_CAST[3]!, pos: 'top-[42%] left-[0%]', anim: 'baki-orbit-b', delay: '650ms', size: 86, depth: 0.9 }, // Arepa
-  { item: BAKI_CAST[6]!, pos: 'top-[40%] right-[1%]', anim: 'baki-orbit-a', delay: '480ms', size: 86, depth: 1.0 }, // Cupcake
-  { item: BAKI_CAST[5]!, pos: 'bottom-[5%] left-[12%]', anim: 'baki-dance-right', delay: '220ms', size: 88, depth: 1.15 }, // Pandebono
-  { item: BAKI_CAST[4]!, pos: 'bottom-[3%] right-[11%]', anim: 'baki-dance-left', delay: '540ms', size: 90, depth: 1.05 }, // Dona
+  { item: BAKI_CAST[1]!, pos: 'top-[3%] left-[5%] sm:top-[4%] sm:left-[8%]', anim: 'baki-dance-left', delay: '0ms', cls: 'h-[66px] w-[66px] sm:h-[94px] sm:w-[94px]', depth: 1.2 }, // Tinto
+  { item: BAKI_CAST[2]!, pos: 'top-[2%] right-[6%] sm:top-[2%] sm:right-[10%]', anim: 'baki-dance-right', delay: '320ms', cls: 'h-[64px] w-[64px] sm:h-[92px] sm:w-[92px]', depth: 1.1 }, // Empanada
+  { item: BAKI_CAST[3]!, pos: 'top-[42%] left-[-2%] sm:left-[0%]', anim: 'baki-orbit-b', delay: '650ms', cls: 'h-[60px] w-[60px] sm:h-[86px] sm:w-[86px]', depth: 0.9 }, // Arepa
+  { item: BAKI_CAST[6]!, pos: 'top-[40%] right-[-1%] sm:right-[1%]', anim: 'baki-orbit-a', delay: '480ms', cls: 'h-[60px] w-[60px] sm:h-[86px] sm:w-[86px]', depth: 1.0 }, // Cupcake
+  { item: BAKI_CAST[5]!, pos: 'bottom-[4%] left-[8%] sm:bottom-[5%] sm:left-[12%]', anim: 'baki-dance-right', delay: '220ms', cls: 'h-[62px] w-[62px] sm:h-[88px] sm:w-[88px]', depth: 1.15 }, // Pandebono
+  { item: BAKI_CAST[4]!, pos: 'bottom-[3%] right-[8%] sm:bottom-[3%] sm:right-[11%]', anim: 'baki-dance-left', delay: '540ms', cls: 'h-[64px] w-[64px] sm:h-[90px] sm:w-[90px]', depth: 1.05 }, // Dona
 ];
 
 const cefrStrip = [
@@ -69,6 +71,30 @@ const phonemeWords = [
   { word: 'every day', ipa: '/ˈevri deɪ/', score: '98%', tip: 'Pronúncialo en dos golpes fluidos: “EV-ri dei”.' },
 ];
 
+const audiences = [
+  {
+    title: 'Estudiantes (6 a 50+ años)',
+    body: 'Sesiones cortas de 5 minutos sin aburrirse, con un compañero que crece de verdad con cada práctica.',
+    stat: '5 min/día',
+    bg: 'bg-violet-soft',
+    accent: 'text-violet',
+  },
+  {
+    title: 'Colegios y profesores',
+    body: 'Acceso exclusivo mediante código escolar privado, niveles A1 a C2 y cero distracciones en clase.',
+    stat: 'A1 → C2',
+    bg: 'bg-mint-soft',
+    accent: 'text-mint',
+  },
+  {
+    title: 'Familias tranquilas',
+    body: 'Cero anuncios, cero rastreadores, sin muros de pago y PIN obligatorio de 4 dígitos por perfil.',
+    stat: '0 anuncios',
+    bg: 'bg-peach-soft',
+    accent: 'text-peach',
+  },
+];
+
 const compareRows = [
   {
     feature: 'Pronunciación con IA por fonemas y consejos en español',
@@ -96,28 +122,19 @@ const compareRows = [
     other: 'Mascota fija sin evolución real',
   },
 ];
-
-const stages = [
-  { id: '0', label: '1. Origen', badge: 'Grano de café', desc: 'Nace pequeño como ingrediente real (Grano, Maíz, Cacao o Masa) sin accesorios.', xp: '0 XP', pct: '10' },
-  { id: '1', label: '2. Bebé', badge: 'Pocillito con chupón', desc: 'Toma su primera forma y estrena su chupón monocromático animado.', xp: '250 XP', pct: '32' },
-  { id: '2', label: '3. Joven', badge: 'Gorra y audífonos', desc: 'Desbloquea sus primeros accesorios como gorra, audífonos y estilo propio.', xp: '1.500 XP', pct: '56' },
-  { id: '3', label: '4. Adulto', badge: 'Gafas y vapor vivo', desc: 'Crece contigo y acompaña tus islas intermedias con toda su energía.', xp: '3.500 XP', pct: '78' },
-  { id: '4', label: '5. Leyenda', badge: 'Corona y halo dorado', desc: 'Forma máxima lograda con tu constancia y racha diaria en inglés.', xp: '7.000 XP', pct: '100' },
-];
 ---
 
 <BaseLayout
   title="Baki — La forma más divertida y real de aprender inglés"
   description="Aprende inglés en 5 minutos al día con islas guiadas, pronunciación real con IA, voces HD y 10 compañeros Baki que evolucionan contigo."
 >
-  <!-- Barra fina de progreso al hacer scroll -->
   <div id="scroll-progress" aria-hidden="true"></div>
 
-  <!-- Cabecera limpia estilo Duolingo -->
-  <header class="sticky top-0 z-30 border-b border-hairline bg-white/95 backdrop-blur-md">
-    <div class="mx-auto flex max-w-5xl items-center justify-between px-5 py-3.5">
+  <!-- Cabecera limpia -->
+  <header class="sticky top-0 z-30 border-b border-hairline/80 bg-white/95 backdrop-blur-md">
+    <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-5 sm:py-3.5">
       <a href="/" class="focus:outline-none">
-        <BakiWordmark />
+        <BakiWordmark height={30} />
       </a>
       <nav class="hidden items-center gap-7 text-sm font-extrabold text-ink-2 md:flex">
         <a href="#ruta" class="transition hover:text-violet">Cómo funciona</a>
@@ -128,17 +145,18 @@ const stages = [
       <a
         href={APP_URL}
         data-warm-app
-        class="btn-baki-primary inline-flex items-center gap-1.5 rounded-2xl px-5 py-2.5 text-sm font-extrabold"
+        data-cursor-label="Abrir"
+        class="btn-baki-primary inline-flex shrink-0 items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-extrabold sm:px-5 sm:py-2.5 sm:text-sm"
       >
         ABRIR BAKI
       </a>
     </div>
   </header>
 
-  <main>
-    <!-- Hero abierto y vivo estilo Duolingo -->
-    <section class="mx-auto max-w-5xl px-5 pt-10 pb-14 md:pt-16 md:pb-20">
-      <div class="grid items-center gap-10 lg:grid-cols-12">
+  <main class="overflow-x-clip">
+    <!-- Hero abierto sobre blanco (los ojos de todos los Baki siguen tu cursor en tiempo real) -->
+    <section class="mx-auto max-w-5xl px-5 pt-8 pb-12 md:pt-14 md:pb-16">
+      <div class="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
         <div class="lg:col-span-6">
           <div
             id="hero-parallax"
@@ -167,16 +185,16 @@ const stages = [
               Let's go!
             </div>
 
-            {heroCluster.map(({ item, pos, anim, delay, size, depth }) => (
+            {heroCluster.map(({ item, pos, anim, delay, cls, depth }) => (
               <button
                 type="button"
                 data-hop-btn
                 data-depth={String(depth)}
                 aria-label={item.label}
-                class={`hero-layer absolute z-10 cursor-pointer p-1 transition-transform duration-200 hover:scale-110 focus:outline-none ${pos}`}
+                class={`hero-layer absolute z-10 cursor-pointer p-1 transition-transform duration-200 hover:-translate-y-1.5 focus:outline-none ${pos}`}
               >
-                <div class={`${anim} scale-[0.74] sm:scale-100`} style={`animation-delay: ${delay};`}>
-                  <BakiChar item={item} size={size} uid={`hero-orbit-${item.id}`} />
+                <div class={anim} style={`animation-delay: ${delay};`}>
+                  <BakiChar item={item} size={96} class={cls} uid={`hero-orbit-${item.id}`} />
                 </div>
               </button>
             ))}
@@ -186,10 +204,10 @@ const stages = [
               data-hop-btn
               data-depth="0.5"
               aria-label="Baki"
-              class="hero-layer relative z-20 cursor-pointer focus:outline-none"
+              class="hero-layer relative z-20 cursor-pointer transition-transform duration-200 hover:-translate-y-1.5 focus:outline-none"
             >
-              <div class="baki-hero-bounce scale-[0.78] sm:scale-100">
-                <BakiChar item={BAKI_CAST[0]!} size={186} uid="hero-center-ponque" />
+              <div class="baki-hero-bounce">
+                <BakiChar item={BAKI_CAST[0]!} size={186} class="h-[132px] w-[132px] sm:h-[186px] sm:w-[186px]" uid="hero-center-ponque" />
               </div>
             </button>
           </div>
@@ -208,6 +226,7 @@ const stages = [
               href={APP_URL}
               data-warm-app
               data-magnetic
+              data-cursor-label="¡Vamos!"
               class="btn-baki-primary inline-flex w-full items-center justify-center rounded-2xl px-8 py-4 text-base font-extrabold tracking-wide"
             >
               EMPEZAR AHORA
@@ -215,6 +234,7 @@ const stages = [
             <a
               href="#instalar"
               data-magnetic
+              data-cursor-label="Video"
               class="btn-baki-secondary inline-flex w-full items-center justify-center rounded-2xl px-7 py-4 text-base font-extrabold tracking-wide"
             >
               CÓMO INSTALARLA
@@ -224,8 +244,10 @@ const stages = [
       </div>
     </section>
 
-    <!-- Barra limpia de niveles CEFR -->
-    <section class="border-y border-hairline bg-canvas-warm py-4" aria-label="Niveles de inglés disponibles">
+    <!-- Curva orgánica hacia la franja de niveles CEFR (cero corte recto) -->
+    <WaveDivider from="#FFFFFF" to="#FAF8F5" variant="arch" />
+
+    <section class="bg-canvas-warm py-6" aria-label="Niveles de inglés disponibles">
       <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 overflow-x-auto px-5">
         {cefrStrip.map((lvl, idx) => (
           <div
@@ -245,20 +267,27 @@ const stages = [
       </div>
     </section>
 
-    <!-- Bloque 1: Islas interactivas paso a paso (toca cada paso para previsualizar) -->
-    <section id="ruta" class="mx-auto max-w-5xl px-5 py-16 md:py-24">
+    <WaveDivider from="#FAF8F5" to="#FFFFFF" variant="wave" />
+
+    <!-- Bloque 1: Islas interactivas paso a paso con brillo spotlight al cursor -->
+    <section id="ruta" class="mx-auto max-w-5xl px-5 py-14 md:py-22">
       <div class="grid items-center gap-12 lg:grid-cols-12">
         <div class="lg:col-span-5" data-reveal="left">
           <h2 class="font-display text-4xl font-bold leading-tight text-violet sm:text-5xl">
             divertido. efectivo. en 5 minutos.
           </h2>
           <p class="mt-4 text-base font-semibold leading-relaxed text-ink-2 sm:text-lg">
-            Cada isla divide el aprendizaje en pantallas limpias y secuenciales: toca cada etapa para ver cómo desbloqueas tu ruta sin distracciones ni scroll infinito.
+            Cada isla divide el aprendizaje en pantallas limpias y secuenciales: pasa el cursor o toca cada etapa para ver cómo desbloqueas tu ruta sin scroll infinito.
           </p>
         </div>
 
         <div class="lg:col-span-7" data-reveal="right" style="--delay: 100ms;">
-          <div data-tilt class="fwa-card rounded-[34px] border-2 border-hairline bg-sky-soft p-5 sm:p-7">
+          <div
+            data-spotlight
+            data-tilt
+            data-cursor-label="Explorar"
+            class="spotlight-card fwa-card rounded-[38px] border-2 border-hairline bg-sky-soft p-5 sm:p-7"
+          >
             <div class="grid gap-2.5 sm:grid-cols-2">
               {islandSteps.map((st, idx) => (
                 <button
@@ -267,6 +296,7 @@ const stages = [
                   data-title={st.previewTitle}
                   data-body={st.previewBody}
                   data-color={st.color}
+                  data-cursor-label="Ver paso"
                   aria-pressed={idx === 0 ? 'true' : 'false'}
                   class:list={[
                     'island-step-btn flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition',
@@ -289,7 +319,6 @@ const stages = [
               ))}
             </div>
 
-            <!-- Tarjeta viva de previsualización de la etapa seleccionada -->
             <div id="island-preview" class="mt-4 rounded-2xl bg-white p-5 transition-all duration-300">
               <div class="flex items-center justify-between gap-3">
                 <p id="island-preview-title" class="font-display text-xl font-bold text-sky">
@@ -308,15 +337,18 @@ const stages = [
       </div>
     </section>
 
-    <!-- Bloque 2: Pronunciación real con IA (contadores animados al hacer scroll + fonemas tocables) -->
-    <section class="mx-auto max-w-5xl px-5 py-14 md:py-22">
+    <!-- Bloque 2: Pronunciación real con IA + Ecualizador magnético reactivo al cursor -->
+    <section class="mx-auto max-w-5xl px-5 py-12 md:py-20">
       <div class="grid items-center gap-12 lg:grid-cols-12">
         <div class="order-2 lg:order-1 lg:col-span-6" data-reveal="left">
-          <div data-tilt class="fwa-card rounded-[34px] border-2 border-hairline bg-mint-soft p-6 sm:p-7">
+          <div
+            data-spotlight
+            data-tilt
+            data-cursor-label="Onda viva"
+            class="spotlight-card fwa-card rounded-[38px] border-2 border-hairline bg-mint-soft p-6 sm:p-7"
+          >
             <div class="rounded-3xl bg-white p-5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="font-display text-lg font-bold text-ink">Toca una palabra para ver su fonema:</p>
-              </div>
+              <p class="font-display text-lg font-bold text-ink">Toca una palabra o mueve el cursor sobre la onda:</p>
 
               <div class="mt-3 flex flex-wrap gap-2">
                 {phonemeWords.map((pw, idx) => (
@@ -327,6 +359,7 @@ const stages = [
                     data-ipa={pw.ipa}
                     data-score={pw.score}
                     data-tip={pw.tip}
+                    data-cursor-label="Escuchar"
                     class:list={[
                       'phoneme-btn cursor-pointer rounded-2xl border-2 px-3.5 py-2 font-display text-base font-bold transition',
                       idx === 0
@@ -339,7 +372,6 @@ const stages = [
                 ))}
               </div>
 
-              <!-- Tip pedagógico interactivo en español -->
               <div class="mt-4 rounded-2xl bg-canvas-warm p-3.5">
                 <div class="flex items-center justify-between">
                   <span id="phoneme-ipa" class="font-display text-base font-bold text-violet">/ɪmˈpruːv/</span>
@@ -350,17 +382,22 @@ const stages = [
                 </p>
               </div>
 
-              <!-- Onda animada -->
-              <div id="ai-waveform" class="mt-4 flex h-11 items-center justify-center gap-1.5" aria-hidden="true">
-                {[0.4, 0.85, 0.6, 1, 0.75, 0.95, 0.5, 0.9, 0.65, 1, 0.55, 0.8].map((h, i) => (
+              <!-- Ecualizador magnético reactivo al cursor y al tacto -->
+              <div
+                id="magnetic-eq"
+                data-cursor-label="Mover"
+                class="mt-4 flex h-16 cursor-ew-resize items-center justify-center gap-1.5 rounded-2xl bg-mint-soft/55 px-3"
+                aria-label="Ecualizador interactivo de voz"
+              >
+                {Array.from({ length: 16 }).map((_, i) => (
                   <span
-                    class="baki-wave w-2 rounded-full bg-mint"
-                    style={`height: ${Math.round(h * 38)}px; animation-delay: ${i * 95}ms;`}
+                    class="eq-bar w-2 rounded-full bg-mint transition-transform duration-150 ease-out"
+                    data-eq-idx={String(i)}
+                    style="height: 20px;"
                   ></span>
                 ))}
               </div>
 
-              <!-- Contadores animados al entrar en pantalla -->
               <div class="mt-4 grid grid-cols-3 gap-2.5 text-center">
                 <div class="rounded-2xl bg-canvas-warm p-3">
                   <p class="font-display text-2xl font-bold text-mint" data-count-to="97" data-suffix="%">0%</p>
@@ -390,138 +427,17 @@ const stages = [
       </div>
     </section>
 
-    <!-- Bloque 3: Teatro interactivo de evolución en 5 etapas -->
-    <section id="evolucion" class="mx-auto max-w-5xl px-5 py-16 md:py-24">
-      <div class="grid items-center gap-12 lg:grid-cols-12">
-        <div class="lg:col-span-6" data-reveal="left">
-          <h2 class="font-display text-4xl font-bold leading-tight text-peach sm:text-5xl">
-            crece contigo cada día.
-          </h2>
-          <p class="mt-4 text-base font-semibold leading-relaxed text-ink-2 sm:text-lg">
-            Tu Baki no es una pegatina estática: nace como un pequeño ingrediente, pasa por su etapa bebé con chupón, desbloquea accesorios al llegar a Joven y evoluciona hasta convertirse en Leyenda con tu práctica diaria.
-          </p>
+    <!-- Curva orgánica hacia el Teatro de Evolución monocromático -->
+    <WaveDivider from="#FFFFFF" to="#FAF8F5" variant="scallop" />
 
-          <div class="mt-6 flex flex-wrap gap-2">
-            {stages.map((st, idx) => (
-              <button
-                type="button"
-                data-stage-btn={st.id}
-                data-badge={st.badge}
-                data-desc={st.desc}
-                data-xp={st.xp}
-                data-pct={st.pct}
-                aria-pressed={idx === 0 ? 'true' : 'false'}
-                class:list={[
-                  'stage-btn cursor-pointer rounded-2xl border-2 px-3.5 py-2 text-xs font-extrabold transition',
-                  idx === 0
-                    ? 'border-peach bg-peach text-white'
-                    : 'border-hairline bg-white text-ink-2 hover:border-peach hover:text-ink',
-                ]}
-              >
-                {st.label}
-              </button>
-            ))}
-          </div>
-        </div>
+    <!-- Bloque 3: Evolución 100% monocromática (Grano -> Bebé con chupón -> Joven con gorra hacia atrás -> Adulto -> Leyenda) -->
+    <EvolutionTheater />
 
-        <div class="lg:col-span-6" data-reveal="scale" style="--delay: 120ms;">
-          <div data-tilt class="fwa-card rounded-[34px] border-2 border-hairline bg-peach-soft p-7 text-center">
-            <div class="inline-flex rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-peach">
-              <span id="evo-badge">Grano de café</span>
-            </div>
+    <!-- Curva orgánica de regreso al blanco para la sección comercial -->
+    <WaveDivider from="#FAF8F5" to="#FFFFFF" variant="wave" flip />
 
-            <div class="relative mx-auto mt-4 flex h-56 w-56 items-center justify-center rounded-full bg-white">
-              <!-- Halo giratorio dorado (Etapa 5 Leyenda) -->
-              <div id="evo-halo" class="baki-spin-slow pointer-events-none absolute inset-2 rounded-full border-4 border-dashed border-[#FFCA3A] opacity-0 transition-opacity duration-300"></div>
-
-              <!-- ETAPA 1 REAL: Grano de café (exacto de packages/shared/src/design/baki.ts) -->
-              <div id="evo-stage-origin" class="transition-all duration-300">
-                <svg width="132" height="132" viewBox="0 0 120 120" fill="none" class="baki-float" style="--baki-tilt: -8deg;">
-                  <defs>
-                    <clipPath id="evo-grano-clip">
-                      <path d="M 60 22 C 84 22 96 40 96 62 C 96 84 84 100 60 100 C 36 100 24 84 24 62 C 24 40 36 22 60 22 Z" />
-                    </clipPath>
-                  </defs>
-                  <path d="M 60 22 C 84 22 96 40 96 62 C 96 84 84 100 60 100 C 36 100 24 84 24 62 C 24 40 36 22 60 22 Z" fill="#523222" />
-                  <g clip-path="url(#evo-grano-clip)">
-                    <path d="M 57 22 C 61 30 62 37 59 44 C 57 46 54 45 55 41 C 57 36 56 30 53 23 Z" fill="#3B2216" />
-                    <path d="M 61 78 C 63 85 62 92 58 100 L 53 99 C 57 92 58 86 56 80 C 56 77 60 76 61 78 Z" fill="#3B2216" />
-                  </g>
-                  <g class="baki-eyes">
-                    <rect x="45.5" y="52.5" width="7.8" height="17.3" rx="3.9" fill="#FFF8EE" />
-                    <rect x="66.7" y="52.5" width="7.8" height="17.3" rx="3.9" fill="#FFF8EE" />
-                  </g>
-                </svg>
-              </div>
-
-              <!-- ETAPAS 2..5 REALES: Tinto evolucionando (Bebé con chupón -> Joven con gorra y audífonos -> Adulto con gafas -> Leyenda con corona y halo) -->
-              <div id="evo-stage-grown" class="relative hidden transition-transform duration-400" style="transform: scale(0.82);">
-                <!-- Gorra flat (Etapa 3 Joven) -->
-                <svg id="evo-cap" class="pointer-events-none absolute top-[6%] left-[45%] z-20 h-12 w-24 -translate-x-1/2 opacity-0 transition-all duration-300" viewBox="0 0 96 46" fill="none">
-                  <path d="M 16 32 C 16 14 30 6 48 6 C 66 6 78 14 78 32 Z" fill="#6D4AFF" />
-                  <path d="M 12 31 H 88 C 91 31 92 38 86 38 H 14 C 10 38 10 31 12 31 Z" fill="#5131D9" />
-                  <circle cx="48" cy="7" r="4" fill="#FFCA3A" />
-                </svg>
-
-                <!-- Audífonos flat (Etapa 3 Joven) -->
-                <svg id="evo-headphones" class="pointer-events-none absolute top-[22%] left-[45%] z-10 h-20 w-36 -translate-x-1/2 opacity-0 transition-all duration-300" viewBox="0 0 144 80" fill="none">
-                  <path d="M 22 46 C 22 14 122 14 122 46" stroke="#181920" stroke-width="7" stroke-linecap="round" />
-                  <rect x="12" y="38" width="16" height="28" rx="8" fill="#6D4AFF" />
-                  <rect x="116" y="38" width="16" height="28" rx="8" fill="#6D4AFF" />
-                </svg>
-
-                <!-- Gafas flat (Etapa 4 Adulto) -->
-                <svg id="evo-glasses" class="pointer-events-none absolute top-[45%] left-[45%] z-20 h-10 w-24 -translate-x-1/2 opacity-0 transition-all duration-300" viewBox="0 0 96 36" fill="none">
-                  <rect x="12" y="6" width="30" height="22" rx="10" fill="#181920" fill-opacity="0.22" stroke="#FFF8EE" stroke-width="4" />
-                  <rect x="54" y="6" width="30" height="22" rx="10" fill="#181920" fill-opacity="0.22" stroke="#FFF8EE" stroke-width="4" />
-                  <line x1="42" y1="16" x2="54" y2="16" stroke="#FFF8EE" stroke-width="4" />
-                </svg>
-
-                <!-- Corona dorada (Etapa 5 Leyenda) -->
-                <svg id="evo-crown" class="pointer-events-none absolute top-[4%] left-[45%] z-20 h-11 w-14 -translate-x-1/2 opacity-0 transition-all duration-300" viewBox="0 0 44 34" fill="none">
-                  <path d="M5 27 L9 10 L17 18 L22 6 L27 18 L35 10 L39 27 Z" fill="#FFCA3A" />
-                  <circle cx="22" cy="6" r="2.5" fill="#FF7A3D" />
-                </svg>
-
-                <BakiChar item={BAKI_CAST[1]!} size={156} animate uid="evo-tinto" />
-
-                <!-- Chupón flat monocromático con animación de doble succión (Etapa 2 Bebé) -->
-                <svg id="evo-pacifier" class="baki-suck pointer-events-none absolute bottom-[16%] left-[45%] z-20 h-9 w-9 opacity-0 transition-opacity duration-300" viewBox="0 0 36 36" fill="none">
-                  <ellipse cx="18" cy="14" rx="11" ry="8" fill="#FFF8EE" />
-                  <circle cx="18" cy="14" r="4.2" fill="#523222" />
-                  <circle cx="18" cy="24" r="5.5" stroke="#FFF8EE" stroke-width="3" />
-                </svg>
-              </div>
-            </div>
-
-            <!-- Deslizador táctil interactivo de etapas -->
-            <div class="mx-auto mt-5 max-w-xs">
-              <div class="flex items-center justify-between text-xs font-extrabold text-peach">
-                <span id="evo-xp">0 XP</span>
-                <span>Desliza para evolucionar</span>
-              </div>
-              <input
-                id="evo-slider"
-                type="range"
-                min="0"
-                max="4"
-                step="1"
-                value="0"
-                aria-label="Etapa de evolución de Baki"
-                class="baki-range mt-2"
-              />
-            </div>
-
-            <p id="evo-desc" class="mx-auto mt-3 max-w-sm text-sm font-semibold text-ink-2">
-              Nace pequeño como ingrediente real (Grano, Maíz, Cacao o Masa) sin accesorios.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Comparativa de calidad: Baki vs Competencia -->
-    <section id="ventajas" class="mx-auto max-w-5xl px-5 py-16 md:py-24">
+    <!-- Bloque 4: Propuesta comercial (Estudiantes, Colegios, Padres) + Comparativa -->
+    <section id="ventajas" class="mx-auto max-w-5xl px-5 py-14 md:py-22">
       <div class="mx-auto max-w-2xl text-center" data-reveal="up">
         <h2 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-5xl">
           Por qué Baki supera a otras apps
@@ -531,7 +447,25 @@ const stages = [
         </p>
       </div>
 
-      <div class="mt-10 overflow-hidden rounded-[28px] border-2 border-hairline bg-white sm:rounded-[32px]" data-reveal="up" style="--delay: 80ms;">
+      <!-- Tarjetas Bento comerciales con brillo spotlight -->
+      <div class="mt-10 grid gap-5 md:grid-cols-3">
+        {audiences.map((a, idx) => (
+          <article
+            data-reveal="up"
+            data-spotlight
+            data-tilt
+            style={`--delay: ${idx * 80}ms;`}
+            class={`spotlight-card fwa-card rounded-[32px] p-6 ${a.bg}`}
+          >
+            <p class={`font-display text-3xl font-bold ${a.accent}`}>{a.stat}</p>
+            <h3 class="mt-3 font-display text-xl font-bold text-ink">{a.title}</h3>
+            <p class="mt-2 text-sm font-semibold leading-relaxed text-ink-2">{a.body}</p>
+          </article>
+        ))}
+      </div>
+
+      <!-- Comparativa Baki vs Otras apps (apilada en móvil, tabla en escritorio) -->
+      <div class="mt-8 overflow-hidden rounded-[30px] border-2 border-hairline bg-white sm:rounded-[34px]" data-reveal="up" style="--delay: 80ms;">
         <div class="hidden grid-cols-12 border-b border-hairline bg-canvas-warm px-7 py-4 text-xs font-extrabold uppercase tracking-wider text-ink-3 sm:grid">
           <div class="col-span-5">Qué importa al aprender</div>
           <div class="col-span-4 text-violet">Baki</div>
@@ -541,7 +475,7 @@ const stages = [
           {compareRows.map((row, idx) => (
             <div
               data-reveal="up"
-              style={`--delay: ${idx * 70}ms;`}
+              style={`--delay: ${idx * 60}ms;`}
               class="flex flex-col gap-2 px-5 py-4 transition hover:bg-violet-soft/35 sm:grid sm:grid-cols-12 sm:items-center sm:gap-3 sm:px-7"
             >
               <div class="text-sm font-extrabold text-ink sm:col-span-5">{row.feature}</div>
@@ -557,8 +491,8 @@ const stages = [
       </div>
     </section>
 
-    <!-- Cinta cinética continua de los 10 amigos Baki (pausa al pasar el cursor) -->
-    <section class="overflow-hidden border-t border-hairline bg-white py-8" aria-label="Los 10 compañeros de Baki">
+    <!-- Cinta cinética continua de los 10 amigos Baki -->
+    <section class="overflow-hidden bg-white py-6" aria-label="Los 10 compañeros de Baki">
       <div class="baki-marquee-track gap-4 px-4">
         {[...BAKI_CAST, ...BAKI_CAST].map((item, idx) => (
           <button
@@ -577,16 +511,21 @@ const stages = [
       </div>
     </section>
 
+    <!-- Curva orgánica hacia la sección de video tutorial -->
+    <WaveDivider from="#FFFFFF" to="#FAF8F5" variant="arch" />
+
     <!-- Video tutorial HD Remotion con audio (iPhone & Android) + QR -->
     <InstallGuide />
 
-    <!-- Cierre full-bleed violeta estilo Duolingo -->
-    <section class="bg-violet py-16 text-white md:py-24">
+    <!-- Onda orgánica hacia el cierre violeta full-bleed (cero corte recto) -->
+    <WaveDivider from="#FAF8F5" to="#6D4AFF" variant="wave" />
+
+    <section class="bg-violet pt-8 pb-16 text-white md:pt-12 md:pb-24">
       <div class="mx-auto max-w-4xl px-5 text-center" data-reveal="scale">
         <div class="mx-auto flex items-end justify-center gap-3 sm:gap-5">
-          <div class="baki-orbit-a"><BakiChar item={BAKI_CAST[2]!} size={78} uid="cta-emp" /></div>
-          <div class="baki-hero-bounce"><BakiChar item={BAKI_CAST[0]!} size={114} uid="cta-ponq" /></div>
-          <div class="baki-orbit-b"><BakiChar item={BAKI_CAST[5]!} size={80} uid="cta-bono" /></div>
+          <div class="baki-orbit-a"><BakiChar item={BAKI_CAST[2]!} size={80} class="h-[62px] w-[62px] sm:h-[80px] sm:w-[80px]" uid="cta-emp" /></div>
+          <div class="baki-hero-bounce"><BakiChar item={BAKI_CAST[0]!} size={116} class="h-[92px] w-[92px] sm:h-[116px] sm:w-[116px]" uid="cta-ponq" /></div>
+          <div class="baki-orbit-b"><BakiChar item={BAKI_CAST[5]!} size={80} class="h-[62px] w-[62px] sm:h-[80px] sm:w-[80px]" uid="cta-bono" /></div>
         </div>
 
         <h2 class="mt-6 font-display text-4xl font-bold leading-tight sm:text-5xl">
@@ -600,6 +539,8 @@ const stages = [
           <a
             href={APP_URL}
             data-warm-app
+            data-magnetic
+            data-cursor-label="¡Entrar!"
             class="inline-flex items-center gap-2 rounded-2xl border-b-4 border-[#D6D0EC] bg-white px-9 py-4 text-base font-extrabold text-violet transition hover:-translate-y-0.5"
           >
             EMPEZAR CON BAKI →
@@ -609,7 +550,7 @@ const stages = [
     </section>
   </main>
 
-  <footer class="border-t border-hairline bg-white">
+  <footer class="bg-white">
     <div class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-5 py-8 sm:flex-row">
       <BakiWordmark height={28} />
       <Studio186Badge />
@@ -623,7 +564,7 @@ const stages = [
 </BaseLayout>
 
 <script define:vars={{ APP_URL }}>
-  // 1. Barra de progreso de scroll superior
+  // 1. Barra superior de progreso al hacer scroll
   const progressBar = document.getElementById('scroll-progress');
   function updateScrollBar() {
     if (!progressBar) return;
@@ -634,7 +575,7 @@ const stages = [
   window.addEventListener('scroll', updateScrollBar, { passive: true });
   updateScrollBar();
 
-  // 2. Motor de animaciones al hacer scroll (IntersectionObserver + contadores)
+  // 2. Apariciones escalonadas al hacer scroll + contadores animados
   const revealObs = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
@@ -644,7 +585,7 @@ const stages = [
         }
       });
     },
-    { threshold: 0.14, rootMargin: '0px 0px -40px 0px' },
+    { threshold: 0.12, rootMargin: '0px 0px -36px 0px' },
   );
   document.querySelectorAll('[data-reveal]').forEach((el) => revealObs.observe(el));
 
@@ -671,11 +612,11 @@ const stages = [
   );
   document.querySelectorAll('[data-count-to]').forEach((el) => countObs.observe(el));
 
-  // 2b. Micro-sonido musical suave + confeti al interactuar (estilo FWA sensorial)
+  // 3. Micro-sonido pentatónico suave + confeti al interactuar
   let sfxCtx = null;
   function playSoftPop(freq = 587.33) {
     try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const Ctx = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
       if (!Ctx) return;
       sfxCtx = sfxCtx || new Ctx();
       if (sfxCtx.state === 'suspended') sfxCtx.resume();
@@ -714,13 +655,35 @@ const stages = [
     }
   }
 
-  // 2c. Botones magnéticos y tarjetas inclinables con el cursor (escritorio)
-  if (window.matchMedia('(pointer: fine)').matches) {
+  // 4. Seguimiento real de ojos de los personajes Baki hacia el cursor (escritorio)
+  const trackedEyes = [...document.querySelectorAll('[data-track-eyes]')];
+  if (window.matchMedia('(pointer: fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        trackedEyes.forEach((eyeGroup) => {
+          const svg = eyeGroup.closest('svg');
+          if (!svg) return;
+          const r = svg.getBoundingClientRect();
+          if (r.bottom < -60 || r.top > window.innerHeight + 60) return;
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const ang = Math.atan2(e.clientY - cy, e.clientX - cx);
+          const dist = Math.min(1, Math.hypot(e.clientX - cx, e.clientY - cy) / 220);
+          const tx = Math.cos(ang) * 3.8 * dist;
+          const ty = Math.sin(ang) * 2.8 * dist;
+          eyeGroup.setAttribute('transform', `translate(${tx.toFixed(2)}, ${ty.toFixed(2)})`);
+        });
+      },
+      { passive: true },
+    );
+
+    // Botones magnéticos y tarjetas con inclinación 3D suave
     document.querySelectorAll('[data-magnetic]').forEach((btn) => {
       btn.addEventListener('pointermove', (e) => {
         const r = btn.getBoundingClientRect();
-        const dx = (e.clientX - (r.left + r.width / 2)) * 0.16;
-        const dy = (e.clientY - (r.top + r.height / 2)) * 0.22;
+        const dx = (e.clientX - (r.left + r.width / 2)) * 0.18;
+        const dy = (e.clientY - (r.top + r.height / 2)) * 0.24;
         btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
       });
       btn.addEventListener('pointerleave', () => {
@@ -728,12 +691,13 @@ const stages = [
       });
     });
 
+    // Micro-desplazamiento 2D nítido en tarjetas (sin 3D perspective que pixela SVGs/textos)
     document.querySelectorAll('[data-tilt]').forEach((card) => {
       card.addEventListener('pointermove', (e) => {
         const r = card.getBoundingClientRect();
-        const rx = ((e.clientY - r.top) / r.height - 0.5) * -6;
-        const ry = ((e.clientX - r.left) / r.width - 0.5) * 6;
-        card.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-3px)`;
+        const tx = Math.round(((e.clientX - r.left) / r.width - 0.5) * 6);
+        const ty = Math.round(((e.clientY - r.top) / r.height - 0.5) * 6) - 4;
+        card.style.transform = `translate(${tx}px, ${ty}px)`;
       });
       card.addEventListener('pointerleave', () => {
         card.style.transform = '';
@@ -741,7 +705,7 @@ const stages = [
     });
   }
 
-  // 3. Salto alegre + confeti + micro-sonido + paralaje en el Hero
+  // 5. Salto alegre + confeti + micro-sonido + paralaje en el Hero
   document.querySelectorAll('[data-hop-btn]').forEach((btn, idx) => {
     btn.addEventListener('click', (e) => {
       btn.classList.remove('baki-hop');
@@ -762,7 +726,7 @@ const stages = [
       const ny = (e.clientY - r.top) / r.height - 0.5;
       heroLayers.forEach((el) => {
         const d = Number(el.getAttribute('data-depth') || '1');
-        el.style.transform = `translate3d(${Math.round(nx * 18 * d)}px, ${Math.round(ny * 14 * d)}px, 0)`;
+        el.style.transform = `translate3d(${Math.round(nx * 20 * d)}px, ${Math.round(ny * 16 * d)}px, 0)`;
       });
     });
     heroBox.addEventListener('pointerleave', () => {
@@ -772,36 +736,72 @@ const stages = [
     });
   }
 
-  // 4. Interacción de las 4 etapas de una isla
+  // 6. Interacción de las 4 etapas de una isla (clic o hover en escritorio)
   const islandBtns = document.querySelectorAll('[data-island-step]');
   const previewTitle = document.getElementById('island-preview-title');
   const previewBody = document.getElementById('island-preview-body');
+  function selectIslandStep(btn, withSound) {
+    islandBtns.forEach((b) => {
+      const active = b === btn;
+      b.setAttribute('aria-pressed', String(active));
+      b.classList.toggle('border-violet', active);
+      b.classList.toggle('bg-white', active);
+      b.classList.toggle('shadow-xs', active);
+      b.classList.toggle('border-transparent', !active);
+      b.classList.toggle('bg-white/75', !active);
+    });
+    if (previewTitle) {
+      previewTitle.textContent = btn.getAttribute('data-title') || '';
+      previewTitle.style.color = btn.getAttribute('data-color') || '#1B6EF3';
+    }
+    if (previewBody) previewBody.textContent = btn.getAttribute('data-body') || '';
+    if (withSound) playSoftPop(640);
+  }
   islandBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      islandBtns.forEach((b) => {
-        const active = b === btn;
-        b.setAttribute('aria-pressed', String(active));
-        b.classList.toggle('border-violet', active);
-        b.classList.toggle('bg-white', active);
-        b.classList.toggle('shadow-xs', active);
-        b.classList.toggle('border-transparent', !active);
-        b.classList.toggle('bg-white/75', !active);
-      });
-      if (previewTitle) {
-        previewTitle.textContent = btn.getAttribute('data-title') || '';
-        previewTitle.style.color = btn.getAttribute('data-color') || '#1B6EF3';
-      }
-      if (previewBody) previewBody.textContent = btn.getAttribute('data-body') || '';
+    btn.addEventListener('click', () => selectIslandStep(btn, true));
+    btn.addEventListener('pointerenter', () => {
+      if (window.matchMedia('(pointer: fine)').matches) selectIslandStep(btn, false);
     });
   });
 
-  // 5. Interacción de palabras y fonemas IA
+  // 7. Ecualizador magnético reactivo al cursor + palabras con fonemas IA
+  const eqWrap = document.getElementById('magnetic-eq');
+  const eqBars = [...document.querySelectorAll('.eq-bar')];
+  let eqHover = -1;
+  let eqPhase = 0;
+
+  function renderEq() {
+    eqPhase += 0.08;
+    eqBars.forEach((bar, i) => {
+      const idle = 0.5 + 0.45 * Math.sin(eqPhase + i * 0.55);
+      let boost = 0;
+      if (eqHover >= 0) {
+        const dist = Math.abs(i - eqHover);
+        boost = Math.max(0, 1 - dist / 4.2) * 1.5;
+      }
+      const scaleY = 0.45 + idle * 0.75 + boost;
+      bar.style.transform = `scaleY(${scaleY.toFixed(2)})`;
+      bar.style.backgroundColor = boost > 0.7 ? '#6D4AFF' : '#18A86B';
+    });
+    requestAnimationFrame(renderEq);
+  }
+  if (eqBars.length) requestAnimationFrame(renderEq);
+
+  function updateEqFromX(clientX) {
+    if (!eqWrap) return;
+    const r = eqWrap.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+    eqHover = ratio * (eqBars.length - 1);
+  }
+  eqWrap?.addEventListener('pointermove', (e) => updateEqFromX(e.clientX));
+  eqWrap?.addEventListener('pointerleave', () => { eqHover = -1; });
+
   const phonemeBtns = document.querySelectorAll('[data-phoneme-btn]');
   const phonemeIpa = document.getElementById('phoneme-ipa');
   const phonemeScore = document.getElementById('phoneme-score');
   const phonemeTip = document.getElementById('phoneme-tip');
-  phonemeBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
+  phonemeBtns.forEach((btn, idx) => {
+    btn.addEventListener('click', (e) => {
       phonemeBtns.forEach((b) => {
         const active = b === btn;
         b.classList.toggle('border-mint', active);
@@ -814,25 +814,30 @@ const stages = [
       if (phonemeIpa) phonemeIpa.textContent = btn.getAttribute('data-ipa') || '';
       if (phonemeScore) phonemeScore.textContent = btn.getAttribute('data-score') || '';
       if (phonemeTip) phonemeTip.textContent = btn.getAttribute('data-tip') || '';
+      eqHover = 3 + idx * 5;
+      setTimeout(() => { eqHover = -1; }, 450);
+      playSoftPop(540 + idx * 80);
+      if (e.clientX && e.clientY) burstParticles(e.clientX, e.clientY);
     });
   });
 
-  // 6. Teatro interactivo de evolución real en 5 etapas (Grano -> Bebé con chupón -> Joven con gorra y audífonos -> Adulto con gafas -> Leyenda con corona y halo)
+  // 8. Teatro interactivo de evolución monocromática en 5 etapas (Grano -> Bebé con chupón -> Joven con gorra hacia atrás -> Adulto -> Leyenda)
   const stageBtns = [...document.querySelectorAll('[data-stage-btn]')];
-  const evoOrigin = document.getElementById('evo-stage-origin');
-  const evoGrown = document.getElementById('evo-stage-grown');
+  const evoOrigin = document.getElementById('evo-g-origin');
+  const evoMug = document.getElementById('evo-g-mug');
+  const evoSvgWrap = document.getElementById('evo-svg-wrap');
   const evoBadge = document.getElementById('evo-badge');
   const evoXp = document.getElementById('evo-xp');
   const evoDesc = document.getElementById('evo-desc');
   const evoSlider = document.getElementById('evo-slider');
   const evoPacifier = document.getElementById('evo-pacifier');
   const evoCap = document.getElementById('evo-cap');
-  const evoHeadphones = document.getElementById('evo-headphones');
   const evoGlasses = document.getElementById('evo-glasses');
   const evoCrown = document.getElementById('evo-crown');
+  const evoSteam = document.getElementById('evo-steam');
   const evoHalo = document.getElementById('evo-halo');
 
-  const STAGE_SCALES = [0.76, 0.80, 0.90, 0.98, 1.06];
+  const STAGE_SCALES = [0.74, 0.78, 0.86, 0.93, 1];
 
   function applyStage(id, withSound = false) {
     const btn = stageBtns[id];
@@ -853,16 +858,15 @@ const stages = [
     if (evoDesc) evoDesc.textContent = btn.getAttribute('data-desc') || '';
 
     const isOrigin = id === 0;
-    evoOrigin?.classList.toggle('hidden', !isOrigin);
-    evoGrown?.classList.toggle('hidden', isOrigin);
-    if (evoGrown && !isOrigin) {
-      evoGrown.style.transform = `scale(${STAGE_SCALES[id] || 1})`;
-    }
-    if (evoPacifier) evoPacifier.style.opacity = id === 1 ? '1' : '0';
-    if (evoCap) evoCap.style.opacity = id === 2 ? '1' : '0';
-    if (evoHeadphones) evoHeadphones.style.opacity = id === 2 ? '1' : '0';
-    if (evoGlasses) evoGlasses.style.opacity = id === 3 ? '1' : '0';
-    if (evoCrown) evoCrown.style.opacity = id === 4 ? '1' : '0';
+    if (evoOrigin) evoOrigin.style.display = isOrigin ? 'inline' : 'none';
+    if (evoMug) evoMug.style.display = isOrigin ? 'none' : 'inline';
+    if (evoSvgWrap) evoSvgWrap.style.transform = `scale(${STAGE_SCALES[id] || 1})`;
+
+    if (evoPacifier) evoPacifier.style.display = id === 1 ? 'inline' : 'none';
+    if (evoCap) evoCap.style.display = id === 2 ? 'inline' : 'none';
+    if (evoGlasses) evoGlasses.style.display = id === 3 ? 'inline' : 'none';
+    if (evoCrown) evoCrown.style.display = id === 4 ? 'inline' : 'none';
+    if (evoSteam) evoSteam.setAttribute('opacity', id >= 3 ? '0.62' : '0');
     if (evoHalo) evoHalo.style.opacity = id === 4 ? '1' : '0';
 
     if (withSound) playSoftPop(480 + id * 95);
@@ -879,10 +883,9 @@ const stages = [
     applyStage(Number(evoSlider.value || '0'), true);
   });
 
-  // Inicia en Etapa 1 (Origen: Grano de café) y permite recorrer suavemente las 5 etapas
   applyStage(0, false);
 
-  // 7. Pre-calentamiento silencioso del servidor Baki en Render
+  // 9. Pre-calentamiento silencioso del servidor Baki en Render
   let warmed = false;
   function warmServer() {
     if (warmed) return;

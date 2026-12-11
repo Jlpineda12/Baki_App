@@ -1,0 +1,216 @@
+---
+const stages = [
+  {
+    id: '0',
+    label: '1. Origen',
+    badge: 'Grano de café',
+    desc: 'Nace pequeño como ingrediente real (Grano, Maíz, Cacao o Masa) sin accesorios.',
+    xp: '0 XP',
+  },
+  {
+    id: '1',
+    label: '2. Bebé',
+    badge: 'Pocillito con chupón',
+    desc: 'Toma su primera forma y estrena su chupón monocromático con succión animada.',
+    xp: '250 XP',
+  },
+  {
+    id: '2',
+    label: '3. Joven',
+    badge: 'Gorra hacia atrás',
+    desc: '¡Se vuelve Joven! Desbloquea su gorra monocromática hacia atrás y accesorios.',
+    xp: '1.500 XP',
+  },
+  {
+    id: '3',
+    label: '4. Adulto',
+    badge: 'Gafas y vapor vivo',
+    desc: 'Crece contigo y acompaña tus islas intermedias con toda su energía.',
+    xp: '3.500 XP',
+  },
+  {
+    id: '4',
+    label: '5. Leyenda',
+    badge: 'Corona y aura',
+    desc: 'Forma máxima lograda con tu constancia y racha diaria en inglés.',
+    xp: '7.000 XP',
+  },
+];
+---
+
+<section id="evolucion" class="bg-canvas-warm py-16 md:py-24">
+  <div class="mx-auto max-w-5xl px-5">
+    <div class="grid items-center gap-12 lg:grid-cols-12">
+      <div class="lg:col-span-6" data-reveal="left">
+        <h2 class="font-display text-4xl font-bold leading-tight text-peach sm:text-5xl">
+          crece contigo cada día.
+        </h2>
+        <p class="mt-4 text-base font-semibold leading-relaxed text-ink-2 sm:text-lg">
+          Tu Baki no es un dibujo estático: nace como un pequeño ingrediente, pasa a Bebé con su chupón, estrena gorra al crecer a Joven y evoluciona en 5 etapas monocromáticas reales con tu práctica.
+        </p>
+
+        <div class="mt-6 flex flex-wrap gap-2">
+          {stages.map((st, idx) => (
+            <button
+              type="button"
+              data-stage-btn={st.id}
+              data-badge={st.badge}
+              data-desc={st.desc}
+              data-xp={st.xp}
+              data-cursor-label="Ver etapa"
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+              class:list={[
+                'stage-btn cursor-pointer rounded-2xl border-2 px-3.5 py-2 text-xs font-extrabold transition',
+                idx === 0
+                  ? 'border-peach bg-peach text-white'
+                  : 'border-hairline bg-white text-ink-2 hover:border-peach hover:text-ink',
+              ]}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div class="lg:col-span-6" data-reveal="scale" style="--delay: 100ms;">
+        <div
+          data-spotlight
+          data-cursor-label="Deslizar"
+          class="spotlight-card fwa-card rounded-[38px] border-2 border-hairline bg-peach-soft p-6 text-center sm:p-7"
+        >
+          <div class="inline-flex rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-peach">
+            <span id="evo-badge">Grano de café</span>
+          </div>
+
+          <div class="relative mx-auto mt-5 flex h-52 w-52 items-center justify-center rounded-full bg-white sm:h-64 sm:w-64">
+            <!-- Aura giratoria solo en Leyenda -->
+            <div
+              id="evo-halo"
+              class="baki-spin-slow pointer-events-none absolute inset-2.5 rounded-full border-[3.5px] border-dashed border-[#523222]/30 opacity-0 transition-opacity duration-300"
+            ></div>
+
+            <!-- Un solo lienzo SVG 120x120 unificado y 100% monocromático (siempre <= 1.0x para nitidez vectorial total) -->
+            <div id="evo-svg-wrap" class="transition-transform duration-400" style="transform: scale(0.74);">
+              <svg width="212" height="212" viewBox="0 0 120 120" fill="none" shape-rendering="geometricPrecision" class="baki-svg baki-float h-[180px] w-[180px] overflow-visible sm:h-[212px] sm:w-[212px]" style="--baki-tilt: -4deg;">
+                <defs>
+                  <clipPath id="evo-grano-clip">
+                    <path d="M 60 22 C 84 22 96 40 96 62 C 96 84 84 100 60 100 C 36 100 24 84 24 62 C 24 40 36 22 60 22 Z" />
+                  </clipPath>
+                  <clipPath id="evo-mug-clip">
+                    <path d="M 21 43 C 21 36 27 33 54 33 C 81 33 87 36 87 43 L 85 78 C 84 92 73 99 54 99 C 35 99 24 92 23 78 Z" />
+                  </clipPath>
+                </defs>
+
+                <!-- ETAPA 1: GRANO DE CAFÉ (exacto de baki.ts) -->
+                <g id="evo-g-origin">
+                  <path d="M 60 22 C 84 22 96 40 96 62 C 96 84 84 100 60 100 C 36 100 24 84 24 62 C 24 40 36 22 60 22 Z" fill="#523222" />
+                  <g clip-path="url(#evo-grano-clip)">
+                    <path d="M 57 22 C 61 30 62 37 59 44 C 57 46 54 45 55 41 C 57 36 56 30 53 23 Z" fill="#3B2216" />
+                    <path d="M 61 78 C 63 85 62 92 58 100 L 53 99 C 57 92 58 86 56 80 C 56 77 60 76 61 78 Z" fill="#3B2216" />
+                  </g>
+                  <g data-track-eyes>
+                    <g class="baki-eyes">
+                      <rect x="45.5" y="52.5" width="7.8" height="17.3" rx="3.9" fill="#FFF8EE" />
+                      <rect x="66.7" y="52.5" width="7.8" height="17.3" rx="3.9" fill="#FFF8EE" />
+                    </g>
+                  </g>
+                </g>
+
+                <!-- ETAPAS 2..5: POCILLO DE TINTO (100% monocromático espresso + crema) -->
+                <g id="evo-g-mug" style="display: none;">
+                  <!-- Vapor animado (visible en Adulto y Leyenda, oculto bajo la gorra/bebé) -->
+                  <g id="evo-steam" class="baki-steam" stroke="#3B2216" stroke-width="3.2" stroke-linecap="round" opacity="0">
+                    <path d="M 42 25 C 39 19 45 14 42 8" />
+                    <path d="M 54 23 C 51 16 57 11 54 5" />
+                    <path d="M 66 25 C 63 19 69 14 66 8" />
+                  </g>
+
+                  <!-- Asa del pocillo -->
+                  <path d="M 85 49 C 102 49 106 59 103 71 C 100.5 80 92 84 82 82" stroke="#523222" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+                  <!-- Cuerpo del pocillo -->
+                  <path d="M 21 43 C 21 36 27 33 54 33 C 81 33 87 36 87 43 L 85 78 C 84 92 73 99 54 99 C 35 99 24 92 23 78 Z" fill="#523222" />
+                  <g clip-path="url(#evo-mug-clip)">
+                    <path d="M 19 33 H 89 V 45 C 76 48 32 48 19 45 Z" fill="#3B2216" />
+                  </g>
+                  <!-- Platillo base -->
+                  <path d="M 29 97 H 79 C 82 97 82 101 79 101 H 29 C 26 101 26 97 29 97 Z" fill="#3B2216" opacity="0.55" />
+
+                  <!-- Ojos icónicos de Baki -->
+                  <g data-track-eyes>
+                    <g class="baki-eyes">
+                      <rect x="39.8" y="59.7" width="7.4" height="16.5" rx="3.7" fill="#FFF8EE" />
+                      <rect x="60.8" y="59.7" width="7.4" height="16.5" rx="3.7" fill="#FFF8EE" />
+                    </g>
+                  </g>
+
+                  <!-- ETAPA 2 (BEBÉ): Chupón flat monocromático perfectamente alineado bajo los ojos -->
+                  <g id="evo-pacifier" style="display: none;">
+                    <g class="baki-suck-svg">
+                      <!-- Escudo crema suave -->
+                      <rect x="44" y="79" width="20" height="11" rx="5.5" fill="#FFF8EE" />
+                      <!-- Botón central espresso -->
+                      <circle cx="54" cy="84.5" r="3.4" fill="#3B2216" />
+                      <!-- Argolla inferior monocromática -->
+                      <circle cx="54" cy="91.5" r="4.3" stroke="#FFF8EE" stroke-width="2.4" fill="none" />
+                    </g>
+                  </g>
+
+                  <!-- ETAPA 3 (JOVEN): Gorra street HACIA ATRÁS 100% monocromática encajada al borde exacto y=33 -->
+                  <g id="evo-cap" style="display: none;">
+                    <!-- Visera trasera inclinada saliendo con actitud a la izquierda -->
+                    <path d="M 6 31 C 5 27 11 25 26 26 L 26 34 C 13 35 7 35 6 31 Z" fill="#3B2216" />
+                    <!-- Copa redondeada ajustada exacto sobre el borde de Tinto (x=21..87) -->
+                    <path d="M 22 35 C 22 18 35 12 54 12 C 73 12 86 18 86 35 C 74 38 34 38 22 35 Z" fill="#3B2216" />
+                    <!-- Abertura trasera tipo snapback + puntito crema minimalista -->
+                    <path d="M 26 33 C 26 27 32 25 36 33 Z" fill="#523222" />
+                    <circle cx="54" cy="11.5" r="3.4" fill="#FFF8EE" />
+                    <!-- Detalle geométrico frontal monocromático -->
+                    <rect x="47" y="21" width="14" height="4.5" rx="2.25" fill="#FFF8EE" opacity="0.9" />
+                  </g>
+
+                  <!-- ETAPA 4 (ADULTO): Gafas minimalistas monocromáticas -->
+                  <g id="evo-glasses" style="display: none;">
+                    <rect x="31" y="57" width="19" height="17" rx="7" fill="#3B2216" fill-opacity="0.35" stroke="#FFF8EE" stroke-width="2.8" />
+                    <rect x="58" y="57" width="19" height="17" rx="7" fill="#3B2216" fill-opacity="0.35" stroke="#FFF8EE" stroke-width="2.8" />
+                    <line x1="50" y1="64" x2="58" y2="64" stroke="#FFF8EE" stroke-width="2.8" />
+                  </g>
+
+                  <!-- ETAPA 5 (LEYENDA): Corona plana monocromática cálida + chispas -->
+                  <g id="evo-crown" style="display: none;">
+                    <path d="M 35 32 L 39 14 L 47 22 L 54 10 L 61 22 L 69 14 L 73 32 C 63 34 45 34 35 32 Z" fill="#FFF8EE" />
+                    <circle cx="54" cy="10" r="2.6" fill="#523222" />
+                    <circle cx="24" cy="18" r="2.8" fill="#523222" opacity="0.45" />
+                    <circle cx="94" cy="24" r="2.4" fill="#523222" opacity="0.45" />
+                  </g>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Deslizador táctil interactivo -->
+          <div class="mx-auto mt-5 max-w-xs">
+            <div class="flex items-center justify-between text-xs font-extrabold text-peach">
+              <span id="evo-xp">0 XP</span>
+              <span>Desliza para evolucionar</span>
+            </div>
+            <input
+              id="evo-slider"
+              type="range"
+              min="0"
+              max="4"
+              step="1"
+              value="0"
+              aria-label="Etapa de evolución de Baki"
+              class="baki-range mt-2"
+            />
+          </div>
+
+          <p id="evo-desc" class="mx-auto mt-3 max-w-sm text-sm font-semibold text-ink-2">
+            Nace pequeño como ingrediente real (Grano, Maíz, Cacao o Masa) sin accesorios.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

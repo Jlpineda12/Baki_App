@@ -94,9 +94,9 @@
 
 @keyframes baki-hop {
   0%, 100% { transform: translateY(0) scale(1, 1); }
-  25% { transform: translateY(3px) scale(1.06, 0.94); }
-  55% { transform: translateY(-16px) scale(0.95, 1.06); }
-  80% { transform: translateY(2px) scale(1.03, 0.97); }
+  25% { transform: translateY(3px) scale(1, 0.93); }
+  55% { transform: translateY(-15px) scale(0.95, 1); }
+  80% { transform: translateY(2px) scale(1, 0.96); }
 }
 
 @keyframes baki-orbit-a {
@@ -126,16 +126,16 @@
 }
 
 @keyframes baki-pop {
-  0% { transform: scale(0.86); }
-  55% { transform: scale(1.08); }
+  0% { transform: scale(0.88); }
+  60% { transform: scale(1); }
   100% { transform: scale(1); }
 }
 
 @keyframes baki-hero-bounce {
-  0%, 100% { transform: translateY(0px) rotate(-3deg) scale(1, 1); }
-  22% { transform: translateY(4px) rotate(-4deg) scale(1.04, 0.96); }
-  52% { transform: translateY(-16px) rotate(2deg) scale(0.97, 1.04); }
-  78% { transform: translateY(2px) rotate(-2deg) scale(1.02, 0.98); }
+  0%, 100% { transform: translateY(0px) rotate(-3deg); }
+  22% { transform: translateY(4px) rotate(-4deg) scale(1, 0.96); }
+  52% { transform: translateY(-14px) rotate(2deg) scale(0.97, 1); }
+  78% { transform: translateY(2px) rotate(-2deg) scale(1, 0.98); }
 }
 
 @keyframes baki-dance-left {
@@ -170,6 +170,10 @@
 .baki-steam { animation: baki-steam 2.1s ease-in-out infinite; }
 .baki-pop { animation: baki-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
 .baki-wave { animation: baki-wave 1.15s ease-in-out infinite; transform-origin: center; }
+
+.baki-svg {
+  shape-rendering: geometricPrecision;
+}
 
 .baki-eyes {
   transform-box: fill-box;
@@ -271,15 +275,16 @@
 }
 [data-reveal].is-visible {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: none;
+  will-change: auto;
 }
 
 .fwa-card {
   position: relative;
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 280ms ease;
-  transform-style: preserve-3d;
 }
 .fwa-card:hover {
+  transform: translateY(-4px);
   box-shadow: 0 22px 46px rgba(24, 25, 32, 0.09);
 }
 
@@ -293,6 +298,47 @@
 }
 .baki-suck {
   animation: baki-suck 1.5s ease-in-out infinite;
+}
+
+@keyframes baki-suck-svg {
+  0%, 100% { transform: scale(1); }
+  14% { transform: translateY(0.8px) scale(0.92, 1.08); }
+  26% { transform: scale(1.04, 0.96); }
+  40% { transform: translateY(0.8px) scale(0.91, 1.09); }
+  54% { transform: scale(1); }
+}
+.baki-suck-svg {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: baki-suck-svg 1.55s ease-in-out infinite;
+}
+
+/* Brillo radial interactivo siguiendo el cursor en tarjetas clave (estilo FWA / Codrops) */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.65),
+    rgba(109, 74, 255, 0.12) 38%,
+    transparent 72%
+  );
+  z-index: 1;
+}
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+.spotlight-card > * {
+  position: relative;
+  z-index: 2;
 }
 
 @keyframes baki-spin-slow {
@@ -438,12 +484,16 @@ body.cursor-hover #baki-cursor-dot {
 }
 
 body.cursor-baki #baki-cursor-ring {
-  width: 72px;
+  width: auto;
+  min-width: 78px;
   height: 34px;
-  margin-left: -36px;
+  padding: 0 14px;
+  margin-left: -42px;
   margin-top: -17px;
   border-color: #6D4AFF;
   background-color: #6D4AFF;
+  box-shadow: 0 10px 26px rgba(109, 74, 255, 0.34);
+  white-space: nowrap;
 }
 body.cursor-baki #baki-cursor-dot {
   opacity: 0 !important;

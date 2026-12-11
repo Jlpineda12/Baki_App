@@ -63,11 +63,21 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
           if (dot) dot.style.opacity = '1';
           if (ring) ring.style.opacity = '1';
 
+          const labeledEl = target?.closest('[data-cursor-label]') as HTMLElement | null;
           const isBaki = Boolean(target?.closest('[data-hop-btn]'));
+          const customLabel = labeledEl?.getAttribute('data-cursor-label') || (isBaki ? '¡Hola!' : '');
           const isInteractive = Boolean(target?.closest('a, button, summary, input[type="range"]'));
-          document.body.classList.toggle('cursor-baki', isBaki);
-          document.body.classList.toggle('cursor-hover', !isBaki && isInteractive);
-          if (ring) ring.textContent = isBaki ? '¡Hola!' : '';
+          document.body.classList.toggle('cursor-baki', Boolean(customLabel));
+          document.body.classList.toggle('cursor-hover', !customLabel && isInteractive);
+          if (ring) ring.textContent = customLabel;
+
+          // Brillo spotlight siguiendo el cursor en todas las tarjetas .spotlight-card
+          const spot = target?.closest('[data-spotlight]') as HTMLElement | null;
+          if (spot) {
+            const sr = spot.getBoundingClientRect();
+            spot.style.setProperty('--mx', `${Math.round(e.clientX - sr.left)}px`);
+            spot.style.setProperty('--my', `${Math.round(e.clientY - sr.top)}px`);
+          }
         });
 
         document.addEventListener('pointerdown', () => document.body.classList.add('cursor-down'));
