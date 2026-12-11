@@ -111,6 +111,8 @@ export function TutorialOverlay() {
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
   const enter = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
+  const setTabRef = useRef(setTab);
+  setTabRef.current = setTab;
   const visible = progress.onboarded && progress.tutorialDone === false;
   const step = STEPS[i]!;
   const petName = displayPetName(pet.name);
@@ -129,32 +131,46 @@ export function TutorialOverlay() {
 
   const refreshTarget = useCallback(async () => {
     if (!visible || !step.tab) {
-      setTargetRect(null);
+      setTargetRect((prev) => (prev === null ? prev : null));
       return;
     }
     const rect = await measureTutorialTarget(`tab:${step.tab}` as TutorialTargetId);
-    // Verifica que la medición sea válida y visible dentro de la ventana actual
     if (rect && rect.width > 12 && rect.height > 12 && rect.y >= 0 && rect.y < height) {
-      setTargetRect(rect);
+      setTargetRect((prev) =>
+        prev &&
+        Math.abs(prev.x - rect.x) < 1 &&
+        Math.abs(prev.y - rect.y) < 1 &&
+        Math.abs(prev.width - rect.width) < 1 &&
+        Math.abs(prev.height - rect.height) < 1
+          ? prev
+          : rect,
+      );
     } else {
-      setTargetRect(null);
+      setTargetRect((prev) => (prev === null ? prev : null));
     }
   }, [visible, step.tab, height]);
 
+  // Efecto de cambio de paso: solo corre cuando cambia `i` o `visible` (nunca entra en bucle).
   useEffect(() => {
     if (!visible) return;
     stopAllAudio();
     enter.setValue(0);
     Animated.spring(enter, { toValue: 1, useNativeDriver: NATIVE, speed: 16, bounciness: 6 }).start();
-    if (step.tab) setTab(step.tab);
+    if (step.tab) setTabRef.current(step.tab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i, visible]);
+
+  // Efecto separado para medir coordenadas del spotlight al abrir, cambiar de paso o redimensionar.
+  useEffect(() => {
+    if (!visible) return;
     void refreshTarget();
-    const t1 = setTimeout(() => void refreshTarget(), 90);
-    const t2 = setTimeout(() => void refreshTarget(), 260);
+    const t1 = setTimeout(() => void refreshTarget(), 100);
+    const t2 = setTimeout(() => void refreshTarget(), 280);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [i, visible, step.tab, width, height, refreshTarget, enter, setTab]);
+  }, [i, visible, width, height, refreshTarget]);
 
   useEffect(() => {
     if (!visible) return;
@@ -228,20 +244,20 @@ export function TutorialOverlay() {
   const buddySize = compactH || compactW ? 56 : 70;
   const bubbleBox = compactH || compactW ? 68 : 82;
 
-  return (
-    <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={skip}>
-      <View
-        style={[
-          styles.backdrop,
-          {
-            paddingTop: topSafe,
-            paddingBottom: bottomSafe,
-            paddingLeft: isSidebarTarget ? Math.min(280, Math.round(targetRect!.x + targetRect!.width + 24)) : horizontalPad,
-            paddingRight: horizontalPad,
-            justifyContent: targetRect && !isSidebarTarget ? 'flex-end' : 'center',
-          },
-        ]}
-      >
+  const overlayContent = (
+    <View
+      style={[
+        styles.backdrop,
+        Platform.OS === 'web' && styles.webFixedBackdrop,
+        {
+          paddingTop: topSafe,
+          paddingBottom: bottomSafe,
+          paddingLeft: isSidebarTarget ? Math.min(280, Math.round(targetRect!.x + targetRect!.width + 24)) : horizontalPad,
+          paddingRight: horizontalPad,
+          justifyContent: targetRect && !isSidebarTarget ? 'flex-end' : 'center',
+        },
+      ]}
+    >
         {targetRect ? (
           <>
             <Animated.View
@@ -432,6 +448,13 @@ export function TutorialOverlay() {
           </View>
         </Animated.View>
       </View>
+  );
+
+  if (Platform.OS === 'web') return overlayContent;
+
+  return (
+    <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={skip}>
+      {overlayContent}
     </Modal>
   );
 }
@@ -441,6 +464,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(24,25,32,0.56)',
     alignItems: 'center',
+  },
+  webFixedBackdrop: {
+    position: 'fixed' as unknown as 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 9999,
   },
   pointerWrap: {
     position: 'absolute',

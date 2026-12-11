@@ -332,8 +332,24 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const resetToTabs = useCallback(() => {
     pendingScreensRef.current = [];
     if (navigationRef.isReady() && navigationRef.canGoBack()) navigationRef.dispatch(StackActions.popToTop());
-    setScreen({ name: 'tabs' });
+    setScreen((prev) => (prev.name === 'tabs' ? prev : { name: 'tabs' }));
   }, []);
+
+  const finishTutorial = useCallback(() => {
+    setProgress((p) => (p.tutorialDone === true ? p : { ...p, tutorialDone: true }));
+  }, []);
+
+  const replayTutorial = useCallback(() => {
+    setProgress((p) => (p.tutorialDone === false ? p : { ...p, tutorialDone: false }));
+  }, []);
+
+  const selectTab = useCallback(
+    (t: TabId) => {
+      resetToTabs();
+      setTab(t);
+    },
+    [resetToTabs]
+  );
   const syncNavigation = useCallback(() => {
     // Pantallas pedidas antes de que la pila estuviera lista (p. ej. al terminar el registro)
     if (navigationRef.isReady() && pendingScreensRef.current.length) {
@@ -869,15 +885,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       petStage,
       pendingGrowth,
       dismissGrowth,
-      finishTutorial: () => setProgress((p) => ({ ...p, tutorialDone: true })),
-      replayTutorial: () => setProgress((p) => ({ ...p, tutorialDone: false })),
+      finishTutorial,
+      replayTutorial,
       todayKey,
       todayActivities,
       tab,
-      setTab: (t) => {
-        resetToTabs();
-        setTab(t);
-      },
+      setTab: selectTab,
       screen,
       openScreen: (sc) => {
         if (navigationRef.isReady()) navigationRef.dispatch(StackActions.push('screen', { screen: sc }));
