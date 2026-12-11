@@ -81,7 +81,9 @@ export function isAiCoachEnabled(): boolean {
 }
 
 function getClient(): Anthropic {
-  if (!cachedClient) cachedClient = new Anthropic();
+  // Tiempo límite por intento (ms) y un solo reintento: como mucho ~50 s antes de usar el motor local,
+  // por debajo de los 65 s que espera la app.
+  if (!cachedClient) cachedClient = new Anthropic({ timeout: 25_000, maxRetries: 1 });
   return cachedClient;
 }
 
@@ -148,8 +150,14 @@ export function finalizeFeedback(
   req: CoachRequest,
   source: CoachFeedback['source']
 ): CoachFeedback {
-  const scores: CoachFeedback['scores'] = { ...parsed.scores };
-  let overall = parsed.overallScore;
+  const clamp = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0);
+  const scores: CoachFeedback['scores'] = {
+    grammar: clamp(parsed.scores.grammar),
+    vocabulary: clamp(parsed.scores.vocabulary),
+    coherence: clamp(parsed.scores.coherence),
+    task: clamp(parsed.scores.task),
+  };
+  let overall = clamp(parsed.overallScore);
   if (req.skill === 'speaking' && req.audio) {
     const fluency = analyzeSpeechFluency(req.text, req.audio);
     scores.fluency = fluency.fluencyScore;

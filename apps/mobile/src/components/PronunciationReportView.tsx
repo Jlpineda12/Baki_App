@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon } from './FlatIcons';
 import {
   effectiveWordAccuracy,
   phonemeInfo,
@@ -76,7 +76,7 @@ export function PronunciationReportView({
   return (
     <View style={styles.wrap}>
       <View style={[styles.sourceTag, report.approximate && styles.sourceTagApprox]}>
-        <Ionicons name={report.approximate ? 'sparkles' : 'analytics'} size={13} color={report.approximate ? '#7A4DFF' : THEME.green} />
+        <FlatIcon name={report.approximate ? 'sparkle' : 'chart'} size={13} color={report.approximate ? '#6D4AFF' : THEME.green} />
         <Text style={[styles.sourceText, { color: report.approximate ? '#7A4DFF' : '#167A45' }]}>
           {report.approximate
             ? 'Estimación de IA (Gemini) · aproximada'
@@ -87,12 +87,12 @@ export function PronunciationReportView({
       </View>
       {reviewing ? (
         <View style={styles.reviewing}>
-          <Ionicons name="ear-outline" size={15} color="#6A4DFF" />
+          <FlatIcon name="headphones" size={15} color="#6D4AFF" />
           <Text style={styles.reviewingText}>La IA está escuchando sonido por sonido para afinar el resultado…</Text>
         </View>
       ) : null}
       <PressableScale onPress={() => void speakNeural(feedbackSpeech(report), locale, { style: 'cheerful' })} hapticKind="light" style={styles.feedbackBtn}>
-        <Ionicons name="volume-high" size={16} color="#FFFFFF" />
+        <FlatIcon name="volume" size={16} color="#FFFFFF" />
         <Text style={styles.feedbackBtnText}>Escuchar mi retroalimentación</Text>
       </PressableScale>
       <View style={styles.top}>
@@ -160,14 +160,14 @@ export function PronunciationReportView({
             </Text>
             <View style={{ flex: 1 }} />
             <PressableScale onPress={() => void speakNeural(selected.word, locale, { style: 'friendly' })} hapticKind="light" style={styles.listen}>
-              <Ionicons name="volume-high" size={16} color={THEME.blue} />
+              <FlatIcon name="volume" size={16} color={THEME.blue} />
             </PressableScale>
             <PressableScale
               onPress={() => void speakNeural(selected.word, locale, { style: 'calm', rate: 0.65 })}
               hapticKind="light"
               style={styles.listen}
             >
-              <Ionicons name="speedometer-outline" size={16} color={THEME.blue} />
+              <FlatIcon name="speed" size={16} color={THEME.blue} />
             </PressableScale>
           </View>
           {selected.phonemes.length ? (

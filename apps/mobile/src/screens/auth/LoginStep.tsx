@@ -1,22 +1,19 @@
 import React, { useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { CEFR_LEVEL_META } from '@lingopulse/shared';
 import { Text, TextInput } from '../../i18n';
 import { useGame, type PlayerAccount } from '../../context/GameContext';
+import { BakiBuddy, BakiMiniShape } from '../../components/BakiBuddy';
 import { AnimatedMiniFlame } from '../../components/FireStreakCard';
-import { Pet3D } from '../../components/Pet3D';
+import { FlatIcon } from '../../components/FlatIcons';
 import { haptic, PressableScale, Reveal } from '../../components/motion';
 import { Button, ui } from '../../components/ui';
-import { Glyph } from '../../components/Glyph';
-import { levelFromXp, normalizePet, SPECIES, type PetConfig } from '../../game/pet';
-import { SHADOW, THEME, TYPE } from '../../theme/colors';
-import { AnimatedShowcaseBackdrop } from './AuthBackdrop';
+import { levelFromXp, normalizePet, type PetConfig } from '../../game/pet';
+import { FONTS, PASTEL, RADIUS, SHADOW, THEME, TYPE } from '../../theme/colors';
 import { styles } from './authStyles';
 
 /**
- * Acceso de un jugador que ya existe en el dispositivo: tarjetas de perfil (con PIN si lo
- * tiene) o entrada manual con @usuario.
+ * Acceso de perfiles existentes (100% flat con BakiBuddy, cero 3D).
  */
 export function LoginStep({
   fallbackPet,
@@ -33,7 +30,7 @@ export function LoginStep({
   const [loginInput, setLoginInput] = useState('');
   const [loginPin, setLoginPin] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [reactKey, setReactKey] = useState(0);
+  const [happy, setHappy] = useState(false);
 
   const handleQuickAccountSelect = (acc: PlayerAccount) => {
     setLoginError(null);
@@ -62,19 +59,18 @@ export function LoginStep({
 
   const previewAcc = selectedAccount ?? accounts[0] ?? null;
   const previewPet: PetConfig = previewAcc
-    ? normalizePet({
-        name: previewAcc.petSummary.name,
-        species: previewAcc.petSummary.species,
-        bodyColor: previewAcc.petSummary.bodyColor,
-        bellyColor: '#FFF5D6',
-        eyeStyle: 'sparkle',
-        accessory: 'crown',
-      })
+      ? normalizePet({
+          name: previewAcc.petSummary.name,
+          species: previewAcc.petSummary.species,
+          bodyColor: previewAcc.petSummary.bodyColor,
+          bellyColor: '#FFF5D6',
+          eyeStyle: 'round',
+          accessory: 'none',
+        })
     : fallbackPet;
 
   return (
-    <View style={{ flex: 1 }}>
-      <AnimatedShowcaseBackdrop variant="pastel" />
+    <View style={{ flex: 1, backgroundColor: THEME.bg }}>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.openCanvasContainer}
@@ -83,23 +79,26 @@ export function LoginStep({
       >
         <View style={styles.topNavRow}>
           <PressableScale onPress={onBack} style={styles.roundNavBtn} accessibilityLabel="Volver">
-            <Ionicons name="arrow-back" size={20} color={THEME.ink} />
+            <FlatIcon name="arrow-left" size={20} color={THEME.ink} />
           </PressableScale>
-          <Text style={styles.navPillLabel}>BIENVENIDO DE VUELTA</Text>
           <View style={{ width: 42 }} />
         </View>
 
         <Reveal index={0} style={styles.centerHeroBlock}>
-          <Pet3D
-            config={previewPet}
-            mood="happy"
-            size={165}
-            reactKey={reactKey}
-            onTap={() => setReactKey((k) => k + 1)}
-            backgroundColor="transparent"
-          />
-          <Text style={styles.openCanvasTitle}>Elige tu isla de jugador</Text>
-          <Text style={styles.openCanvasSubtitle}>Toca tu perfil para retomar tus islas del nivel elegido y tu racha.</Text>
+          <View style={local.heroStage}>
+            <BakiBuddy
+              config={previewPet}
+              mood={happy ? 'celebrate' : 'happy'}
+              state={happy ? 'celebrate' : 'idle'}
+              size={146}
+              onTap={() => {
+                setHappy(true);
+                setTimeout(() => setHappy(false), 900);
+              }}
+            />
+          </View>
+          <Text style={local.title}>Elige tu perfil</Text>
+          <Text style={local.sub}>Toca tu cuenta para retomar tu racha y tu progreso.</Text>
         </Reveal>
 
         {accounts.length > 0 ? (
@@ -107,32 +106,31 @@ export function LoginStep({
             {accounts.map((acc) => {
               const isSelected = selectedAccount?.id === acc.id;
               const playerLvl = levelFromXp(acc.statsSummary.xp);
-              const spMeta = SPECIES.find((sp) => sp.id === acc.petSummary.species) ?? SPECIES[0]!;
               return (
                 <PressableScale
                   key={acc.id}
                   onPress={() => handleQuickAccountSelect(acc)}
                   style={[styles.floatingAccountPill, isSelected && styles.floatingAccountPillSelected, SHADOW.card]}
                 >
-                  <View style={[styles.accountPetOrb, { backgroundColor: acc.petSummary.bodyColor }]}>
-                    <Glyph name={spMeta.glyph} size={37} />
+                  <View style={[local.petAvatar, { backgroundColor: PASTEL.violet }]}>
+                    <BakiMiniShape shapeId="chocoramo" color={acc.petSummary.bodyColor} size={36} />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={ui.row}>
                       <Text style={styles.accountName}>{acc.playerName}</Text>
                       <View style={[styles.accountLevelChip, { backgroundColor: `${CEFR_LEVEL_META[acc.statsSummary.level].color}20` }]}>
                         <Text style={[styles.accountLevelChipText, { color: CEFR_LEVEL_META[acc.statsSummary.level].color }]}>
-                          Islas {acc.statsSummary.level}
+                          {acc.statsSummary.level}
                         </Text>
                       </View>
-                      {acc.pin ? <Ionicons name="lock-closed" size={13} color={THEME.ink3} /> : null}
+                      {acc.pin ? <FlatIcon name="lock" size={13} color={THEME.ink3} /> : null}
                     </View>
                     <Text style={styles.accountSub}>
                       {acc.petSummary.name} · Nv. {playerLvl} · {acc.statsSummary.xp} XP
                     </Text>
                   </View>
                   <View style={styles.accountFlameBox}>
-                    <AnimatedMiniFlame lit={acc.statsSummary.streak > 0} size={26} />
+                    <AnimatedMiniFlame lit={acc.statsSummary.streak > 0} size={24} />
                     <Text style={styles.accountFlameDays}>{acc.statsSummary.streak}d</Text>
                   </View>
                 </PressableScale>
@@ -153,7 +151,7 @@ export function LoginStep({
                   style={styles.pillInput}
                 />
                 {loginError ? <Text style={styles.errorText}>{loginError}</Text> : null}
-                <Button label={`Entrar como ${selectedAccount.playerName}`} icon="arrow-forward" variant="gold" onPress={handleManualLogin} />
+                <Button label={`Entrar como ${selectedAccount.playerName}`} icon="arrow-right" onPress={handleManualLogin} />
               </View>
             ) : null}
           </Reveal>
@@ -161,7 +159,7 @@ export function LoginStep({
 
         <Reveal index={2} style={{ width: '100%', gap: 12 }}>
           {accounts.length > 0 && !showManualLogin ? (
-            <Button label="Ingresar con otro @usuario" icon="key-outline" variant="secondary" onPress={() => setShowManualLogin(true)} />
+            <Button label="Ingresar con otro @usuario" icon="user" variant="secondary" onPress={() => setShowManualLogin(true)} />
           ) : (
             <View style={styles.openFormBox}>
               <TextInput
@@ -181,18 +179,49 @@ export function LoginStep({
                   setLoginPin(t);
                   setLoginError(null);
                 }}
-                placeholder="PIN (dejar vacío si no tienes)"
+                placeholder="PIN (opcional)"
                 placeholderTextColor={THEME.ink3}
                 secureTextEntry
                 style={styles.pillInput}
               />
               {loginError ? <Text style={styles.errorText}>{loginError}</Text> : null}
-              <Button label="Entrar a mi cuenta" icon="arrow-forward" variant="primary" onPress={handleManualLogin} />
+              <Button label="Entrar a mi cuenta" icon="arrow-right" onPress={handleManualLogin} />
             </View>
           )}
-          <Button label="Crear nuevo jugador y compañero 3D" icon="sparkles" variant="ghost" onPress={onCreateNew} />
+          <Button label="Crear nuevo perfil" icon="sparkle" variant="ghost" onPress={onCreateNew} />
         </Reveal>
       </ScrollView>
     </View>
   );
 }
+
+const local = StyleSheet.create({
+  heroStage: {
+    width: '100%',
+    backgroundColor: PASTEL.violet,
+    borderRadius: 30,
+    paddingVertical: 18,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  title: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 26,
+    fontWeight: '700',
+    color: THEME.ink,
+    textAlign: 'center',
+  },
+  sub: {
+    fontFamily: FONTS.semi,
+    fontSize: 14,
+    color: THEME.ink2,
+    textAlign: 'center',
+  },
+  petAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

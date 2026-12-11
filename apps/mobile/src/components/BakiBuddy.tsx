@@ -1,0 +1,1029 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, Rect } from 'react-native-svg';
+import {
+  BAKI_COLORS,
+  BAKI_SHAPES,
+  resolveBakiColor,
+  resolveBakiOriginShape,
+  resolveBakiShape,
+  type BakiAccentPiece,
+  type BakiAccessoryId,
+  type BakiColorDef,
+  type BakiEyeId,
+  type BakiShapeId,
+} from '@lingopulse/shared';
+import type { AccessoryId, EyeStyle, PetConfig, PetMood, PetStage } from '../game/pet';
+import { haptic } from './motion';
+
+const NATIVE = Platform.OS !== 'web';
+
+export type BakiState = 'idle' | 'greet' | 'listening' | 'thinking' | 'speaking' | 'celebrate';
+
+export { BAKI_COLORS, BAKI_SHAPES, resolveBakiColor, resolveBakiShape };
+export type { BakiAccessoryId, BakiColorDef, BakiEyeId, BakiShapeId };
+
+function mapEyeStyle(style?: EyeStyle | BakiEyeId): BakiEyeId {
+  if (!style || style === 'round' || style === 'pill') return 'pill';
+  if (style === 'cool' || style === 'visor') return 'visor';
+  if (style === 'happy') return 'happy';
+  if (style === 'wink') return 'wink';
+  if (style === 'sleepy' || style === 'zen') return 'zen';
+  if (style === 'sparkle' || style === 'bright') return 'round';
+  return 'pill';
+}
+
+function mapAccessory(acc?: AccessoryId | BakiAccessoryId, glasses?: string): BakiAccessoryId {
+  if (acc === 'candle' || acc === 'cherry' || acc === 'glasses' || acc === 'headphones' || acc === 'halo' || acc === 'crown' || acc === 'none') {
+    return acc;
+  }
+  if (glasses && glasses !== 'none') return 'glasses';
+  return 'none';
+}
+
+function resolveDetailColor(c: BakiAccentPiece['color'], palette: BakiColorDef): string {
+  if (c === 'tone') return palette.tone;
+  if (c === 'fill') return palette.fill;
+  if (c === 'eye') return palette.eye;
+  return c;
+}
+
+function renderDetailPiece(d: BakiAccentPiece, palette: BakiColorDef, key: string) {
+  const col = resolveDetailColor(d.color, palette);
+  const isStroke = d.d.startsWith('M') && d.d.includes(' L ') && !d.d.includes('Z');
+  if (isStroke) {
+    return (
+      <Path
+        key={key}
+        d={d.d}
+        stroke={col}
+        strokeWidth={2.6}
+        strokeLinecap="round"
+        opacity={d.opacity ?? 1}
+      />
+    );
+  }
+  return <Path key={key} d={d.d} fill={col} opacity={d.opacity ?? 1} />;
+}
+
+/**
+ * Dots vivos estilo OpenAI Voice Mode:
+ * 4 puntos flat y fluidos que respiran en calma, ondean en `thinking`,
+ * y se estiran en vivo con el volumen de voz en `listening` / `speaking`.
+ */
+export function VoiceDots({
+  mode = 'idle',
+  level = 0,
+  color = '#181920',
+  size = 10,
+  gap = 7,
+  style,
+}: {
+  mode?: BakiState;
+  level?: number;
+  color?: string;
+  size?: number;
+  gap?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const anims = useRef([
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]).current;
+
+  useEffect(() => {
+    const loops: Animated.CompositeAnimation[] = [];
+    if (mode === 'thinking' || mode === 'speaking') {
+      const dur = mode === 'speaking' ? 300 : 460;
+      const stagger = mode === 'speaking' ? 80 : 120;
+      anims.forEach((v, i) => {
+        v.setValue(0);
+        const loop = Animated.loop(
+          Animated.sequence([
+            Animated.delay(i * stagger),
+            Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+            Animated.timing(v, { toValue: 0, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+            Animated.delay((3 - i) * stagger),
+          ]),
+        );
+        loops.push(loop);
+        loop.start();
+      });
+    } else if (mode === 'idle' || mode === 'celebrate') {
+      const dur = mode === 'celebrate' ? 340 : 1450;
+      anims.forEach((v, i) => {
+        v.setValue(0);
+        const loop = Animated.loop(
+          Animated.sequence([
+            Animated.delay(i * (mode === 'celebrate' ? 70 : 180)),
+            Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+            Animated.timing(v, { toValue: 0, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+          ]),
+        );
+        loops.push(loop);
+        loop.start();
+      });
+    } else {
+      anims.forEach((v) => v.stopAnimation());
+    }
+    return () => loops.forEach((l) => l.stop());
+  }, [mode, anims]);
+
+  const weights = [0.62, 1.0, 0.92, 0.58];
+  const clamped = Math.max(0.06, Math.min(1, level));
+
+  return (
+    <View style={[styles.dotsRow, { gap, height: size * 3.1 }, style]} accessibilityRole="progressbar">
+      {anims.map((v, i) => {
+        if (mode === 'listening') {
+          const factor = 1 + clamped * 2.15 * weights[i]!;
+          return (
+            <View
+              key={i}
+              style={{
+                width: size,
+                height: Math.round(size * factor),
+                borderRadius: size / 2,
+                backgroundColor: color,
+                opacity: 0.72 + clamped * 0.28,
+              }}
+            />
+          );
+        }
+
+        const scaleY =
+          mode === 'speaking'
+            ? v.interpolate({ inputRange: [0, 1], outputRange: [1, 2.35 * weights[i]!] })
+            : mode === 'thinking'
+              ? v.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1.42] })
+              : mode === 'celebrate'
+                ? v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.6] })
+                : v.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1.08] });
+
+        const translateY =
+          mode === 'thinking'
+            ? v.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.55] })
+            : mode === 'celebrate'
+              ? v.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.7] })
+              : 0;
+
+        const opacity = v.interpolate({
+          inputRange: [0, 1],
+          outputRange: mode === 'idle' ? [0.42, 0.85] : [0.48, 1],
+        });
+
+        return (
+          <Animated.View
+            key={i}
+            style={{
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              backgroundColor: color,
+              opacity,
+              transform: [{ translateY }, { scaleY }],
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Vapor animado vivo para Tinto: 3 hebras suaves que suben con ondulación y se desvanecen en bucle.
+ */
+function AnimatedCoffeeSteam({ size, color }: { size: number; color: string }) {
+  const s1 = useRef(new Animated.Value(0)).current;
+  const s2 = useRef(new Animated.Value(0)).current;
+  const s3 = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const startWisp = (v: Animated.Value, delay: number, duration: number) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(delay),
+          Animated.timing(v, { toValue: 1, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+          Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: NATIVE }),
+        ]),
+      );
+    const loops = [startWisp(s1, 0, 2100), startWisp(s2, 650, 2300), startWisp(s3, 1250, 2000)];
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [s1, s2, s3]);
+
+  const wisps = [
+    { v: s1, left: size * 0.31, top: size * 0.04, sw: 4.2, w: size * 0.14, h: size * 0.2 },
+    { v: s2, left: size * 0.43, top: size * 0.01, sw: 4.8, w: size * 0.15, h: size * 0.22 },
+    { v: s3, left: size * 0.54, top: size * 0.05, sw: 4.2, w: size * 0.14, h: size * 0.2 },
+  ];
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {wisps.map((w, idx) => (
+        <Animated.View
+          key={idx}
+          style={{
+            position: 'absolute',
+            left: w.left,
+            top: w.top,
+            opacity: w.v.interpolate({ inputRange: [0, 0.25, 0.72, 1], outputRange: [0, 0.85, 0.7, 0] }),
+            transform: [
+              { translateY: w.v.interpolate({ inputRange: [0, 1], outputRange: [size * 0.08, -size * 0.09] }) },
+              {
+                translateX: w.v.interpolate({
+                  inputRange: [0, 0.35, 0.7, 1],
+                  outputRange: [0, idx % 2 === 0 ? -3 : 3, idx % 2 === 0 ? 3 : -3, 0],
+                }),
+              },
+              { scale: w.v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.82, 1.06, 0.92] }) },
+            ],
+          }}
+        >
+          <Svg width={w.w} height={w.h} viewBox="0 0 20 30" fill="none">
+            <Path
+              d="M 10 26 C 5 20 14 14 10 5"
+              stroke={color}
+              strokeWidth={w.sw}
+              strokeLinecap="round"
+            />
+          </Svg>
+        </Animated.View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Chupón 100% flat monocromático (mismo lenguaje visual de los ojos Baki, cero trazos caricaturescos)
+ * con animación suave y rítmica de succión (doble succión tierna + pausa serena en bucle a 60fps).
+ */
+function AnimatedFlatPacifier({
+  stageSize,
+  ex,
+  ey,
+  tilt,
+  gazeX,
+  palette,
+}: {
+  stageSize: number;
+  ex: number;
+  ey: number;
+  tilt: number;
+  gazeX: number;
+  palette: BakiColorDef;
+}) {
+  const suck = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const pulse = (depth: number) =>
+      Animated.sequence([
+        Animated.timing(suck, {
+          toValue: depth,
+          duration: 190,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: NATIVE,
+        }),
+        Animated.timing(suck, {
+          toValue: -0.25,
+          duration: 170,
+          easing: Easing.out(Easing.sin),
+          useNativeDriver: NATIVE,
+        }),
+        Animated.timing(suck, {
+          toValue: 0,
+          duration: 150,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: NATIVE,
+        }),
+      ]);
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(900),
+        pulse(1),
+        Animated.delay(90),
+        pulse(0.85),
+        Animated.delay(1300),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [suck]);
+
+  const scaleX = suck.interpolate({ inputRange: [-0.25, 0, 1], outputRange: [1.04, 1, 0.85] });
+  const scaleY = suck.interpolate({ inputRange: [-0.25, 0, 1], outputRange: [0.97, 1, 1.08] });
+  const shiftY = suck.interpolate({ inputRange: [-0.25, 0, 1], outputRange: [0.6, 0, -1.6] });
+
+  // Posición exacta en coordenadas del stage aplicando la misma rotación `tilt` alrededor de (60, 60)
+  // Despejada debajo de los ojos para que se lea 100% como chupón y nunca toque los ojos
+  const rad = (tilt * Math.PI) / 180;
+  const dx = ex + gazeX - 60;
+  const dy = ey + 15.5 - 60;
+  const rx = 60 + dx * Math.cos(rad) - dy * Math.sin(rad);
+  const ry = 60 + dx * Math.sin(rad) + dy * Math.cos(rad);
+  const px = (rx / 120) * stageSize;
+  const py = (ry / 120) * stageSize;
+  const box = stageSize * 0.205;
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: px - box / 2,
+        top: py - box / 2,
+        width: box,
+        height: box,
+        alignItems: 'center',
+        justifyContent: 'center',
+        transform: [{ rotate: `${tilt}deg` }, { translateY: shiftY }, { scaleX }, { scaleY }],
+      }}
+    >
+      <Svg width={box} height={box} viewBox="0 0 32 32" fill="none">
+        {/* Escudo minimalista tipo cápsula suave en el mismo color plano de los ojos */}
+        <Path
+          d="M 6.5 11.5 C 6.5 8.2 9.4 6.5 13 7.4 C 15 7.9 17 7.9 19 7.4 C 22.6 6.5 25.5 8.2 25.5 11.5 C 25.5 15.2 22.6 17.5 19 16.7 C 17 16.2 15 16.2 13 16.7 C 9.4 17.5 6.5 15.2 6.5 11.5 Z"
+          fill={palette.eye}
+        />
+        {/* Arito delicado minimalista debajo (armonizado en el color de ojos) */}
+        <Path
+          d="M 12.2 15.6 C 11.2 20.6 13.4 23.2 16 23.2 C 18.6 23.2 20.8 20.6 19.8 15.6"
+          stroke={palette.eye}
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          fill="none"
+          opacity="0.92"
+        />
+        {/* Botón central monocromático en el tono del propio personaje (cero colores ajenos!) */}
+        <Circle cx="16" cy="12" r="3.6" fill={palette.tone} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/** Miniatura SVG flat pura (sin sombras) de cualquiera de las 10 formas Baki refinadas. */
+export function BakiMiniShape({
+  shapeId,
+  color,
+  size = 44,
+}: {
+  shapeId: BakiShapeId;
+  color?: string;
+  size?: number;
+}) {
+  const shape = resolveBakiShape(shapeId);
+  const palette = resolveBakiColor(color ?? shape.defaultColor);
+  const clipId = `mini-${shape.id}-${palette.id}-${size}`;
+  const es = shape.eyeScale ?? 1;
+  const ew = 8 * es;
+  const eh = 15 * es;
+  const er = ew / 2;
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 120 120" fill="none">
+      <Defs>
+        <ClipPath id={clipId}>
+          <Path d={shape.path} clipRule={shape.evenOdd ? 'evenodd' : 'nonzero'} />
+        </ClipPath>
+      </Defs>
+      <G transform={`rotate(${shape.tilt} 60 60)`}>
+        {shape.hasSteam ? (
+          <G opacity={0.75}>
+            <Path d="M 42 24 C 39 19 45 15 42 10" stroke={palette.fill} strokeWidth="4" strokeLinecap="round" />
+            <Path d="M 55 21 C 52 16 58 12 55 7" stroke={palette.fill} strokeWidth="4.4" strokeLinecap="round" />
+            <Path d="M 68 24 C 65 19 71 15 68 10" stroke={palette.fill} strokeWidth="4" strokeLinecap="round" />
+          </G>
+        ) : null}
+        {shape.extraPath ? (
+          shape.extraStroke ? (
+            <Path d={shape.extraPath} stroke={palette.fill} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+          ) : (
+            <Path d={shape.extraPath} fill={palette.tone} />
+          )
+        ) : null}
+        <G clipPath={`url(#${clipId})`}>
+          <Path d={shape.path} fill={palette.fill} fillRule={shape.evenOdd ? 'evenodd' : 'nonzero'} />
+          {shape.glazePath ? <Path d={shape.glazePath} fill={palette.tone} /> : null}
+          {(shape.details ?? [])
+            .filter((d) => d.clipped)
+            .map((d, i) => renderDetailPiece(d, palette, `mc-${i}`))}
+        </G>
+        {(shape.details ?? [])
+          .filter((d) => !d.clipped)
+          .map((d, i) => renderDetailPiece(d, palette, `mo-${i}`))}
+        <Rect x={shape.eyeX - 10.5 - ew / 2} y={shape.eyeY - eh / 2} width={ew} height={eh} rx={er} fill={palette.eye} />
+        <Rect x={shape.eyeX + 10.5 - ew / 2} y={shape.eyeY - eh / 2} width={ew} height={eh} rx={er} fill={palette.eye} />
+      </G>
+    </Svg>
+  );
+}
+
+/** Solo a partir de la etapa Joven (`teen`) tu Baki puede equipar accesorios personalizados. */
+export function canUseAccessories(stage?: PetStage): boolean {
+  return !stage || stage === 'teen' || stage === 'adult';
+}
+
+/**
+ * Escala y transformación evolutiva 100% flat (sin perder jamás la identidad ni los ojos Baki):
+ * - Etapa 1 (`egg`): Nace en su forma de origen/ingrediente (ej. Grano de café → luego Tinto; Maíz → luego Arepa; Bolita → luego Dona).
+ * - Etapa 2 (`baby`): Ya toma la silueta de tu Baki en tamaño pequeñito y tierno (sin accesorios todavía).
+ * - Etapa 3 (`kid`): Crece en tamaño con destellos suaves de energía.
+ * - Etapa 4 (`teen`): Joven en tamaño completo — ¡Accesorios desbloqueados!
+ * - Etapa 5 (`adult`): Maestro/Barista con destellos dorados.
+ */
+const STAGE_VISUAL: Record<
+  PetStage,
+  {
+    scale: number;
+    eyeBoost: number;
+    useOriginForm: boolean;
+    pacifier: boolean;
+    warmSparks: boolean;
+    masterSparks: boolean;
+  }
+> = {
+  egg: { scale: 0.72, eyeBoost: 1.08, useOriginForm: true, pacifier: false, warmSparks: false, masterSparks: false },
+  baby: { scale: 0.77, eyeBoost: 1.12, useOriginForm: false, pacifier: true, warmSparks: false, masterSparks: false },
+  kid: { scale: 0.88, eyeBoost: 1.05, useOriginForm: false, pacifier: false, warmSparks: true, masterSparks: false },
+  teen: { scale: 0.98, eyeBoost: 1.0, useOriginForm: false, pacifier: false, warmSparks: false, masterSparks: false },
+  adult: { scale: 1.06, eyeBoost: 1.0, useOriginForm: false, pacifier: false, warmSparks: false, masterSparks: true },
+};
+
+/**
+ * Baki: compañero 100% flat monocromático (sin sombras, sin degradados) con 10 siluetas únicas
+ * auditadas de pastelería/café, vapor vivo animado en Tinto, etapas evolutivas y dots de voz OpenAI.
+ */
+export function BakiBuddy({
+  config,
+  shapeId,
+  colorOverride,
+  mood = 'happy',
+  state = 'idle',
+  stage: petStage,
+  level = 0,
+  size = 132,
+  showVoiceDots = true,
+  onTap,
+  style,
+}: {
+  config?: Partial<PetConfig>;
+  shapeId?: BakiShapeId;
+  colorOverride?: string;
+  mood?: PetMood;
+  state?: BakiState;
+  stage?: PetStage;
+  level?: number;
+  size?: number;
+  showVoiceDots?: boolean;
+  onTap?: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const shape = useMemo(
+    () => resolveBakiShape(shapeId ?? config?.bakiShape),
+    [shapeId, config?.bakiShape],
+  );
+  const palette = useMemo(
+    () => resolveBakiColor(colorOverride ?? config?.bodyColor ?? shape.defaultColor),
+    [colorOverride, config?.bodyColor, shape.defaultColor],
+  );
+  const accessoriesAllowed = canUseAccessories(petStage);
+  const accessory: BakiAccessoryId = accessoriesAllowed
+    ? mapAccessory(config?.accessory ?? shape.defaultAccessory, config?.glasses)
+    : 'none';
+  const eyeStyle = mapEyeStyle(config?.eyeStyle);
+  const stageMeta = petStage ? STAGE_VISUAL[petStage] : null;
+
+  const breathe = useRef(new Animated.Value(0)).current;
+  const ring = useRef(new Animated.Value(0)).current;
+  const tapSquish = useRef(new Animated.Value(0)).current;
+  const reactTilt = useRef(new Animated.Value(0)).current;
+  const reactHop = useRef(new Animated.Value(0)).current;
+  const [blinking, setBlinking] = useState(false);
+  const [gazeX, setGazeX] = useState(0);
+
+  // Reacciones orgánicas suaves según emoción o estado (sin botones de prueba)
+  useEffect(() => {
+    if (state === 'greet') {
+      reactHop.setValue(0);
+      reactTilt.setValue(0);
+      Animated.sequence([
+        Animated.delay(140),
+        Animated.parallel([
+          Animated.sequence([
+            Animated.timing(reactHop, { toValue: -14, duration: 190, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }),
+            Animated.spring(reactHop, { toValue: 0, friction: 4.5, tension: 150, useNativeDriver: NATIVE }),
+          ]),
+          Animated.sequence([
+            Animated.timing(reactTilt, { toValue: -1.1, duration: 140, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+            Animated.timing(reactTilt, { toValue: 1.1, duration: 170, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+            Animated.timing(reactTilt, { toValue: -0.7, duration: 150, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+            Animated.spring(reactTilt, { toValue: 0, friction: 5, tension: 140, useNativeDriver: NATIVE }),
+          ]),
+        ]),
+      ]).start();
+    } else if (state === 'celebrate' || mood === 'celebrate' || mood === 'love') {
+      reactHop.setValue(0);
+      reactTilt.setValue(0);
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(reactHop, { toValue: -12, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }),
+          Animated.spring(reactHop, { toValue: 0, friction: 4.2, tension: 160, useNativeDriver: NATIVE }),
+        ]),
+        Animated.sequence([
+          Animated.timing(reactTilt, { toValue: 1, duration: 150, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+          Animated.timing(reactTilt, { toValue: -1, duration: 190, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+          Animated.spring(reactTilt, { toValue: 0, friction: 5, tension: 140, useNativeDriver: NATIVE }),
+        ]),
+      ]).start();
+    } else if (mood === 'eating') {
+      const chomp = Animated.sequence([
+        Animated.timing(tapSquish, { toValue: 0.7, duration: 120, useNativeDriver: NATIVE }),
+        Animated.spring(tapSquish, { toValue: 0, friction: 4, tension: 170, useNativeDriver: NATIVE }),
+        Animated.timing(tapSquish, { toValue: 0.6, duration: 120, useNativeDriver: NATIVE }),
+        Animated.spring(tapSquish, { toValue: 0, friction: 4, tension: 170, useNativeDriver: NATIVE }),
+      ]);
+      chomp.start();
+    } else if (mood === 'angry' || mood === 'rage') {
+      Animated.sequence([
+        Animated.timing(reactTilt, { toValue: -1.2, duration: 65, useNativeDriver: NATIVE }),
+        Animated.timing(reactTilt, { toValue: 1.2, duration: 65, useNativeDriver: NATIVE }),
+        Animated.timing(reactTilt, { toValue: -0.8, duration: 65, useNativeDriver: NATIVE }),
+        Animated.timing(reactTilt, { toValue: 0, duration: 80, useNativeDriver: NATIVE }),
+      ]).start();
+    } else if (state === 'thinking') {
+      const sway = Animated.loop(
+        Animated.sequence([
+          Animated.timing(reactTilt, { toValue: 0.75, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+          Animated.timing(reactTilt, { toValue: -0.75, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+        ]),
+      );
+      sway.start();
+      return () => {
+        sway.stop();
+        reactTilt.setValue(0);
+      };
+    }
+    return undefined;
+  }, [mood, state, reactHop, reactTilt, tapSquish]);
+
+  useEffect(() => {
+    const duration = state === 'speaking' ? 680 : state === 'celebrate' ? 420 : 2400;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breathe, { toValue: 1, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+        Animated.timing(breathe, { toValue: 0, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [breathe, state]);
+
+  useEffect(() => {
+    if (state === 'idle') {
+      ring.setValue(0);
+      return;
+    }
+    const duration = state === 'speaking' ? 1050 : state === 'listening' ? 1350 : 1750;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(ring, { toValue: 1, duration, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }),
+        Animated.timing(ring, { toValue: 0, duration: 0, useNativeDriver: NATIVE }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [ring, state]);
+
+  useEffect(() => {
+    let tBlink: ReturnType<typeof setTimeout> | undefined;
+    let step = 0;
+    const gazes = [0, 2.4, 0, -2.4, 0];
+    const id = setInterval(() => {
+      setBlinking(true);
+      tBlink = setTimeout(() => {
+        setBlinking(false);
+        step = (step + 1) % gazes.length;
+        setGazeX(state === 'idle' ? gazes[step]! : 0);
+      }, 135);
+    }, 3400);
+    return () => {
+      clearInterval(id);
+      if (tBlink) clearTimeout(tBlink);
+    };
+  }, [state]);
+
+  const handlePress = () => {
+    haptic('light');
+    Animated.sequence([
+      Animated.timing(tapSquish, { toValue: 1, duration: 85, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+      Animated.spring(tapSquish, { toValue: 0, friction: 4, tension: 190, useNativeDriver: NATIVE }),
+    ]).start();
+    onTap?.();
+  };
+
+  const isHappy = mood === 'celebrate' || mood === 'love' || state === 'celebrate' || state === 'greet' || eyeStyle === 'happy';
+  const isSad = mood === 'sad';
+  const isZen = mood === 'sleepy' || eyeStyle === 'zen';
+  const isVisor = eyeStyle === 'visor';
+  const isWink = eyeStyle === 'wink';
+  const isRoundEyes = eyeStyle === 'round';
+  const voiceBoost = (state === 'listening' ? 1 + Math.min(0.09, level * 0.13) : 1) * (stageMeta?.scale ?? 1);
+
+  const scaleY = Animated.multiply(
+    breathe.interpolate({ inputRange: [0, 1], outputRange: [1, state === 'speaking' ? 1.05 : 1.028] }),
+    tapSquish.interpolate({ inputRange: [0, 1], outputRange: [1, 0.88] }),
+  );
+  const scaleX = Animated.multiply(
+    breathe.interpolate({ inputRange: [0, 1], outputRange: [1, state === 'speaking' ? 0.97 : 0.985] }),
+    tapSquish.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] }),
+  );
+  const floatY = breathe.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, state === 'celebrate' ? -9 : -4],
+  });
+
+  const ringScale = ring.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1.32] });
+  const ringOpacity = ring.interpolate({ inputRange: [0, 0.28, 1], outputRange: [0, 0.3, 0] });
+
+  const stageSize = Math.round(size * 1.2);
+  const useOrigin = Boolean(stageMeta?.useOriginForm);
+  const origin = useMemo(() => resolveBakiOriginShape(shape.id), [shape.id]);
+
+  // En Etapa 1 (`egg`) se transforma en su forma de origen/ingrediente (ej. Grano de café → Tinto, Maíz → Arepa)
+  const bodyPath = useOrigin ? origin.path : shape.path;
+  const bodyEvenOdd = useOrigin ? false : Boolean(shape.evenOdd);
+  const bodyGlaze = useOrigin ? origin.glazePath : shape.glazePath;
+  const bodyDetails = useOrigin ? origin.details ?? [] : shape.details ?? [];
+  const bodyExtra = useOrigin ? undefined : shape.extraPath;
+  const bodyExtraStroke = useOrigin ? false : Boolean(shape.extraStroke);
+  const showSteam = useOrigin ? false : Boolean(shape.hasSteam);
+  const bodyTilt = useOrigin ? origin.tilt : shape.tilt;
+
+  const clipId = `bakiClip-${shape.id}-${useOrigin ? 'o' : 'f'}-${palette.id}-${size}`;
+  const ex = useOrigin ? origin.eyeX : shape.eyeX;
+  const baseEy = useOrigin ? origin.eyeY : shape.eyeY;
+  // En etapa con chupón subimos 3px los ojos para dar aire limpio al chupón debajo
+  const ey = stageMeta?.pacifier && state !== 'speaking' && !isSad ? baseEy - 3 : baseEy;
+  const ty = useOrigin ? origin.topY : shape.topY;
+  const es = (useOrigin ? origin.eyeScale ?? 1 : shape.eyeScale ?? 1) * (stageMeta?.eyeBoost ?? 1);
+  const ew = 8.4 * es;
+  const eh = 16.6 * es;
+  const er = ew / 2;
+
+  const body = (
+    <View style={[styles.stage, { width: stageSize, height: stageSize }, style]}>
+      {state !== 'idle' ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.pulseRing,
+            {
+              width: size * 0.94,
+              height: size * 0.94,
+              borderRadius: size * 0.47,
+              borderColor: palette.fill,
+              opacity: ringOpacity,
+              transform: [{ scale: ringScale }],
+            },
+          ]}
+        />
+      ) : null}
+
+      <Animated.View
+        style={{
+          width: stageSize,
+          height: stageSize,
+          transform: [
+            { translateY: Animated.add(floatY, reactHop) },
+            { rotate: reactTilt.interpolate({ inputRange: [-1.5, 1.5], outputRange: ['-9deg', '9deg'] }) },
+            { scaleX },
+            { scaleY },
+            { scale: voiceBoost },
+          ],
+        }}
+      >
+        {/* Vapor vivo flotando arriba cuando la forma es Tinto (ya transformado en pocillo) */}
+        {showSteam ? <AnimatedCoffeeSteam size={stageSize} color={palette.fill} /> : null}
+
+        <Svg width={stageSize} height={stageSize} viewBox="0 0 120 120" fill="none">
+          <Defs>
+            <ClipPath id={clipId}>
+              <Path d={bodyPath} clipRule={bodyEvenOdd ? 'evenodd' : 'nonzero'} />
+            </ClipPath>
+          </Defs>
+
+          {/* Dots flat en órbita (guiño a los dots de OpenAI) */}
+          {showVoiceDots ? (
+            <>
+              <Circle cx="10" cy="48" r="2.6" fill={palette.fill} opacity="0.52" />
+              <Circle cx="110" cy="42" r="3" fill={palette.fill} opacity="0.62" />
+              <Circle cx="107" cy="76" r="2" fill={palette.fill} opacity="0.38" />
+            </>
+          ) : null}
+
+          {/* Destellos suaves de crecimiento en etapa Peque */}
+          {stageMeta?.warmSparks ? (
+            <G>
+              <Path d="M 18 30 L 19.6 26 L 21.2 30 L 25 31.6 L 21.2 33.2 L 19.6 37 L 18 33.2 L 14 31.6 Z" fill="#FFCA3A" />
+              <Circle cx="101" cy="30" r="3" fill="#52D19A" />
+            </G>
+          ) : null}
+
+          {/* Chispas de etapa Maestro */}
+          {stageMeta?.masterSparks ? (
+            <G>
+              <Path d="M 16 26 L 18 21 L 20 26 L 25 28 L 20 30 L 18 35 L 16 30 L 11 28 Z" fill="#FFCA3A" />
+              <Circle cx="104" cy="24" r="3.2" fill="#FF7A3D" />
+              <Circle cx="106" cy="40" r="2" fill="#FFCA3A" />
+            </G>
+          ) : null}
+
+          <G transform={`rotate(${bodyTilt} 60 60)`}>
+
+            {/* Accesorios superiores limpios y flat */}
+            {accessory === 'candle' ? (
+              <G>
+                <Rect x="56.5" y={ty - 13} width="7" height="15" rx="3" fill={palette.tone} />
+                <Path
+                  d={`M 60 ${ty - 24} C 63.4 ${ty - 20} 63.6 ${ty - 16} 60 ${ty - 14.2} C 56.4 ${ty - 16} 56.6 ${ty - 20} 60 ${ty - 24} Z`}
+                  fill="#FFCA3A"
+                />
+              </G>
+            ) : null}
+
+            {accessory === 'cherry' ? (
+              <G>
+                <Path d={`M 60 ${ty - 8} C 61 ${ty - 13} 64 ${ty - 16} 68 ${ty - 17}`} stroke="#5A332A" strokeWidth="2.4" strokeLinecap="round" />
+                <Circle cx="60" cy={ty - 4} r="7.4" fill="#E0434E" />
+                <Circle cx="57.6" cy={ty - 6.6} r="1.9" fill="#FFFFFF" opacity="0.4" />
+              </G>
+            ) : null}
+
+            {accessory === 'halo' ? (
+              <Ellipse
+                cx="60"
+                cy={ty - 11}
+                rx="19"
+                ry="5"
+                stroke={palette.fill}
+                strokeWidth="2.6"
+                strokeDasharray="5 4"
+                opacity="0.88"
+              />
+            ) : null}
+
+            {accessory === 'crown' ? (
+              <Path
+                d={`M 47 ${ty + 1} L 50 ${ty - 11} L 60 ${ty - 5} L 70 ${ty - 11} L 73 ${ty + 1} Z`}
+                fill="#FFCA3A"
+              />
+            ) : null}
+
+            {accessory === 'headphones' ? (
+              <G>
+                <Path
+                  d={`M 18 ${ey} C 18 ${ty - 10} 36 ${ty - 14} 60 ${ty - 14} C 84 ${ty - 14} 102 ${ty - 10} 102 ${ey}`}
+                  stroke={palette.tone}
+                  strokeWidth="5.5"
+                  strokeLinecap="round"
+                />
+                <Rect x="12" y={ey - 13} width="10" height="24" rx="5" fill={palette.fill} />
+                <Rect x="98" y={ey - 13} width="10" height="24" rx="5" fill={palette.fill} />
+              </G>
+            ) : null}
+
+            {/* Trazo externo opcional (ej. asa de taza de Tinto ya transformado) */}
+            {bodyExtra ? (
+              bodyExtraStroke ? (
+                <Path d={bodyExtra} stroke={palette.fill} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+              ) : (
+                <Path d={bodyExtra} fill={palette.tone} />
+              )
+            ) : null}
+
+            {/* Cuerpo 100% FLAT sin sombras (admite evenodd para hueco real de Dona) */}
+            <G clipPath={`url(#${clipId})`}>
+              <Path d={bodyPath} fill={palette.fill} fillRule={bodyEvenOdd ? 'evenodd' : 'nonzero'} />
+              {bodyGlaze ? <Path d={bodyGlaze} fill={palette.tone} /> : null}
+              {bodyDetails
+                .filter((d) => d.clipped)
+                .map((d, i) => renderDetailPiece(d, palette, `bc-${i}`))}
+            </G>
+
+            {/* Detalles externos (mantequilla de arepa, migajas de galleta, platillo de tinto) */}
+            {bodyDetails
+              .filter((d) => !d.clipped)
+              .map((d, i) => renderDetailPiece(d, palette, `bo-${i}`))}
+
+            {/* Ojos minimalistas de alto contraste (siempre fieles a la identidad Baki en todas las etapas) */}
+            <G transform={`translate(${gazeX} 0)`}>
+              {isVisor ? (
+                <G>
+                  <Rect x={ex - 25} y={ey - 10} width="50" height="20" rx="10" fill={palette.light ? '#181920' : palette.tone} />
+                  {blinking ? (
+                    <>
+                      <Rect x={ex - 16} y={ey - 1.5} width="10" height="3" rx="1.5" fill={palette.visorGlow} />
+                      <Rect x={ex + 6} y={ey - 1.5} width="10" height="3" rx="1.5" fill={palette.visorGlow} />
+                    </>
+                  ) : (
+                    <>
+                      <Rect x={ex - 14} y={ey - 6} width="7" height="12" rx="3.5" fill={palette.visorGlow} />
+                      <Rect x={ex + 7} y={ey - 6} width="7" height="12" rx="3.5" fill={palette.visorGlow} />
+                    </>
+                  )}
+                </G>
+              ) : blinking || isZen ? (
+                <>
+                  <Path d={`M ${ex - 17} ${ey} C ${ex - 14} ${ey + 3.5} ${ex - 8} ${ey + 3.5} ${ex - 5} ${ey}`} stroke={palette.eye} strokeWidth="3.5" strokeLinecap="round" />
+                  <Path d={`M ${ex + 5} ${ey} C ${ex + 8} ${ey + 3.5} ${ex + 14} ${ey + 3.5} ${ex + 17} ${ey}`} stroke={palette.eye} strokeWidth="3.5" strokeLinecap="round" />
+                </>
+              ) : isSad ? (
+                <>
+                  {/* Ojos tristes caídos + pequeña gotita sutil cuando la racha está apagada */}
+                  <Path d={`M ${ex - 16} ${ey + 1} C ${ex - 12} ${ey - 2} ${ex - 8} ${ey - 2} ${ex - 5} ${ey + 3}`} stroke={palette.eye} strokeWidth="3.4" strokeLinecap="round" />
+                  <Path d={`M ${ex + 5} ${ey + 3} C ${ex + 8} ${ey - 2} ${ex + 12} ${ey - 2} ${ex + 16} ${ey + 1}`} stroke={palette.eye} strokeWidth="3.4" strokeLinecap="round" />
+                  <Circle cx={ex - 11} cy={ey + 6.5} r="2.2" fill="#7CEBFF" opacity="0.9" />
+                </>
+              ) : isHappy ? (
+                <>
+                  <Path d={`M ${ex - 17} ${ey + 2} C ${ex - 14} ${ey - 4.5} ${ex - 8} ${ey - 4.5} ${ex - 5} ${ey + 2}`} stroke={palette.eye} strokeWidth="3.8" strokeLinecap="round" />
+                  <Path d={`M ${ex + 5} ${ey + 2} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 2}`} stroke={palette.eye} strokeWidth="3.8" strokeLinecap="round" />
+                </>
+              ) : isWink ? (
+                <>
+                  <Rect x={ex - 10.5 - ew / 2} y={ey - eh / 2} width={ew} height={eh} rx={er} fill={palette.eye} />
+                  <Path d={`M ${ex + 5} ${ey + 1} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 1}`} stroke={palette.eye} strokeWidth="3.8" strokeLinecap="round" />
+                </>
+              ) : isRoundEyes ? (
+                <>
+                  <Circle cx={ex - 11} cy={ey} r={6.3 * es} fill={palette.eye} />
+                  <Circle cx={ex + 11} cy={ey} r={6.3 * es} fill={palette.eye} />
+                </>
+              ) : (
+                <>
+                  <Rect x={ex - 10.5 - ew / 2} y={ey - eh / 2} width={ew} height={eh} rx={er} fill={palette.eye} />
+                  <Rect x={ex + 10.5 - ew / 2} y={ey - eh / 2} width={ew} height={eh} rx={er} fill={palette.eye} />
+                </>
+              )}
+
+              {state === 'speaking' ? (
+                <Rect x={ex - 5} y={ey + 12.5} width="10" height="4.2" rx="2.1" fill={palette.eye} opacity="0.92" />
+              ) : null}
+            </G>
+
+            {/* Gafas minimalistas */}
+            {accessory === 'glasses' ? (
+              <G>
+                <Circle cx={ex - 12} cy={ey} r="11" stroke={palette.light ? '#181920' : '#FFFFFF'} strokeWidth="2.2" />
+                <Circle cx={ex + 12} cy={ey} r="11" stroke={palette.light ? '#181920' : '#FFFFFF'} strokeWidth="2.2" />
+                <Path d={`M ${ex - 1} ${ey} H ${ex + 1}`} stroke={palette.light ? '#181920' : '#FFFFFF'} strokeWidth="2.2" strokeLinecap="round" />
+              </G>
+            ) : null}
+          </G>
+        </Svg>
+
+        {/* Chupón 100% flat monocromático con animación suave de succión en etapa Peque (`baby`) */}
+        {stageMeta?.pacifier && state !== 'speaking' && !isSad ? (
+          <AnimatedFlatPacifier
+            stageSize={stageSize}
+            ex={ex}
+            ey={ey}
+            tilt={bodyTilt}
+            gazeX={gazeX}
+            palette={palette}
+          />
+        ) : null}
+      </Animated.View>
+    </View>
+  );
+
+  if (!onTap) return body;
+  return (
+    <Pressable onPress={handlePress} accessibilityRole="button" accessibilityLabel={`Tocar a ${shape.label}`}>
+      {body}
+    </Pressable>
+  );
+}
+
+/**
+ * Caja de texto animada con la que Baki te saluda y reacciona (sin voz intrusiva).
+ */
+export function BakiSpeechBubble({
+  text,
+  pointer = 'bottom',
+  style,
+}: {
+  text: string;
+  pointer?: 'bottom' | 'left' | 'right' | 'none';
+  style?: StyleProp<ViewStyle>;
+}) {
+  const pop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    pop.setValue(0);
+    Animated.spring(pop, {
+      toValue: 1,
+      friction: 6.5,
+      tension: 120,
+      useNativeDriver: NATIVE,
+    }).start();
+  }, [text, pop]);
+
+  return (
+    <Animated.View
+      style={[
+        styles.speechBubble,
+        style,
+        {
+          opacity: pop,
+          transform: [
+            { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.84, 1] }) },
+            { translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) },
+          ],
+        },
+      ]}
+    >
+      <Animated.Text style={styles.speechBubbleText}>{text}</Animated.Text>
+      {pointer === 'bottom' ? <View style={styles.tailBottom} /> : null}
+      {pointer === 'left' ? <View style={styles.tailLeft} /> : null}
+      {pointer === 'right' ? <View style={styles.tailRight} /> : null}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulseRing: {
+    position: 'absolute',
+    borderWidth: 2,
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  speechBubble: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(24,25,32,0.08)',
+    shadowColor: '#181920',
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  speechBubbleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#181920',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  tailBottom: {
+    position: 'absolute',
+    bottom: -5,
+    left: '50%',
+    marginLeft: -5,
+    width: 10,
+    height: 10,
+    backgroundColor: '#FFFFFF',
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(24,25,32,0.08)',
+    transform: [{ rotate: '45deg' }],
+  },
+  tailLeft: {
+    position: 'absolute',
+    left: -5,
+    top: '50%',
+    marginTop: -5,
+    width: 10,
+    height: 10,
+    backgroundColor: '#FFFFFF',
+    borderLeftWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(24,25,32,0.08)',
+    transform: [{ rotate: '45deg' }],
+  },
+  tailRight: {
+    position: 'absolute',
+    right: -5,
+    top: '50%',
+    marginTop: -5,
+    width: 10,
+    height: 10,
+    backgroundColor: '#FFFFFF',
+    borderRightWidth: 1,
+    borderTopWidth: 1,
+    borderColor: 'rgba(24,25,32,0.08)',
+    transform: [{ rotate: '45deg' }],
+  },
+});

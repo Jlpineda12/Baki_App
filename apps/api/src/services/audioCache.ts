@@ -52,7 +52,7 @@ export class AudioCache<R> {
     if (!entry) return null;
     if (!entry.review) {
       entry.review = run(entry).catch((err) => {
-        console.warn(`[LingoPulse API] revisión en paralelo falló: ${err instanceof Error ? err.message : err}`);
+        console.warn(`[Baki API] revisión en paralelo falló: ${err instanceof Error ? err.message : err}`);
         return null;
       });
     }

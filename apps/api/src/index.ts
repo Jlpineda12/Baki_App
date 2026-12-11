@@ -47,6 +47,9 @@ import {
   processLearnerVoiceTurn,
   startVoiceArenaSession,
 } from './services/orchestrator.js';
+import { phraseArenaTurnWithAi } from './services/arenaAgent.js';
+import { attachSpeechStream, speechStreamEnabled } from './speechStream.js';
+import { findMission, parseHistory, roleplayTurn } from './services/roleplay.js';
 
 const PORT = Number(process.env.PORT ?? 4000);
 
@@ -79,10 +82,27 @@ function coachProvider(): 'gemini' | 'anthropic' | 'local' {
 /** Límites por IP y minuto: las rutas de IA cuestan dinero, las demás son baratas. */
 const aiLimiter = new RateLimiter(Number(process.env.RATE_LIMIT_AI_PER_MIN) || 30);
 const generalLimiter = new RateLimiter(Number(process.env.RATE_LIMIT_PER_MIN) || 240);
-const AI_ROUTES = new Set(['/api/speech/transcribe', '/api/speech/review', '/api/coach/feedback', '/api/tts', '/api/voice-arena/turn-audio']);
+const AI_ROUTES = new Set([
+  '/api/speech/transcribe',
+  '/api/speech/review',
+  '/api/coach/feedback',
+  '/api/tts',
+  '/api/voice-arena/turn-audio',
+  '/api/voice-arena/turn',
+  '/api/roleplay/turn',
+]);
 
 /** Grabaciones convertidas y revisiones de pronunciación en curso (ver audioCache.ts). */
 const audioCache = new AudioCache<GeminiAssessment>();
+
+/** Milisegundos que manda la app: solo números razonables (si no, el servidor los estima). */
+function finiteMs(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.min(value, 30 * 60_000) : undefined;
+}
+
+function parseAudioStatus(value: unknown): AudioStatus | undefined {
+  return value === 'usable' || value === 'uncertain' || value === 'unusable' ? value : undefined;
+}
 
 function feedbackLanguageOf(value: unknown): 'es' | 'en' {
   return value === 'en' ? 'en' : 'es';
@@ -129,7 +149,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/health') {
       sendJson(res, 200, {
         status: 'ok',
-        service: 'lingopulse-orchestrator-api',
+        service: 'baki-api',
         version: '1.0.0',
         timestamp: new Date().toISOString(),
       });
@@ -222,13 +242,16 @@ const server = createServer(async (req, res) => {
         voicedMs?: number;
       }>(req);
 
-      const turnPayload = processLearnerVoiceTurn({
-        sessionId: body.sessionId,
-        transcript: body.transcript ?? '',
-        audioStatus: body.audioStatus,
-        responseWindowMs: body.responseWindowMs,
-        voicedMs: body.voicedMs,
-      });
+      const turnPayload = await processLearnerVoiceTurn(
+        {
+          sessionId: body.sessionId,
+          transcript: String(body.transcript ?? ''),
+          audioStatus: parseAudioStatus(body.audioStatus),
+          responseWindowMs: finiteMs(body.responseWindowMs),
+          voicedMs: finiteMs(body.voicedMs),
+        },
+        { phraser: phraseArenaTurnWithAi }
+      );
       sendJson(res, 200, turnPayload);
       return;
     }
@@ -250,7 +273,8 @@ const server = createServer(async (req, res) => {
       const started = Date.now();
       const language = body.language === 'en-GB' ? 'en-GB' : 'en-US';
       let transcript = String(body.transcript ?? '').trim().slice(0, 2000);
-      let audioStatus: AudioStatus = 'usable';
+      // Sin texto ni audio no hay nada que evaluar: se pide repetir sin gastar un turno.
+      let audioStatus: AudioStatus = transcript || body.audioBase64 ? 'usable' : 'unusable';
       let sttMs = 0;
       if (!transcript && body.audioBase64) {
         if (!isFastSttEnabled()) {
@@ -262,19 +286,22 @@ const server = createServer(async (req, res) => {
           transcript = fast.transcript;
           if (fast.silent || !transcript) audioStatus = 'unusable';
         } catch (err) {
-          console.warn(`[LingoPulse API] transcripción rápida falló: ${err instanceof Error ? err.message : err}`);
+          console.warn(`[Baki API] transcripción rápida falló: ${err instanceof Error ? err.message : err}`);
           sendJson(res, 502, { error: 'stt_failed' });
           return;
         }
         sttMs = Date.now() - started;
       }
-      const turn = processLearnerVoiceTurn({
-        sessionId: body.sessionId,
-        transcript,
-        audioStatus,
-        responseWindowMs: body.responseWindowMs,
-        voicedMs: body.voicedMs,
-      });
+      const turn = await processLearnerVoiceTurn(
+        {
+          sessionId: body.sessionId,
+          transcript,
+          audioStatus,
+          responseWindowMs: finiteMs(body.responseWindowMs),
+          voicedMs: finiteMs(body.voicedMs),
+        },
+        { phraser: phraseArenaTurnWithAi }
+      );
       let speechAudioBase64: string | null = null;
       const ttsStarted = Date.now();
       if (body.withSpeech && isAzureTtsEnabled() && turn.speak) {
@@ -288,7 +315,7 @@ const server = createServer(async (req, res) => {
           .catch(() => null);
       }
       const totalMs = Date.now() - started;
-      console.log(`[LingoPulse API] turno de voz en ${totalMs} ms (stt ${sttMs} ms · voz ${Date.now() - ttsStarted} ms)`);
+      console.log(`[Baki API] turno de voz en ${totalMs} ms (stt ${sttMs} ms · voz ${Date.now() - ttsStarted} ms)`);
       sendJson(res, 200, { transcript, audioStatus, turn, speechAudioBase64, timings: { sttMs, totalMs } });
       return;
     }
@@ -323,7 +350,7 @@ const server = createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'private, max-age=86400' });
         res.end(audio);
       } catch (err) {
-        console.warn(`[LingoPulse API] voz neuronal falló: ${err instanceof Error ? err.message : err}`);
+        console.warn(`[Baki API] voz neuronal falló: ${err instanceof Error ? err.message : err}`);
         sendJson(res, 502, { error: 'tts_failed' });
       }
       return;
@@ -336,6 +363,8 @@ const server = createServer(async (req, res) => {
         sttEnabled: provider !== 'none',
         provider,
         pronunciation: provider === 'azure' ? 'precise' : provider === 'gemini' ? 'approximate' : 'none',
+        // Evaluación en vivo por WebSocket (Azure Speech SDK): la app manda el audio mientras se habla.
+        streaming: speechStreamEnabled(),
       });
       return;
     }
@@ -367,7 +396,7 @@ const server = createServer(async (req, res) => {
         const levels = analyzeLevels(rawWav);
         const lastDir = await saveLastAudio(audio, mimeType, rawWav);
         console.log(
-          `[LingoPulse API] audio ${levels.durationSec.toFixed(1)} s · pico ${levels.peakDb} dB · medio ${levels.rmsDb} dB · voz ${levels.voicedSec} s` +
+          `[Baki API] audio ${levels.durationSec.toFixed(1)} s · pico ${levels.peakDb} dB · medio ${levels.rmsDb} dB · voz ${levels.voicedSec} s` +
             (lastDir ? ` · guardado en ${lastDir}` : '')
         );
         if (!hasUsableSpeech(levels)) {
@@ -387,24 +416,31 @@ const server = createServer(async (req, res) => {
         }
 
         if (provider === 'azure') {
-          const result = await assessPronunciation(wav, language, referenceText);
-          // Si Azure no entendió nada pero hay Gemini, al menos devolvemos la transcripción.
-          if (!result.transcript && isGeminiEnabled()) {
-            result.transcript = await transcribeWithGemini(wav, { fast: true }).catch(() => '');
+          try {
+            const result = await assessPronunciation(wav, language, referenceText);
+            // Si Azure no entendió nada pero hay Gemini, al menos devolvemos la transcripción.
+            if (!result.transcript && isGeminiEnabled()) {
+              result.transcript = await transcribeWithGemini(wav, { fast: true, referenceText }).catch(() => '');
+            }
+            console.log(`[Baki API] Azure en ${((Date.now() - started) / 1000).toFixed(1)} s`);
+            sendJson(res, 200, { ...result, provider, audioId, reviewAvailable: !!audioId });
+            return;
+          } catch (err) {
+            // Clave vencida, región mal puesta o Azure caído: si Gemini ya está revisando el audio,
+            // se sigue por el camino de solo Google en vez de devolver error.
+            if (!audioId) throw err;
+            console.warn(`[Baki API] Azure falló (${err instanceof Error ? err.message : err}); se usa Gemini`);
           }
-          console.log(`[LingoPulse API] Azure en ${((Date.now() - started) / 1000).toFixed(1)} s`);
-          sendJson(res, 200, { ...result, provider, audioId, reviewAvailable: !!audioId });
-          return;
         }
 
         // Solo Google: transcripción rápida (Flash-Lite, ~3 s) mientras la pronunciación sigue en paralelo.
         if (audioId && isGeminiFastTranscriptEnabled()) {
-          const transcript = await transcribeWithGemini(wav, { fast: true }).catch((err) => {
-            console.warn(`[LingoPulse API] transcripción rápida falló: ${err instanceof Error ? err.message : err}`);
+          const transcript = await transcribeWithGemini(wav, { fast: true, referenceText }).catch((err) => {
+            console.warn(`[Baki API] transcripción rápida falló: ${err instanceof Error ? err.message : err}`);
             return null;
           });
           if (transcript !== null) {
-            console.log(`[LingoPulse API] transcripción rápida en ${((Date.now() - started) / 1000).toFixed(1)} s`);
+            console.log(`[Baki API] transcripción rápida en ${((Date.now() - started) / 1000).toFixed(1)} s`);
             sendJson(res, 200, {
               transcript,
               confidence: null,
@@ -424,7 +460,7 @@ const server = createServer(async (req, res) => {
         if (!result) throw new Error('Gemini no devolvió resultado');
         sendJson(res, 200, { ...result, confidence: null, durationSec: levels.durationSec, provider });
       } catch (err) {
-        console.warn(`[LingoPulse API] speech (${provider}) failed: ${err instanceof Error ? err.message : err}`);
+        console.warn(`[Baki API] speech (${provider}) failed: ${err instanceof Error ? err.message : err}`);
         sendJson(res, 502, { error: 'stt_failed' });
       }
       return;
@@ -462,7 +498,7 @@ const server = createServer(async (req, res) => {
             sendJson(res, 502, { error: 'review_failed' });
             return;
           }
-          console.log(`[LingoPulse API] revisión recogida tras ${((Date.now() - started) / 1000).toFixed(1)} s de espera`);
+          console.log(`[Baki API] revisión recogida tras ${((Date.now() - started) / 1000).toFixed(1)} s de espera`);
           sendJson(res, 200, result);
           return;
         }
@@ -478,13 +514,26 @@ const server = createServer(async (req, res) => {
           String(body.referenceText ?? '').slice(0, 600),
           feedbackLanguage
         );
-        console.log(`[LingoPulse API] revisión Gemini en ${((Date.now() - started) / 1000).toFixed(1)} s`);
+        console.log(`[Baki API] revisión Gemini en ${((Date.now() - started) / 1000).toFixed(1)} s`);
         sendJson(res, 200, result);
       } catch (err) {
         if (err instanceof HttpError) throw err;
-        console.warn(`[LingoPulse API] review failed: ${err instanceof Error ? err.message : err}`);
+        console.warn(`[Baki API] review failed: ${err instanceof Error ? err.message : err}`);
         sendJson(res, 502, { error: 'review_failed' });
       }
+      return;
+    }
+
+    // Roleplay rápido con IA (misiones por nivel). Sin IA responde con el guion de la misión.
+    if (req.method === 'POST' && url.pathname === '/api/roleplay/turn') {
+      const body = await readJsonBody<{ missionId?: string; history?: unknown; learnerText?: string }>(req);
+      const learnerText = String(body.learnerText ?? '').trim();
+      if (!learnerText) {
+        sendJson(res, 400, { error: 'learnerText is required' });
+        return;
+      }
+      const mission = findMission(body.missionId);
+      sendJson(res, 200, await roleplayTurn({ mission, history: parseHistory(body.history), learnerText }));
       return;
     }
 
@@ -503,7 +552,7 @@ const server = createServer(async (req, res) => {
           sendJson(res, 200, await generateGeminiFeedback(request));
           return;
         } catch (err) {
-          console.warn(`[LingoPulse API] Gemini coach unavailable (${err instanceof Error ? err.message : err}); trying next`);
+          console.warn(`[Baki API] Gemini coach unavailable (${err instanceof Error ? err.message : err}); trying next`);
         }
       }
       if (isAiCoachEnabled()) {
@@ -511,7 +560,7 @@ const server = createServer(async (req, res) => {
           sendJson(res, 200, await generateAiFeedback(request));
           return;
         } catch (err) {
-          console.warn(`[LingoPulse API] AI coach unavailable (${describeProviderError(err)}); using local engine`);
+          console.warn(`[Baki API] AI coach unavailable (${describeProviderError(err)}); using local engine`);
         }
       }
       sendJson(res, 200, buildLocalFeedback(request));
@@ -534,23 +583,40 @@ const server = createServer(async (req, res) => {
       sendJson(res, err.code === 'not_found' ? 404 : 409, { error: err.code === 'not_found' ? 'session_not_found' : 'session_closed' });
       return;
     }
-    console.error('[LingoPulse API] error interno:', err);
+    console.error('[Baki API] error interno:', err);
     sendJson(res, 500, { error: 'internal_error' });
   }
+});
+
+// Una promesa olvidada (p. ej. un proveedor de IA que falla tarde) no debe tumbar el servidor.
+process.on('unhandledRejection', (reason) => {
+  console.error('[Baki API] promesa rechazada sin manejar:', reason);
+});
+
+// Evaluación en vivo (WebSocket en el mismo puerto). Al terminar, la revisión de Gemini arranca
+// igual que en /api/speech/transcribe, así la app la recoge con el audioId.
+attachSpeechStream(server, {
+  limiter: aiLimiter,
+  afterAssessment: (wav, meta) => {
+    if (!isGeminiEnabled()) return null;
+    const audioId = audioCache.put(normalizeGain(wav), { language: meta.language, referenceText: meta.referenceText });
+    audioCache.startReview(audioId, (e) => assessPronunciationWithGemini(e.wav, e.language, e.referenceText, meta.feedbackLanguage));
+    return audioId;
+  },
 });
 
 if (process.env.NODE_ENV !== 'test') {
   const keyProblem = accessKeyProblem();
   if (keyProblem) {
-    console.error(`[LingoPulse API] ${keyProblem}`);
+    console.error(`[Baki API] ${keyProblem}`);
     process.exit(1);
   }
   if (!process.env.APP_ACCESS_KEY) {
-    console.warn('[LingoPulse API] Aviso: APP_ACCESS_KEY vacía; cualquiera en tu red puede usar el servidor.');
+    console.warn('[Baki API] Aviso: APP_ACCESS_KEY vacía; cualquiera en tu red puede usar el servidor.');
   }
   server.listen(PORT, () => {
     console.log(
-      `[LingoPulse API] Session Orchestrator listening on http://localhost:${PORT}`
+      `[Baki API] Session Orchestrator listening on http://localhost:${PORT}`
     );
   });
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon } from './FlatIcons';
 import type { MultipleChoiceQuestion } from '@lingopulse/shared';
 import { useOptionalGame } from '../context/GameContext';
 import { THEME, TYPE } from '../theme/colors';
@@ -52,9 +52,9 @@ export function OptionButton({
             {label}
           </Text>
           {state === 'right' || state === 'reveal' ? (
-            <Ionicons name="checkmark-circle" size={20} color={THEME.green} />
+            <FlatIcon name="check-circle" size={20} color={THEME.green} />
           ) : state === 'wrong' ? (
-            <Ionicons name="close-circle" size={20} color={THEME.red} />
+            <FlatIcon name="close-circle" size={20} color={THEME.red} />
           ) : null}
         </View>
       </PressableScale>

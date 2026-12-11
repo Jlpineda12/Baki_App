@@ -69,8 +69,12 @@ export async function readJsonBody<T>(req: IncomingMessage, maxBytes = JSON_BODY
  * que la traen en la cabecera X-App-Key, así nadie más gasta tus créditos de IA.
  */
 export function isAuthorized(req: IncomingMessage, expected = process.env.APP_ACCESS_KEY): boolean {
+  return appKeyMatches(req.headers['x-app-key'], expected);
+}
+
+/** Compara la clave en tiempo constante (también la usa el WebSocket, que la manda en el primer mensaje). */
+export function appKeyMatches(given: unknown, expected = process.env.APP_ACCESS_KEY): boolean {
   if (!expected) return true;
-  const given = req.headers['x-app-key'];
   if (typeof given !== 'string') return false;
   const a = Buffer.from(given);
   const b = Buffer.from(expected);

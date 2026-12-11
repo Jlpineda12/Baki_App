@@ -1,19 +1,30 @@
 import React from 'react';
 import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, GRADIENTS, RADIUS, SHADOW, THEME, TYPE, type GradientKey } from '../theme/colors';
+import { COLORS, RADIUS, SHADOW, THEME, TYPE, type GradientKey } from '../theme/colors';
+import { FlatIcon, resolveFlatIcon } from './FlatIcons';
 import { AnimatedBar, PressableScale, ScoreRing, scoreGradient } from './motion';
 import { Glyph } from './Glyph';
 
-export type IconName = keyof typeof Ionicons.glyphMap;
+export type IconName = string;
 
 export function Icon({ name, size = 20, color = THEME.ink }: { name: IconName; size?: number; color?: string }) {
-  return <Ionicons name={name} size={size} color={color} />;
+  return <FlatIcon name={resolveFlatIcon(name)} size={size} color={color} />;
 }
 
-/** Baldosa con degradado e ícono blanco (estilo iconos de Ajustes de iOS). */
+const TILE_COLORS: Record<GradientKey, string> = {
+  speaking: THEME.red,
+  listening: THEME.violet,
+  reading: THEME.green,
+  writing: THEME.orange,
+  daily: THEME.blue,
+  lesson: THEME.violet,
+  pet: '#EE428A',
+  gold: THEME.goldBright,
+  ink: THEME.ink,
+};
+
+/** Baldosa flat limpia con ícono SVG personalizado (sin degradados plásticos). */
 export function IconTile({
   name,
   gradient = 'daily',
@@ -28,30 +39,35 @@ export function IconTile({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <LinearGradient
-      colors={GRADIENTS[gradient]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
+    <View
       style={[
-        { width: size, height: size, borderRadius: size * 0.3, alignItems: 'center', justifyContent: 'center' },
+        {
+          width: size,
+          height: size,
+          borderRadius: size * 0.32,
+          backgroundColor: TILE_COLORS[gradient] ?? THEME.violet,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
         style,
       ]}
     >
-      <Ionicons name={name} size={iconSize ?? size * 0.5} color="#FFFFFF" />
-    </LinearGradient>
+      <FlatIcon name={resolveFlatIcon(name)} size={iconSize ?? Math.round(size * 0.52)} color="#FFFFFF" />
+    </View>
   );
 }
 
 type Tone = 'default' | 'blue' | 'purple' | 'green' | 'amber' | 'coral' | 'gold' | 'ink';
 
-const TONES: Record<Exclude<Tone, 'default'>, { bg: string }> = {
-  blue: { bg: '#F0F7FF' },
-  purple: { bg: '#F5F2FF' },
-  green: { bg: '#EDFAF3' },
-  amber: { bg: '#FFF8EC' },
-  coral: { bg: '#FFF2F5' },
-  gold: { bg: '#FDF6E7' },
-  ink: { bg: '#EEF4FF' },
+/** Tarjetas pastel suaves estilo Paired / Ahead (sin bordes duros de juguete). */
+const TONES: Record<Exclude<Tone, 'default'>, { bg: string; edge: string }> = {
+  blue: { bg: '#EEF4FF', edge: '#DCE8FF' },
+  purple: { bg: '#F2EEFF', edge: '#E4DCFF' },
+  green: { bg: '#EAF8F0', edge: '#D2F0DF' },
+  amber: { bg: '#FFF5E4', edge: '#FAE4BD' },
+  coral: { bg: '#FFF0F2', edge: '#FCD8DE' },
+  gold: { bg: '#FDF4DC', edge: '#F4E2B2' },
+  ink: { bg: '#F3F1EC', edge: '#E5E2D9' },
 };
 
 export function Card({
@@ -64,7 +80,13 @@ export function Card({
   tone?: Tone;
 }) {
   return (
-    <View style={[styles.card, tone !== 'default' && { backgroundColor: TONES[tone].bg }, style]}>
+    <View
+      style={[
+        styles.card,
+        tone !== 'default' && { backgroundColor: TONES[tone].bg, borderColor: TONES[tone].edge, shadowOpacity: 0.02 },
+        style,
+      ]}
+    >
       {children}
     </View>
   );
@@ -81,7 +103,7 @@ export function Eyebrow({
 }) {
   return (
     <View style={styles.eyebrowRow}>
-      {icon ? <Ionicons name={icon} size={13} color={color ?? THEME.ink3} /> : null}
+      {icon ? <FlatIcon name={resolveFlatIcon(icon)} size={14} color={color ?? THEME.ink3} /> : null}
       <Text style={[TYPE.caption, color ? { color } : null]}>{children}</Text>
     </View>
   );
@@ -89,9 +111,11 @@ export function Eyebrow({
 
 export function LargeTitle({ children, subtitle }: { children: React.ReactNode; subtitle?: string }) {
   return (
-    <View style={{ gap: 2 }}>
-      {subtitle ? <Text style={[TYPE.caption, { color: THEME.ink2 }]}>{subtitle}</Text> : null}
+    <View style={{ gap: 4 }}>
       <Text style={TYPE.largeTitle}>{children}</Text>
+      {subtitle ? (
+        <Text style={TYPE.subhead}>{subtitle.charAt(0).toUpperCase() + subtitle.slice(1)}</Text>
+      ) : null}
     </View>
   );
 }
@@ -128,18 +152,19 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const v = {
-    primary: { bg: THEME.blue, fg: '#FFFFFF', borderBottom: '#0055B8' },
-    dark: { bg: THEME.violet, fg: '#FFFFFF', borderBottom: '#5736D6' },
-    blue: { bg: THEME.blue, fg: '#FFFFFF', borderBottom: '#0055B8' },
+    primary: { bg: THEME.blue, fg: '#FFFFFF', borderBottom: THEME.blueDeep },
+    dark: { bg: THEME.violet, fg: '#FFFFFF', borderBottom: THEME.violetDeep },
+    blue: { bg: THEME.blue, fg: '#FFFFFF', borderBottom: THEME.blueDeep },
     secondary: { bg: THEME.fill, fg: THEME.ink, borderBottom: '#D5DFEE' },
     ghost: { bg: 'transparent', fg: THEME.blue, borderBottom: 'transparent' },
-    success: { bg: THEME.green, fg: '#FFFFFF', borderBottom: '#168A4C' },
-    danger: { bg: THEME.red, fg: '#FFFFFF', borderBottom: '#CC294B' },
-    gold: { bg: THEME.gold, fg: '#FFFFFF', borderBottom: '#A87210' },
+    success: { bg: THEME.green, fg: '#FFFFFF', borderBottom: THEME.greenDeep },
+    danger: { bg: THEME.red, fg: '#FFFFFF', borderBottom: THEME.redDeep },
+    // Sobre el degradado dorado (claro) el texto va en tinta: el blanco no se leía (2.4:1).
+    gold: { bg: THEME.goldBright, fg: THEME.ink, borderBottom: THEME.goldDeep },
   }[variant];
   const content = (
     <View style={styles.buttonInner}>
-      {icon ? <Ionicons name={icon} size={small ? 15 : 18} color={v.fg} /> : null}
+      {icon ? <FlatIcon name={resolveFlatIcon(icon)} size={small ? 15 : 18} color={v.fg} /> : null}
       <Text style={[styles.buttonText, small && styles.buttonTextSmall, { color: v.fg }]} numberOfLines={1}>
         {label}
       </Text>
@@ -155,20 +180,11 @@ export function Button({
         small && styles.buttonSmall,
         {
           backgroundColor: v.bg,
-          borderBottomWidth: variant === 'ghost' ? 0 : 3,
-          borderBottomColor: v.borderBottom,
         },
-        (variant === 'primary' || variant === 'blue') && !disabled && SHADOW.glow(THEME.blue),
-        variant === 'gold' && !disabled && SHADOW.glow(THEME.gold),
-        disabled && { opacity: 0.35 },
+        disabled && { opacity: 0.38 },
         style,
       ]}
     >
-      {variant === 'gold' ? (
-        <LinearGradient colors={GRADIENTS.gold} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      ) : variant === 'primary' || variant === 'blue' ? (
-        <LinearGradient colors={GRADIENTS.daily} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      ) : null}
       {content}
     </PressableScale>
   );
@@ -210,7 +226,7 @@ export function Chip({
     >
       <View style={styles.buttonInner}>
         {glyph ? <Glyph name={glyph} size={20} /> : null}
-        {icon ? <Ionicons name={icon} size={14} color={active ? '#FFFFFF' : THEME.ink2} /> : null}
+        {icon ? <FlatIcon name={resolveFlatIcon(icon)} size={14} color={active ? '#FFFFFF' : THEME.ink2} /> : null}
         <Text style={[styles.chipText, active && { color: '#FFFFFF', fontWeight: '700' }]}>{label}</Text>
       </View>
     </PressableScale>
@@ -230,7 +246,7 @@ export function Badge({
 }) {
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
-      {icon ? <Ionicons name={icon} size={11} color={color} /> : null}
+      {icon ? <FlatIcon name={resolveFlatIcon(icon)} size={12} color={color} /> : null}
       <Text style={[styles.badgeText, { color }]}>{label}</Text>
     </View>
   );
@@ -265,7 +281,7 @@ export function StatBar({
     <View style={{ gap: 6 }}>
       <View style={ui.rowBetween}>
         <View style={ui.row}>
-          <Ionicons name={icon} size={14} color={colors[1]} />
+          <FlatIcon name={resolveFlatIcon(icon)} size={15} color={colors[1]} />
           <Text style={styles.statLabel}>{label}</Text>
         </View>
         <Text style={styles.statValue}>{Math.round(value)}%</Text>
@@ -291,7 +307,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
         <PressableScale onPress={onAction} hapticKind="select">
           <View style={ui.row}>
             <Text style={styles.sectionAction}>{action}</Text>
-            <Ionicons name="chevron-forward" size={14} color={THEME.blue} />
+            <FlatIcon name="chevron-right" size={14} color={THEME.blue} />
           </View>
         </PressableScale>
       ) : null}
@@ -316,7 +332,7 @@ export function ScreenHeader({
     <View style={{ gap: 14 }}>
       <PressableScale onPress={onBack} accessibilityLabel="Volver" style={styles.backBtn}>
         <View style={ui.row}>
-          <Ionicons name="chevron-back" size={20} color={THEME.blue} />
+          <FlatIcon name="chevron-left" size={18} color={THEME.blue} />
           <Text style={styles.backText}>Atrás</Text>
         </View>
       </PressableScale>
@@ -341,7 +357,7 @@ export const ui = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  screen: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 130, gap: 16 },
+  screen: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 132, gap: 20 },
   input: {
     minHeight: 120,
     borderRadius: RADIUS.control,
@@ -355,25 +371,28 @@ export const ui = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  // Superficie limpia y espaciosa (estilo Headspace / Paired): aire + elevación sutil sin bordes pesados.
   card: {
     backgroundColor: THEME.surface,
     borderRadius: RADIUS.card,
-    padding: 18,
-    gap: 12,
+    padding: 20,
+    gap: 14,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
     ...SHADOW.card,
   },
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   button: {
-    paddingVertical: 14,
-    paddingHorizontal: 20,
+    paddingVertical: 15,
+    paddingHorizontal: 22,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  buttonSmall: { paddingVertical: 9, paddingHorizontal: 14 },
-  buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  buttonText: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
+  buttonSmall: { paddingVertical: 10, paddingHorizontal: 16 },
+  buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  buttonText: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   buttonTextSmall: { fontSize: 14 },
   chip: {
     paddingVertical: 8,

@@ -1,3 +1,4 @@
+import { loadJson, saveJson } from '../services/storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   B1_MODULE_1_SYLLABUS_OVERVIEW,
@@ -17,6 +18,7 @@ export type ActiveStep = LessonPhase | 'scorecard';
 interface AppStateContextValue {
   locale: SupportedLocale;
   toggleLocale: () => void;
+  setAccent: (locale: SupportedLocale) => void;
   activeStep: ActiveStep;
   setActiveStep: (step: ActiveStep) => void;
   completedPhases: LessonPhase[];
@@ -80,11 +82,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
   }, [locale]);
 
-  const toggleLocale = () => {
-    const next: SupportedLocale = locale === 'en-GB' ? 'en-US' : 'en-GB';
+  // El acento elegido se recuerda entre sesiones.
+  useEffect(() => {
+    void loadJson<{ locale?: string }>('accent_v1', {}).then((saved) => {
+      if (saved.locale === 'en-US' || saved.locale === 'en-GB') {
+        setLocale(saved.locale);
+        setPipMessage(PIP_GREETINGS[saved.locale]);
+      }
+    });
+  }, []);
+
+  const chooseLocale = (next: SupportedLocale) => {
     setLocale(next);
     setPipMessage(PIP_GREETINGS[next]);
+    void saveJson('accent_v1', { locale: next });
   };
+
+  const toggleLocale = () => chooseLocale(locale === 'en-GB' ? 'en-US' : 'en-GB');
 
   const markPhaseCompleted = (phase: LessonPhase) => {
     if (completedPhases.includes(phase)) return;
@@ -135,6 +149,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       value={{
         locale,
         toggleLocale,
+        setAccent: chooseLocale,
         activeStep,
         setActiveStep,
         completedPhases,

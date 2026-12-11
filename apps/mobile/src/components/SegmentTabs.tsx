@@ -1,23 +1,25 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import { Glyph } from './Glyph';
+import { FlatIcon, resolveFlatIcon, type FlatIconName } from './FlatIcons';
 import { PressableScale } from './motion';
-import { THEME } from '../theme/colors';
+import { FONTS, PASTEL, RADIUS, THEME } from '../theme/colors';
 
 export interface SegmentItem<T extends string> {
   id: T;
   label: string;
+  /** Ícono personalizado flat SVG (preferido). */
+  icon?: FlatIconName;
+  /** Compatibilidad con callers antiguos (se mapea automáticamente a FlatIcon, cero emojis). */
   glyph?: string;
-  /** Punto rojo de "algo pendiente aquí". */
+  /** Punto indicador de pendiente. */
   dot?: boolean;
-  /** Paso completado (muestra un check verde). */
+  /** Paso completado (check verde). */
   done?: boolean;
 }
 
 /**
- * Selector de secciones tipo Apple: muestra una sola sección a la vez para que
- * las pantallas no se vean sobrecargadas.
+ * Selector segmentado limpio 100% flat estilo Baki (cero emojis, cero bordes gruesos de juguete).
  */
 export function SegmentTabs<T extends string>({
   items,
@@ -34,18 +36,28 @@ export function SegmentTabs<T extends string>({
     <View style={styles.bar}>
       {items.map((it) => {
         const active = it.id === value;
+        const iconName: FlatIconName | null = it.done
+          ? 'check-circle'
+          : it.icon
+            ? it.icon
+            : it.glyph
+              ? resolveFlatIcon(it.glyph)
+              : null;
+        const iconColor = it.done ? THEME.green : active ? '#6D4AFF' : THEME.ink3;
+
         return (
           <PressableScale
             key={it.id}
             hapticKind="select"
             onPress={() => onChange(it.id)}
+            scaleTo={0.96}
             style={[styles.tab, compact && styles.tabCompact, active && styles.tabActive]}
           >
             <View style={[styles.inner, compact && { flexDirection: 'row', gap: 6 }]}>
-              {it.glyph ? (
+              {iconName ? (
                 <View>
-                  <Glyph name={it.done ? 'check' : it.glyph} size={compact ? 20 : 26} />
-                  {it.dot ? <View style={styles.dot} /> : null}
+                  <FlatIcon name={iconName} size={compact ? 17 : 20} color={iconColor} accent="#FFCA3A" />
+                  {it.dot && !it.done ? <View style={styles.dot} /> : null}
                 </View>
               ) : null}
               <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
@@ -63,28 +75,44 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     gap: 6,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    backgroundColor: THEME.fill,
+    borderRadius: RADIUS.pill,
     padding: 5,
-    borderWidth: 2,
-    borderColor: THEME.fill2,
-    borderBottomWidth: 4,
   },
-  tab: { flex: 1, borderRadius: 15, paddingVertical: 7, borderWidth: 2, borderColor: 'transparent' },
-  tabCompact: { paddingVertical: 8 },
-  tabActive: { backgroundColor: '#EAF3FF', borderColor: THEME.blue },
-  inner: { alignItems: 'center', justifyContent: 'center', gap: 2 },
-  label: { fontSize: 12, fontWeight: '800', color: THEME.ink2 },
-  labelActive: { color: THEME.blue, fontWeight: '900' },
+  tab: {
+    flex: 1,
+    borderRadius: RADIUS.pill,
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+  },
+  tabCompact: {
+    paddingVertical: 10,
+  },
+  tabActive: {
+    backgroundColor: '#FFFFFF',
+  },
+  inner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  label: {
+    fontFamily: FONTS.bold,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: THEME.ink2,
+  },
+  labelActive: {
+    color: '#6D4AFF',
+    fontWeight: '800',
+  },
   dot: {
     position: 'absolute',
     top: -2,
-    right: -5,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: THEME.red,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
+    right: -4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#FF7A3D',
   },
 });

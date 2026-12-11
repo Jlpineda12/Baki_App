@@ -1,8 +1,8 @@
-# Política de privacidad de LingoPulse
+# Política de privacidad de Baki
 
-_Última actualización: octubre de 2026_
+_Última actualización: diciembre de 2026_
 
-LingoPulse es una app para aprender inglés con islas diarias y un compañero virtual. Esta política explica qué datos
+Baki es una app para aprender inglés en 5 minutos al día con tu compañero interactivo. Esta política explica qué datos
 usamos y por qué.
 
 ## Datos que se quedan en tu dispositivo
@@ -29,7 +29,7 @@ El micrófono se activa solo cuando tocas el botón de grabar. Puedes quitar el 
 En **Ajustes → Eliminar cuenta** borras tu jugador, tu progreso, tu mascota y tus ajustes de forma permanente.
 
 ## Edad
-LingoPulse está pensado para mayores de 13 años.
+Baki está diseñado para personas de todas las edades (6 a 50+ años). Los menores deben usarlo bajo supervisión de un adulto cuando activen funciones de voz con IA.
 
 ## Contacto
 Escríbenos al correo de soporte indicado en la ficha de la tienda y en Ajustes de la app.

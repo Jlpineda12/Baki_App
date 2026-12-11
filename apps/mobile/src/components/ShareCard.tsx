@@ -7,6 +7,7 @@ import { captureRef } from 'react-native-view-shot';
 import { useGame } from '../context/GameContext';
 import { displayPetName } from '../game/pet';
 import { THEME, TYPE } from '../theme/colors';
+import { BrandMark } from './BrandMark';
 import { Glyph } from './Glyph';
 import { haptic, PressableScale, Reveal } from './motion';
 import { Button } from './ui';
@@ -33,13 +34,13 @@ const THEMES: Record<ShareKind['kind'], { colors: readonly [string, string]; gly
 function shareText(data: ShareKind, petName: string): string {
   switch (data.kind) {
     case 'streak':
-      return `🔥 ¡Llevo ${data.days} días seguidos practicando inglés con ${petName} en LingoPulse!`;
+      return `Llevo ${data.days} días seguidos practicando inglés con ${petName} en LingoPulse.`;
     case 'word':
-      return `✨ Hoy ${petName} y yo aprendimos "${data.term}" (${data.meaningEs}) en LingoPulse.`;
+      return `Hoy ${petName} y yo aprendimos "${data.term}" (${data.meaningEs}) en LingoPulse.`;
     case 'league':
-      return `🏆 Quedé #${data.rank} en la ${data.leagueName} de LingoPulse esta semana.`;
+      return `Quedé #${data.rank} en la ${data.leagueName} de LingoPulse esta semana.`;
     case 'house':
-      return `🏠 ${petName} ya vive en ${data.houseName} gracias a mi práctica de inglés en LingoPulse.`;
+      return `${petName} avanzó de etapa gracias a mi práctica de inglés en LingoPulse.`;
   }
 }
 
@@ -50,7 +51,7 @@ function CardBody({ data }: { data: ShareKind }) {
   return (
     <LinearGradient colors={theme.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
       <View style={styles.cardTop}>
-        <Glyph name="sparkle" size={20} />
+        <BrandMark size={24} variant="light" />
         <Text style={styles.brand}>LingoPulse</Text>
       </View>
       <View style={styles.hero}>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon } from './FlatIcons';
 import { Text } from '../i18n';
 import { answerAiConsent, useAiConsentRequested } from '../services/aiConsent';
 import { THEME } from '../theme/colors';
@@ -14,7 +14,7 @@ export function AiConsentModal() {
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <View style={styles.icon}>
-            <Ionicons name="sparkles" size={26} color="#7B5CFF" />
+            <FlatIcon name="sparkle" size={26} color="#6D4AFF" />
           </View>
           <Text style={styles.title}>¿Corregimos tu inglés con IA?</Text>
           <Text style={styles.body}>

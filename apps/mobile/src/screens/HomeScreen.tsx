@@ -1,50 +1,40 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
 import {
+  accent,
+  addDaysKey,
   CEFR_LEVEL_META,
-  DAILY_CATEGORY_META,
   getDailyDrop,
   getDailyPractice,
   SPANGLISH_TRAPS,
+  weekStartKey,
 } from '@lingopulse/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useGame, type ActivityKind } from '../context/GameContext';
-import {
-  FloatingIslandQuestNode,
-  IslandSkyBackdrop,
-  RouteChestNode,
-  LEVEL_DIFFICULTY_ES,
-  SkyBridgeConnector,
-  type IslandBiomeKey,
-} from '../components/GameIslands';
-import {
-  ATMOSPHERE_META,
-  detectDefaultAtmosphere,
-  DynamicIslandAtmosphereBanner,
-  TomodachiDreamModal,
-  type IslandAtmosphereMode,
-} from '../components/GameVfx';
-import type { TopicIllustrationKind } from '../components/CustomTopicIcons';
+import { LEVEL_DIFFICULTY_ES } from '../components/GameIslands';
+import { BakiBuddy, BakiSpeechBubble, type BakiState } from '../components/BakiBuddy';
+import { FlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { OptionButton } from '../components/MultipleChoice';
 import { PressableScale, Reveal } from '../components/motion';
-import { Badge, Button, Card, Eyebrow, LargeTitle, SectionHeader, ui, type IconName } from '../components/ui';
-import { moodMessage } from '../game/pet';
-import { speakEnglishPhrase } from '../services/speech';
-import { THEME, TYPE, type GradientKey } from '../theme/colors';
-import { Glyph } from '../components/Glyph';
-import { TodaySessionCard, type SessionStep } from '../components/TodaySessionCard';
+import { Badge, Button, Card, ui, type IconName } from '../components/ui';
+import { displayPetName, moodMessage } from '../game/pet';
+import { sayEnglish } from '../services/neuralTts';
+import { FONTS, PASTEL, RADIUS, SHADOW, THEME, TYPE, type GradientKey } from '../theme/colors';
 import { eventMissions } from '../game/events';
 import { LEAGUE_TIERS } from '../game/league';
 
+const NATIVE = Platform.OS !== 'web';
+const DAY_LABELS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const PATH_OFFSETS = [0, -54, -74, -22, 48, 66] as const;
+
 export const KIND_META: Record<ActivityKind, { icon: IconName; label: string; gradient: GradientKey }> = {
   speaking: { icon: 'mic', label: 'Speaking', gradient: 'speaking' },
-  listening: { icon: 'headset', label: 'Listening', gradient: 'listening' },
-  reading: { icon: 'reader', label: 'Reading', gradient: 'reading' },
-  writing: { icon: 'create', label: 'Writing', gradient: 'writing' },
-  daily: { icon: 'sparkles', label: 'Daily Drop', gradient: 'daily' },
-  lesson: { icon: 'planet', label: 'Voice Arena', gradient: 'lesson' },
+  listening: { icon: 'headphones', label: 'Listening', gradient: 'listening' },
+  reading: { icon: 'book', label: 'Reading', gradient: 'reading' },
+  writing: { icon: 'pen', label: 'Writing', gradient: 'writing' },
+  daily: { icon: 'sparkle', label: 'Daily Drop', gradient: 'daily' },
+  lesson: { icon: 'crown', label: 'Voice Arena', gradient: 'lesson' },
 };
 
 export const NEED_RINGS = {
@@ -53,8 +43,111 @@ export const NEED_RINGS = {
   happiness: ['#7FE0FF', '#20A4F3'] as const,
 };
 
+interface PathNodeDef {
+  id: string;
+  label: string;
+  sub: string;
+  icon: FlatIconName;
+  color: string;
+  soft: string;
+  done: boolean;
+  onPress: () => void;
+}
+
+/** Burbuja flotante "EMPEZAR" sobre el nodo activo estilo Duolingo. */
+function StartBeacon({ label, color }: { label: string; color: string }) {
+  const bob = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(bob, { toValue: -6, duration: 850, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+        Animated.timing(bob, { toValue: 0, duration: 850, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [bob]);
+
+  return (
+    <Animated.View style={[styles.beacon, { transform: [{ translateY: bob }] }]}>
+      <Text style={[styles.beaconText, { color }]}>{label}</Text>
+      <View style={styles.beaconArrow} />
+    </Animated.View>
+  );
+}
+
+/** Nodo circular táctil del camino serpenteante estilo Duolingo. */
+function WindingPathNode({
+  node,
+  offsetX,
+  isActive,
+  showBaki,
+  bakiSide,
+  petProps,
+}: {
+  node: PathNodeDef;
+  offsetX: number;
+  isActive: boolean;
+  showBaki: boolean;
+  bakiSide: 'left' | 'right';
+  petProps?: React.ReactNode;
+}) {
+  const circleBg = node.done ? THEME.green : isActive ? node.color : '#ECEAE4';
+  const iconColor = node.done || isActive ? '#FFFFFF' : THEME.ink3;
+
+  return (
+    <View style={styles.pathRow}>
+      {/* Baki acompañando al costado opuesto del nodo activo */}
+      {showBaki ? (
+        <View style={[styles.bakiBeside, bakiSide === 'left' ? { left: 4 } : { right: 4 }]}>
+          {petProps}
+        </View>
+      ) : null}
+
+      <View style={[styles.nodeAnchor, { transform: [{ translateX: offsetX }] }]}>
+        {isActive ? <StartBeacon label="EMPEZAR" color={node.color} /> : null}
+
+        <PressableScale
+          onPress={node.onPress}
+          scaleTo={0.91}
+          hapticKind="medium"
+          accessibilityLabel={`${node.label}: ${node.sub}`}
+          style={styles.nodePressable}
+        >
+          <View
+            style={[
+              styles.nodeHalo,
+              isActive && { borderColor: node.color, borderWidth: 3.5, backgroundColor: node.soft },
+              node.done && { borderColor: '#B8EBD4', borderWidth: 2.5, backgroundColor: PASTEL.mint },
+            ]}
+          >
+            <View style={[styles.nodeCircle, { backgroundColor: circleBg }]}>
+              <FlatIcon name={node.done ? 'check' : node.icon} size={28} color={iconColor} />
+            </View>
+          </View>
+        </PressableScale>
+
+        <View style={styles.nodeCaptionWrap}>
+          <Text style={[styles.nodeTitle, isActive && { color: node.color }]} numberOfLines={1}>
+            {node.label}
+          </Text>
+          <Text style={styles.nodeSub} numberOfLines={1}>
+            {node.sub}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Inicio estilo Duolingo × Headspace × Baki:
+ * - Banner de unidad limpio y colorido arriba + semana de 7 puntos.
+ * - Camino serpenteante centrado de nodos circulares táctiles con Baki acompañándote junto al paso activo.
+ * - Accesos rápidos limpios abajo (Evento, Liga, Minijuegos, Spanglish) sobre fondo limpio sin puntos.
+ */
 export function HomeScreen() {
-  const { locale, speakWithPip, babbleWithPip, lesson } = useAppState();
+  const { locale, babbleWithPip, lesson } = useAppState();
   const {
     pet,
     mood,
@@ -72,154 +165,216 @@ export function HomeScreen() {
 
   const [trapIdx, setTrapIdx] = useState(0);
   const [trapPicked, setTrapPicked] = useState<number | null>(null);
-  const [dreamModalVisible, setDreamModalVisible] = useState(false);
   const [trapOpen, setTrapOpen] = useState(false);
-  const [weatherMode, setWeatherMode] = useState<IslandAtmosphereMode>(detectDefaultAtmosphere);
+  const [bakiState, setBakiState] = useState<BakiState>('greet');
+  const [greetIdx, setGreetIdx] = useState(0);
 
-  const hour = new Date().getHours();
   const drop = useMemo(() => getDailyDrop(todayKey, progress.level), [todayKey, progress.level]);
   const practice = useMemo(() => getDailyPractice(todayKey, progress.level), [todayKey, progress.level]);
   const levelInfo = CEFR_LEVEL_META[progress.level];
-  const featuredMeta = DAILY_CATEGORY_META[drop.featured.category];
-  const greeting = moodMessage(pet.name, mood, pet.catchphrase);
+  const petName = displayPetName(pet.name);
+  const greeting = moodMessage(petName, mood, pet.catchphrase);
 
-  const baseHello = hour < 12 ? 'Good morning' : hour < 19 ? 'Good afternoon' : 'Good evening';
-  const hello = currentAccount ? `${baseHello}, ${currentAccount.playerName}` : baseHello;
+  const HOME_GREETINGS = useMemo(
+    () => [
+      currentAccount ? `¡Hola, ${currentAccount.playerName}! ¿5 min hoy?` : '¡Hola! ¿Listo para hoy?',
+      greeting.es,
+      `¡Vamos por el paso ${Math.min(5, todayActivities.length + 1)}!`,
+      `Soy ${petName}, toca un círculo para empezar`,
+    ],
+    [currentAccount, greeting.es, todayActivities.length, petName],
+  );
+
+  // Saludo animado al entrar a Inicio (con caja de texto, sin voz)
+  useEffect(() => {
+    setBakiState('greet');
+    const t = setTimeout(() => setBakiState('idle'), 1300);
+    return () => clearTimeout(t);
+  }, []);
+
+  const week = useMemo(() => {
+    const monday = weekStartKey(todayKey);
+    return DAY_LABELS.map((label, i) => {
+      const key = addDaysKey(monday, i);
+      const active = (progress.activityLog[key]?.length ?? 0) > 0;
+      return { key, label, active, isToday: key === todayKey };
+    });
+  }, [progress.activityLog, todayKey]);
+
+  const pathNodes: PathNodeDef[] = [
+    {
+      id: 'word',
+      label: 'Palabra del día',
+      sub: `“${drop.featured.term}”`,
+      icon: 'chest',
+      color: '#6D4AFF',
+      soft: PASTEL.violet,
+      done: todayActivities.some((a) => a.kind === 'daily'),
+      onPress: () => setTab('daily'),
+    },
+    {
+      id: 'speaking',
+      label: `Habla con ${petName}`,
+      sub: practice.speaking.title,
+      icon: 'mic',
+      color: '#FF7A3D',
+      soft: PASTEL.peach,
+      done: todayActivities.some((a) => a.kind === 'speaking'),
+      onPress: () => openScreen({ name: 'speaking', topicId: practice.speaking.id }),
+    },
+    {
+      id: 'listening',
+      label: 'Escucha',
+      sub: practice.listening.title,
+      icon: 'headphones',
+      color: '#1B6EF3',
+      soft: PASTEL.sky,
+      done: todayActivities.some((a) => a.kind === 'listening'),
+      onPress: () => openScreen({ name: 'listening', trackId: practice.listening.id }),
+    },
+    {
+      id: 'reading',
+      label: 'Lectura',
+      sub: practice.reading.title,
+      icon: 'book',
+      color: '#22B07D',
+      soft: PASTEL.mint,
+      done: todayActivities.some((a) => a.kind === 'reading') || todayActivities.some((a) => a.kind === 'writing'),
+      onPress: () => openScreen({ name: 'reading', passageId: practice.reading.id }),
+    },
+    {
+      id: 'arena',
+      label: 'Voice Arena',
+      sub: lesson.title,
+      icon: 'crown',
+      color: '#EE428A',
+      soft: PASTEL.blush,
+      done: todayActivities.some((a) => a.kind === 'lesson'),
+      onPress: () => openScreen({ name: 'lesson' }),
+    },
+    {
+      id: 'worlds',
+      label: 'Explorar islas',
+      sub: `Nivel ${progress.level}`,
+      icon: 'compass',
+      color: '#F2A318',
+      soft: PASTEL.butter,
+      done: false,
+      onPress: () => setTab('practice'),
+    },
+  ];
+
+  const doneCount = pathNodes.slice(0, 5).filter((n) => n.done).length;
+  const activeIdx = Math.max(0, pathNodes.findIndex((n) => !n.done));
 
   const levelTraps = useMemo(() => {
     const matching = SPANGLISH_TRAPS.filter((t) => t.level === progress.level);
     return matching.length > 0 ? matching : SPANGLISH_TRAPS;
   }, [progress.level]);
   const currentTrap = levelTraps[trapIdx % levelTraps.length]!;
+  const league_tier = LEAGUE_TIERS[league.tier] ?? LEAGUE_TIERS[0]!;
 
-  // Ruta Minimalista de Islas Flotantes del Día (sin cuadrículas, con iconos 2D importados arriba y Tamagotchi 3D acompañando)
-  const pathIslands: Array<{
-    step: number;
-    biomeKey: IslandBiomeKey;
-    badge: string;
-    title: string;
-    illustrationKind?: TopicIllustrationKind;
-    done: boolean;
-    onPress: () => void;
-  }> = [
-    {
-      step: 1,
-      biomeKey: 'daily',
-      badge: `ISLA 1 · ${featuredMeta.labelEn.toUpperCase()}`,
-      title: `Cofre: “${drop.featured.term}”`,
-      illustrationKind: 'treasure',
-      done: todayActivities.some((a) => a.kind === 'daily'),
-      onPress: () => setTab('daily'),
-    },
-    {
-      step: 2,
-      biomeKey: 'speaking',
-      badge: `ISLA 2 · SPEAKING`,
-      title: practice.speaking.title,
-      done: todayActivities.some((a) => a.kind === 'speaking'),
-      onPress: () => openScreen({ name: 'speaking', topicId: practice.speaking.id }),
-    },
-    {
-      step: 3,
-      biomeKey: 'listening',
-      badge: `ISLA 3 · LISTENING`,
-      title: practice.listening.title,
-      illustrationKind: 'audio_wave',
-      done: todayActivities.some((a) => a.kind === 'listening'),
-      onPress: () => openScreen({ name: 'listening', trackId: practice.listening.id }),
-    },
-    {
-      step: 4,
-      biomeKey: 'reading',
-      badge: `ISLA 4 · READING`,
-      title: practice.reading.title,
-      done: todayActivities.some((a) => a.kind === 'reading') || todayActivities.some((a) => a.kind === 'writing'),
-      onPress: () => openScreen({ name: 'reading', passageId: practice.reading.id }),
-    },
-    {
-      step: 5,
-      biomeKey: 'lesson',
-      badge: 'ISLA 5 · JEFE DE ARENA',
-      title: `Arena: ${lesson.title}`,
-      illustrationKind: 'arena_boss',
-      done: todayActivities.some((a) => a.kind === 'lesson'),
-      onPress: () => openScreen({ name: 'lesson' }),
-    },
-  ];
-
-  const activeStepNumber = pathIslands.find((n) => !n.done)?.step ?? pathIslands.length;
-
-  // Sesión de Hoy: tres pasos cortos; hablar con la mascota es el centro.
-  const voiceDone = todayActivities.some((a) => a.kind === 'speaking' || a.kind === 'lesson');
-  const sessionSteps: SessionStep[] = [
-    {
-      id: 'word',
-      icon: 'sparkles',
-      title: `Palabra del día: “${drop.featured.term}”`,
-      minutes: 1,
-      done: todayActivities.some((a) => a.kind === 'daily'),
-      onPress: () => setTab('daily'),
-    },
-    {
-      id: 'voice',
-      icon: 'mic',
-      title: `Habla con ${pet.name}`,
-      minutes: 3,
-      done: voiceDone,
-      onPress: () => openScreen({ name: 'speaking', topicId: practice.speaking.id }),
-    },
-    {
-      id: 'listen',
-      icon: 'headset',
-      title: 'Escucha y responde',
-      minutes: 1,
-      done: todayActivities.some((a) => a.kind === 'listening'),
-      onPress: () => openScreen({ name: 'listening', trackId: practice.listening.id }),
-    },
-  ];
-
-  const canvasAmbientBg = ATMOSPHERE_META[weatherMode].skyBottom;
+  const tapBaki = () => {
+    setGreetIdx((i) => (i + 1) % HOME_GREETINGS.length);
+    setBakiState('greet');
+    setTimeout(() => setBakiState('idle'), 1100);
+  };
 
   return (
     <View style={ui.screen}>
-      {/* Cabecera: Saludo a la izquierda + Fuego animado compacto al lado derecho */}
+      {/* Banner de unidad estilo Duolingo (sólido, limpio y alegre) */}
       <Reveal index={0}>
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <LargeTitle subtitle={`${levelInfo.titleEs} · ${LEVEL_DIFFICULTY_ES[progress.level]}`}>{hello}</LargeTitle>
+        <View style={styles.unitBanner}>
+          <View style={styles.unitBannerTop}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.unitTitle}>
+                {currentAccount ? `Hola, ${currentAccount.playerName}` : 'Tu ruta diaria'}
+              </Text>
+              <Text style={styles.unitSub}>
+                {levelInfo.titleEs} · {LEVEL_DIFFICULTY_ES[progress.level]}
+              </Text>
+            </View>
+            <PressableScale onPress={() => setTab('practice')} hapticKind="select" style={styles.unitGuideBtn}>
+              <FlatIcon name="book" size={18} color="#FFFFFF" />
+              <Text style={styles.unitProgressText}>{doneCount}/5</Text>
+            </PressableScale>
+          </View>
+
+          {/* Tira semanal de 7 puntos integrada */}
+          <View style={styles.weekRow}>
+            {week.map((d) => (
+              <View key={d.key} style={styles.weekCol}>
+                <Text style={[styles.weekLetter, d.isToday && styles.weekLetterToday]}>{d.label}</Text>
+                <View
+                  style={[
+                    styles.weekDot,
+                    d.active && styles.weekDotLit,
+                    d.isToday && !d.active && styles.weekDotToday,
+                  ]}
+                >
+                  {d.active ? <FlatIcon name="check" size={11} color="#181920" /> : null}
+                </View>
+              </View>
+            ))}
           </View>
         </View>
       </Reveal>
 
-      {/* Sesión de Hoy: la acción principal de la portada */}
+      {/* Camino serpenteante centrado estilo Duolingo con Baki al costado del paso activo */}
       <Reveal index={1}>
-        <TodaySessionCard pet={pet} mood={mood} stage={petStage.stage} steps={sessionSteps} onPetTap={() => babbleWithPip(greeting.en)} />
+        <View style={styles.windingPath}>
+          {pathNodes.map((node, idx) => {
+            const rawOffset = PATH_OFFSETS[idx % PATH_OFFSETS.length]!;
+            const isActive = idx === activeIdx;
+            const offset = isActive && rawOffset === 0 ? -56 : rawOffset;
+            const bakiSide = offset <= 0 ? 'right' : 'left';
+            return (
+              <WindingPathNode
+                key={node.id}
+                node={node}
+                offsetX={offset}
+                isActive={isActive}
+                showBaki={isActive}
+                bakiSide={bakiSide}
+                petProps={
+                  <View style={styles.bakiCompanion}>
+                    <BakiSpeechBubble
+                      text={HOME_GREETINGS[greetIdx]!}
+                      pointer="bottom"
+                      style={{ maxWidth: 138, marginBottom: 4 }}
+                    />
+                    <BakiBuddy
+                      config={pet}
+                      stage={petStage.stage}
+                      mood={bakiState === 'greet' ? 'celebrate' : mood}
+                      state={bakiState}
+                      size={90}
+                      showVoiceDots={false}
+                      onTap={tapBaki}
+                    />
+                  </View>
+                }
+              />
+            );
+          })}
+        </View>
       </Reveal>
 
-      {!voiceDone ? (
-        // Hasta practicar la voz, la casa, la tienda y los minijuegos quedan en segundo plano.
-        <Reveal index={2}>
-          <View style={styles.lockedTeaser}>
-            <Ionicons name="lock-closed" size={16} color={THEME.ink3} />
-            <Text style={styles.lockedTeaserText}>
-              Habla con {pet.name} para desbloquear hoy la ruta de islas, el evento, la liga y los minijuegos.
-            </Text>
-          </View>
-        </Reveal>
-      ) : null}
-
-      {voiceDone ? (
-      <>
-      {/* Evento semanal y liga */}
+      {/* Extras rápidos en cuadrícula 2x2 limpia */}
       <Reveal index={2}>
-        <View style={styles.liveRow}>
+        <Text style={[TYPE.title2, { paddingHorizontal: 2 }]}>Retos extra</Text>
+      </Reveal>
+      <Reveal index={3}>
+        <View style={styles.moreGrid}>
           <PressableScale
             onPress={() => openScreen({ name: 'event' })}
-            style={[styles.liveCard, { backgroundColor: eventState.event.soft }]}
+            scaleTo={0.96}
+            style={[styles.extraTile, { backgroundColor: PASTEL.peach }]}
           >
-            <Glyph name={eventState.event.glyph} size={40} />
-            <Text style={styles.liveTag}>EVENTO</Text>
-            <Text style={styles.liveTitle} numberOfLines={1}>
+            <View style={styles.extraIcon}>
+              <FlatIcon name="sparkle" size={20} color={accent.coral.solid} />
+            </View>
+            <Text style={styles.extraTitle} numberOfLines={1}>
               {eventState.event.titleEs}
             </Text>
             <View style={styles.liveDots}>
@@ -228,100 +383,70 @@ export function HomeScreen() {
               ))}
             </View>
           </PressableScale>
+
           <PressableScale
             onPress={() => openScreen({ name: 'league' })}
-            style={[styles.liveCard, { backgroundColor: (LEAGUE_TIERS[league.tier] ?? LEAGUE_TIERS[0]!).soft }]}
+            scaleTo={0.96}
+            style={[styles.extraTile, { backgroundColor: PASTEL.butter }]}
           >
-            <Glyph name={(LEAGUE_TIERS[league.tier] ?? LEAGUE_TIERS[0]!).glyph} size={40} />
-            <Text style={styles.liveTag}>LIGA SEMANAL</Text>
-            <Text style={styles.liveTitle} numberOfLines={1}>
-              #{league.myRank} · {(LEAGUE_TIERS[league.tier] ?? LEAGUE_TIERS[0]!).nameEs.replace('Liga ', '')}
+            <View style={styles.extraIcon}>
+              <FlatIcon name="trophy" size={20} color={accent.gold.solid} />
+            </View>
+            <Text style={styles.extraTitle} numberOfLines={1}>
+              #{league.myRank} · {league_tier.nameEs.replace('Liga ', '')}
             </Text>
-            <Text style={styles.liveSub}>{league.weekXp} XP esta semana</Text>
+            <Text style={styles.extraSub}>{league.weekXp} XP</Text>
           </PressableScale>
-        </View>
-      </Reveal>
 
-      {/* Mapa de Islas Minimalistas en Espacio Abierto (estilo Cairn + Toon 2D/3D) */}
-      <Reveal index={2}>
-        <SectionHeader
-          title={`Ruta de Islas · Nivel ${progress.level}`}
-          action="Ver mundos"
-          onAction={() => setTab('practice')}
-        />
-      </Reveal>
-
-      <IslandSkyBackdrop topColor={ATMOSPHERE_META[weatherMode].skyTop} bottomColor={canvasAmbientBg}>
-        {pathIslands.map((island, idx) => {
-          const isCurrent = island.step === activeStepNumber;
-          const isLast = idx === pathIslands.length - 1;
-          return (
-            <Reveal key={island.step} index={3 + idx}>
-              <FloatingIslandQuestNode
-                index={idx}
-                biomeKey={island.biomeKey}
-                stepLabel={island.badge}
-                title={island.title}
-                level={progress.level}
-                done={island.done}
-                active={isCurrent && !island.done}
-                showCompanion={isCurrent}
-                illustrationKind={island.illustrationKind}
-                onPress={island.onPress}
-              />
-              {!isLast ? <SkyBridgeConnector fromLeft={idx % 2 === 0} lit={island.done} /> : null}
-            </Reveal>
-          );
-        })}
-        <SkyBridgeConnector fromLeft={pathIslands.length % 2 === 1} lit={pathIslands.every((n) => n.done)} />
-        <RouteChestNode done={pathIslands.every((n) => n.done)} onPress={() => setTab('practice')} />
-      </IslandSkyBackdrop>
-
-      <Reveal index={7}>
-        <DynamicIslandAtmosphereBanner mode={weatherMode} onChangeMode={setWeatherMode} />
-      </Reveal>
-
-      {/* Extras: minijuegos y mini-reto, cerrados hasta que el usuario los abra */}
-      <Reveal index={8}>
-        <View style={styles.liveRow}>
           <PressableScale
             onPress={() => openScreen({ name: 'minigame' })}
-            style={[styles.liveCard, { backgroundColor: '#EEF0FF' }]}
+            scaleTo={0.96}
+            style={[styles.extraTile, { backgroundColor: PASTEL.violet }]}
           >
-            <Glyph name="arcade" size={40} />
-            <Text style={styles.liveTag}>EXTRA</Text>
-            <Text style={styles.liveTitle}>Minijuegos</Text>
-            <Text style={styles.liveSub}>Gana estrellas para tu casa</Text>
+            <View style={styles.extraIcon}>
+              <FlatIcon name="game" size={20} color="#6D4AFF" />
+            </View>
+            <Text style={styles.extraTitle}>Minijuegos</Text>
+            <Text style={styles.extraSub}>Gana estrellas</Text>
           </PressableScale>
+
           <PressableScale
             onPress={() => setTrapOpen((v) => !v)}
-            style={[styles.liveCard, { backgroundColor: '#FFF3E0' }, trapOpen && { borderColor: THEME.orange }]}
+            scaleTo={0.96}
+            style={[
+              styles.extraTile,
+              { backgroundColor: PASTEL.mint },
+              trapOpen && { borderWidth: 2, borderColor: THEME.green },
+            ]}
           >
-            <Glyph name="bolt" size={40} />
-            <Text style={styles.liveTag}>MINI-RETO</Text>
-            <Text style={styles.liveTitle}>Spanglish</Text>
-            <Text style={styles.liveSub}>{trapOpen ? 'Toca para cerrar' : 'Caza el error en 10 s'}</Text>
+            <View style={styles.extraIcon}>
+              <FlatIcon name="bolt" size={20} color={THEME.green} />
+            </View>
+            <Text style={styles.extraTitle}>Spanglish</Text>
+            <Text style={styles.extraSub}>{trapOpen ? 'Cerrar' : 'Caza el error'}</Text>
           </PressableScale>
         </View>
       </Reveal>
 
       {trapOpen ? (
         <Reveal index={0}>
-          <Card style={styles.trapCard}>
-            <View style={[ui.rowBetween, { flexWrap: 'wrap', gap: 6 }]}>
-              <Eyebrow icon="flash" color={THEME.orange}>
-                Mini-Juego · Cazador de Spanglish
-              </Eyebrow>
-              <Badge
-                label={`Nivel ${currentTrap.level} · ${LEVEL_DIFFICULTY_ES[currentTrap.level]}`}
-                bg="#FFF3E0"
-                color="#D95B00"
-                icon="flame"
-              />
+          <View style={styles.trapCard}>
+            <View style={styles.trapHead}>
+              <View style={styles.trapHeadIcon}>
+                <FlatIcon name="bolt" size={20} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.trapTitle}>Cazador de Spanglish</Text>
+                <Text style={styles.trapSub}>Elige cómo lo diría un nativo</Text>
+              </View>
+              <Badge label={currentTrap.level} bg="#FFFFFF" color="#6D4AFF" />
             </View>
-            <Text style={TYPE.headline}>Encuentra cómo lo diría un hablante nativo:</Text>
+
             <View style={styles.trapWrongBox}>
-              <Ionicons name="close-circle" size={18} color={THEME.red} />
+              <View style={styles.trapTagRow}>
+                <FlatIcon name="close-circle" size={16} color={THEME.red} />
+                <Text style={styles.trapWrongLabel}>Evita decir</Text>
+              </View>
               <Text style={styles.trapWrongText}>“{currentTrap.spanglishSentence}”</Text>
             </View>
 
@@ -344,246 +469,274 @@ export function HomeScreen() {
                     label={opt}
                     state={state}
                     disabled={trapPicked !== null}
-                    onPress={() => {
-                      setTrapPicked(idx);
-                    }}
+                    onPress={() => setTrapPicked(idx)}
                   />
                 );
               })}
             </View>
 
-            {trapPicked !== null && (
+            {trapPicked !== null ? (
               <View style={styles.trapExplainBox}>
                 <View style={ui.rowBetween}>
-                  <Text style={styles.trapNaturalText}>✓ {currentTrap.naturalSentence}</Text>
+                  <View style={[ui.row, { flex: 1 }]}>
+                    <FlatIcon name="check-circle" size={18} color={THEME.green} />
+                    <Text style={styles.trapNaturalText}>{currentTrap.naturalSentence}</Text>
+                  </View>
                   <PressableScale
-                    onPress={() => speakEnglishPhrase(currentTrap.naturalSentence, locale)}
+                    onPress={() => sayEnglish(currentTrap.naturalSentence, locale)}
                     hapticKind="light"
                     style={styles.listenMiniBtn}
                   >
-                    <Ionicons name="volume-high" size={15} color="#176B3A" />
+                    <FlatIcon name="volume" size={15} color={THEME.green} />
                     <Text style={styles.listenMiniText}>Escuchar</Text>
                   </PressableScale>
                 </View>
                 <Text style={TYPE.footnote}>{currentTrap.whyEs}</Text>
                 <Button
-                  label="Siguiente reto de Spanglish"
-                  icon="arrow-forward"
+                  label="Siguiente reto"
+                  icon="arrow-right"
                   small
-                  variant="secondary"
                   onPress={() => {
                     setTrapPicked(null);
                     setTrapIdx((i) => i + 1);
                   }}
                 />
               </View>
-            )}
-          </Card>
+            ) : null}
+          </View>
         </Reveal>
       ) : null}
 
-      </>
-      ) : null}
-
-      <PressableScale onPress={replayTutorial} hapticKind="select" style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16 }}>
-        <Text style={{ color: THEME.blue, fontWeight: '700', fontSize: 14 }}>¿Cómo funciona LingoPulse? Ver tutorial</Text>
+      <PressableScale
+        onPress={replayTutorial}
+        hapticKind="select"
+        style={{ alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 }}
+      >
+        <Text style={{ fontFamily: FONTS.bold, color: THEME.ink3, fontWeight: '700', fontSize: 13.5 }}>
+          Ver guía rápida
+        </Text>
       </PressableScale>
-
-      <TomodachiDreamModal visible={dreamModalVisible} onClose={() => setDreamModalVisible(false)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  lockedTeaser: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: 'rgba(30,36,54,0.04)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(30,36,54,0.06)',
-    borderStyle: 'dashed',
+  unitBanner: {
+    backgroundColor: '#6D4AFF',
+    borderRadius: 28,
+    padding: 18,
+    gap: 14,
   },
-  lockedTeaserText: { flex: 1, fontSize: 13, color: THEME.ink2, lineHeight: 18 },
-  headerRow: {
+  unitBannerTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  companionStatusBanner: {
-    borderRadius: 24,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 10,
-    borderWidth: 2,
-    borderColor: '#1E2436',
-    borderBottomWidth: 4,
-  },
-  companionBannerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  companionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  companionBannerName: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: THEME.ink,
+  unitTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
-  companionBannerSub: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: THEME.ink2,
-    marginTop: 2,
+  unitSub: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.84)',
   },
-  dreamMiniBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EDE9FE',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1.8,
-    borderColor: '#6D28D9',
-  },
-  dreamMiniBtnText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#6D28D9',
-  },
-  customizeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1.8,
-    borderColor: '#1E2436',
-  },
-  customizeBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: THEME.blue,
-  },
-  companionBannerBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  speechPill: {
-    flex: 1,
+  unitGuideBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 18,
   },
-  speechPillText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: THEME.ink,
+  unitProgressText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
-  miniNeedsRow: {
+  weekRow: {
     flexDirection: 'row',
-    gap: 5,
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 18,
   },
-  miniNeedPill: {
-    flexDirection: 'row',
+  weekCol: { alignItems: 'center', gap: 4 },
+  weekLetter: { fontFamily: FONTS.bold, fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.75)' },
+  weekLetterToday: { color: '#FFCA3A', fontWeight: '800' },
+  weekDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(255,255,255,0.88)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
+    justifyContent: 'center',
   },
-  miniNeedText: {
+  weekDotLit: { backgroundColor: '#FFCA3A' },
+  weekDotToday: { borderWidth: 2, borderColor: '#FFCA3A' },
+  windingPath: {
+    paddingVertical: 14,
+    gap: 22,
+  },
+  pathRow: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 116,
+  },
+  nodeAnchor: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  beacon: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: THEME.hairline,
+    marginBottom: 4,
+    ...SHADOW.card,
+  },
+  beaconText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  beaconArrow: {
+    position: 'absolute',
+    bottom: -5,
+    alignSelf: 'center',
+    left: '50%',
+    marginLeft: -5,
+    width: 10,
+    height: 10,
+    backgroundColor: '#FFFFFF',
+    borderRightWidth: 1.5,
+    borderBottomWidth: 1.5,
+    borderColor: THEME.hairline,
+    transform: [{ rotate: '45deg' }],
+  },
+  nodePressable: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nodeHalo: {
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+  nodeCircle: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nodeCaptionWrap: {
+    alignItems: 'center',
+    maxWidth: 170,
+  },
+  nodeTitle: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: THEME.ink,
+    textAlign: 'center',
+  },
+  nodeSub: {
+    fontFamily: FONTS.semi,
+    fontSize: 12,
+    color: THEME.ink2,
+    textAlign: 'center',
+  },
+  bakiBeside: {
+    position: 'absolute',
+    top: 8,
+    zIndex: 4,
+  },
+  bakiCompanion: {
+    alignItems: 'center',
+  },
+  bakiMiniTag: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
+    marginTop: -6,
+  },
+  bakiMiniTagText: {
+    fontFamily: FONTS.extraBold,
     fontSize: 11,
     fontWeight: '800',
     color: THEME.ink,
-    fontVariant: ['tabular-nums'],
   },
-  liveRow: { flexDirection: 'row', gap: 12 },
-  liveCard: {
-    flex: 1,
-    borderRadius: 22,
-    padding: 12,
-    gap: 3,
-    borderWidth: 2,
-    borderColor: 'rgba(30,36,54,0.08)',
-    borderBottomWidth: 5,
-    borderBottomColor: 'rgba(30,36,54,0.16)',
+  moreGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  extraTile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    borderRadius: 24,
+    padding: 15,
+    gap: 6,
   },
-  liveTag: { fontSize: 10, fontWeight: '900', letterSpacing: 0.8, color: THEME.ink2, marginTop: 4 },
-  liveTitle: { fontSize: 15, fontWeight: '900', color: THEME.ink },
-  liveSub: { fontSize: 11, fontWeight: '700', color: THEME.ink2 },
-  liveDots: { flexDirection: 'row', gap: 4, marginTop: 2 },
-  liveDot: { flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(30,36,54,0.12)' },
-  archipelagoOpenCanvas: {
-    paddingVertical: 6,
-    gap: 0,
-  },
-  trapCard: {
-    gap: 12,
-    borderWidth: 2,
-    borderColor: '#1E2436',
-    borderBottomWidth: 4,
-    backgroundColor: '#FFFDF9',
-  },
-  trapWrongBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FFF0F3',
-    padding: 12,
+  extraIcon: {
+    width: 38,
+    height: 38,
     borderRadius: 14,
-  },
-  trapWrongText: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#B0173A',
-    fontStyle: 'italic',
-  },
-  trapExplainBox: {
-    gap: 8,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: '#E9FAF0',
-  },
-  trapNaturalText: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#176B3A',
-  },
-  listenMiniBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
-  listenMiniText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#176B3A',
+  extraTitle: { fontFamily: FONTS.displaySemi, fontSize: 15.5, fontWeight: '600', color: THEME.ink },
+  extraSub: { fontFamily: FONTS.bold, fontSize: 12, fontWeight: '700', color: THEME.ink2 },
+  liveDots: { flexDirection: 'row', gap: 4, marginTop: 4 },
+  liveDot: { flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(24,25,32,0.12)' },
+  trapCard: {
+    gap: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
   },
+  trapHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: PASTEL.violet,
+    borderRadius: 20,
+    padding: 12,
+  },
+  trapHeadIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    backgroundColor: '#6D4AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trapTitle: { fontFamily: FONTS.displaySemi, fontSize: 17, fontWeight: '600', color: THEME.ink },
+  trapSub: { fontFamily: FONTS.semi, fontSize: 12.5, color: THEME.ink2 },
+  trapWrongBox: { gap: 4, backgroundColor: PASTEL.blush, padding: 14, borderRadius: 18 },
+  trapTagRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  trapWrongLabel: { fontFamily: FONTS.extraBold, fontSize: 11.5, color: THEME.red },
+  trapWrongText: { fontFamily: FONTS.bold, fontSize: 16, fontWeight: '700', color: '#A32037', fontStyle: 'italic' },
+  trapExplainBox: { gap: 10, padding: 14, borderRadius: 18, backgroundColor: PASTEL.mint },
+  trapNaturalText: { flex: 1, fontFamily: FONTS.extraBold, fontSize: 15, fontWeight: '800', color: THEME.green },
+  listenMiniBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FFFFFF', paddingHorizontal: 11, paddingVertical: 6, borderRadius: RADIUS.pill },
+  listenMiniText: { fontFamily: FONTS.bold, fontSize: 12, fontWeight: '700', color: THEME.green },
 });

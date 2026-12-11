@@ -1,0 +1,50 @@
+/*
+ * LingoPulse · medidas de la web.
+ * Los COLORES, las fuentes y los radios base vienen de @lingopulse/shared (design/tokens.ts):
+ * Base.astro los inyecta como variables `--lp-…` (las mismas que usa la app).
+ * Aquí solo quedan las medidas propias de la web (escala fluida, espaciado, estructura).
+ */
+:root {
+  color-scheme: light;
+
+  /* Tipografía fluida (la escala base es la de la app; en pantallas grandes crece) */
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  --fs-2xl: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  --fs-hero: clamp(2.6rem, 1.6rem + 5vw, 5.5rem);
+
+  /* Forma: botones con "labio" 3D del mismo tono, más oscuro (como el Button de la app) */
+  --line: 2px;
+  --radius-sm: var(--lp-radius-sm);
+  --radius-md: var(--lp-radius-control);
+  --radius-lg: var(--lp-radius-card);
+  --radius-pill: var(--lp-radius-pill);
+  --lift: 4px;
+  --shadow-toy: 0 var(--lift) 0 var(--lp-border);
+  --shadow-soft: 0 12px 26px -10px rgb(30 53 102 / 0.18);
+
+  /* Espaciado */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 72px;
+
+  /* Movimiento */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 140ms;
+  --dur-mid: 280ms;
+  --dur-slow: 600ms;
+
+  /* Estructura del juego */
+  --rail-w: 104px;
+  --aside-w: 340px;
+  --nav-h: 76px;
+}

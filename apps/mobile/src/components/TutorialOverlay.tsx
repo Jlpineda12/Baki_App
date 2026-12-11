@@ -3,8 +3,10 @@ import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDime
 import { Text } from '../i18n';
 import { useGame, type TabId } from '../context/GameContext';
 import { unitsForLevel } from '@lingopulse/shared';
+import { displayPetName } from '../game/pet';
 import { playSfx } from '../services/sfx';
-import { Pet3D } from './Pet3D';
+import { FONTS, PASTEL, RADIUS, THEME } from '../theme/colors';
+import { BakiBuddy } from './BakiBuddy';
 import { haptic } from './motion';
 
 const NATIVE = Platform.OS !== 'web';
@@ -12,9 +14,7 @@ const NATIVE = Platform.OS !== 'web';
 interface TourStep {
   title: string;
   body: string;
-  /** Pestaña que se abre detrás del globo y que se resalta en la barra inferior. */
   tab?: TabId;
-  /** Mini reto interactivo dentro del tutorial. */
   quiz?: { q: string; options: string[]; answer: number; praise: string };
   cta?: string;
 }
@@ -23,54 +23,53 @@ const TAB_ORDER: TabId[] = ['home', 'daily', 'practice', 'pet'];
 
 const STEPS: TourStep[] = [
   {
-    title: '¡Hola! Soy tu huevo 🥚',
-    body: 'Cada cosa que aprendas en inglés me dará energía. Con tu primera actividad voy a eclosionar… ¡y luego creceré contigo!',
+    title: '¡Hola! Soy Baki',
+    body: 'Cada actividad de inglés que completes me da energía y me hace crecer contigo etapa por etapa.',
   },
   {
-    title: 'Tu Ruta de hoy',
-    body: 'Aquí ves tu meta diaria, tu racha de fueguitos 🔥 y tus monedas. Practica un poco cada día para no apagar la llama.',
+    title: 'Tu ruta diaria',
+    body: 'Aquí ves tu sesión de 5 minutos, tu semana de racha y tus monedas. Practica un poco cada día para mantenerla encendida.',
     tab: 'home',
   },
   {
     title: 'Una isla por día',
-    body: 'Cada isla es una unidad completa: vocabulario, gramática, situaciones de la vida real, reading, listening, speaking, writing y un quiz final. La siguiente se abre mañana: así aprendes sin saturarte.',
+    body: 'Cada isla reúne vocabulario, listening, reading, speaking y un reto final. La siguiente abre mañana para avanzar sin saturarte.',
     tab: 'practice',
   },
   {
-    title: 'Mini reto ✨',
-    body: 'Así se sienten las islas. Elige la respuesta correcta:',
+    title: 'Mini reto rápido',
+    body: 'Así se sienten las islas. Elige la respuesta más natural:',
     quiz: {
       q: 'Someone says "Nice to meet you!". You answer…',
       options: ['Nice to meet you too!', 'I am fine, thank you.', 'See you tomorrow.'],
       answer: 0,
-      praise: '¡Perfecto! En las islas recibirás explicación y pronunciación de cada frase.',
+      praise: '¡Perfecto! En cada isla verás explicación y pronunciación real.',
     },
   },
   {
-    title: 'Habla y te escucho 🎙️',
-    body: 'En speaking presionas el micrófono y hablas en inglés. Te doy puntuación de pronunciación, fluidez y gramática, y te digo qué mejorar.',
+    title: 'Habla y te escucho',
+    body: 'Toca el micrófono y habla en inglés. Recibirás puntuación de pronunciación, fluidez y consejos claros para mejorar.',
     tab: 'practice',
   },
   {
     title: 'El Cofre Diario',
-    body: 'Cada día trae palabras, expresiones y phrasal verbs nuevos con un mini quiz. ¡Abre el cofre y guarda tus favoritas!',
+    body: 'Cada día llegan palabras y expresiones nuevas con su quiz y práctica de voz. Guarda tus favoritas en tu álbum.',
     tab: 'daily',
   },
   {
-    title: 'Tu compañero',
-    body: 'Aquí me cuidas, decoras mi casa y me personalizas: cara, pelo, ropa, gorros, ¡hasta pintura facial! Cuanto más aprendes, más crezco.',
+    title: 'Tu estudio Baki',
+    body: 'Elige entre 10 formas de pastelería, colores flat, ojos, accesorios y fondos con textura. Cuanto más practiques, más evoluciono.',
     tab: 'pet',
   },
   {
-    title: '¡Listo para tu primera isla!',
-    body: 'Empieza ahora la isla 1. Cuando termines tu primera actividad, saldré del huevo. 🐣',
+    title: '¡Listo para empezar!',
+    body: 'Abre ahora tu primera isla y completemos juntos tu primer paso de hoy.',
     cta: 'Ir a mi primera isla',
   },
 ];
 
 /**
- * Tutorial interactivo para jugadores nuevos: la mascota (aún en su huevo) guía por la app,
- * abre cada pestaña detrás del globo, resalta el botón en la barra y propone un mini reto.
+ * Guía interactiva de Baki (100% flat, sin emojis, sin subtítulos antes de títulos).
  */
 export function TutorialOverlay() {
   const { progress, finishTutorial, setTab, openScreen, pet, petStage } = useGame();
@@ -81,6 +80,7 @@ export function TutorialOverlay() {
   const pulse = useRef(new Animated.Value(0)).current;
   const visible = progress.onboarded && progress.tutorialDone === false;
   const step = STEPS[i]!;
+  const petName = displayPetName(pet.name);
 
   useEffect(() => {
     if (!visible) return;
@@ -94,7 +94,7 @@ export function TutorialOverlay() {
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
         Animated.timing(pulse, { toValue: 0, duration: 700, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE }),
-      ])
+      ]),
     );
     loop.start();
     return () => loop.stop();
@@ -123,7 +123,7 @@ export function TutorialOverlay() {
   };
 
   const tabIdx = step.tab ? TAB_ORDER.indexOf(step.tab) : -1;
-  const barW = Math.min(width, 720) - 32;
+  const barW = Math.min(width, 460) - 24;
   const barLeft = (width - barW) / 2;
 
   return (
@@ -148,27 +148,26 @@ export function TutorialOverlay() {
             styles.card,
             {
               opacity: enter,
-              transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) }],
+              transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }],
             },
           ]}
         >
           <View style={styles.header}>
             <View style={styles.petBubble}>
-              <Pet3D
+              <BakiBuddy
                 config={pet}
-                mood={picked !== null && step.quiz && picked === step.quiz.answer ? 'celebrate' : 'happy'}
                 stage={petStage.stage}
-                growth={Math.min(1, petStage.progress + 0.3)}
-                reactKey={picked === step.quiz?.answer ? 1 : 0}
-                size={110}
-                backgroundColor="#EAF3FF"
+                mood={picked !== null && step.quiz && picked === step.quiz.answer ? 'celebrate' : 'happy'}
+                state={picked !== null && step.quiz && picked === step.quiz.answer ? 'celebrate' : 'idle'}
+                size={76}
+                showVoiceDots={false}
               />
             </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={styles.kicker}>
-                PASO {i + 1} DE {STEPS.length}
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={styles.title}>{i === 0 ? `¡Hola! Soy ${petName}` : step.title}</Text>
+              <Text style={styles.stepSub}>
+                Paso {i + 1} de {STEPS.length}
               </Text>
-              <Text style={styles.title}>{step.title}</Text>
             </View>
           </View>
           <Text style={styles.body}>{step.body}</Text>
@@ -195,8 +194,8 @@ export function TutorialOverlay() {
                 );
               })}
               {picked !== null ? (
-                <Text style={[styles.feedback, { color: picked === step.quiz.answer ? '#168A4C' : '#C2253F' }]}>
-                  {picked === step.quiz.answer ? step.quiz.praise : 'Casi. Piensa: te dijeron "encantado de conocerte". ¡Inténtalo otra vez!'}
+                <Text style={[styles.feedback, { color: picked === step.quiz.answer ? THEME.green : THEME.red }]}>
+                  {picked === step.quiz.answer ? step.quiz.praise : 'Casi. Piensa: te dijeron "encantado de conocerte". Inténtalo otra vez.'}
                 </Text>
               ) : null}
             </View>
@@ -234,53 +233,61 @@ export function TutorialOverlay() {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(14,22,48,0.55)',
+    backgroundColor: 'rgba(24,25,32,0.52)',
     justifyContent: 'flex-end',
     alignItems: 'center',
     padding: 16,
-    paddingBottom: 118,
+    paddingBottom: 112,
   },
   spot: {
     position: 'absolute',
-    bottom: 22,
+    bottom: 20,
     width: 84,
-    height: 64,
+    height: 62,
     borderRadius: 22,
-    borderWidth: 4,
-    borderColor: '#FFD54A',
-    backgroundColor: 'rgba(255,213,74,0.18)',
+    borderWidth: 3.5,
+    borderColor: '#FFCA3A',
+    backgroundColor: 'rgba(255,202,58,0.18)',
   },
   card: {
     width: '100%',
     maxWidth: 460,
     backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 18,
-    gap: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
+    borderRadius: 30,
+    padding: 20,
+    gap: 13,
+    shadowColor: '#181920',
+    shadowOpacity: 0.18,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 10 },
     elevation: 12,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  petBubble: { width: 96, height: 96, borderRadius: 999, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF' },
-  kicker: { fontSize: 11, fontWeight: '900', letterSpacing: 1.2, color: '#7B5CFF' },
-  title: { fontSize: 21, fontWeight: '900', color: '#1E2436', letterSpacing: -0.4 },
-  body: { fontSize: 15.5, lineHeight: 22, color: '#3E4863' },
-  quizQ: { fontSize: 15, fontWeight: '800', color: '#1E2436' },
-  option: { borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: '#EEF2FA', borderWidth: 2, borderColor: 'transparent' },
-  optionRight: { backgroundColor: '#22B567', borderColor: '#168A4C' },
-  optionWrong: { backgroundColor: '#FF4769', borderColor: '#C2253F' },
-  optionText: { fontSize: 15, fontWeight: '700', color: '#1E2436' },
-  feedback: { fontSize: 13.5, fontWeight: '700' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  petBubble: {
+    width: 88,
+    height: 88,
+    borderRadius: 26,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: PASTEL.violet,
+  },
+  title: { fontFamily: FONTS.displayBold, fontSize: 22, fontWeight: '700', color: THEME.ink, letterSpacing: -0.3 },
+  stepSub: { fontFamily: FONTS.bold, fontSize: 12.5, fontWeight: '700', color: THEME.ink3 },
+  body: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 22, color: THEME.ink2 },
+  quizQ: { fontFamily: FONTS.extraBold, fontSize: 15, fontWeight: '800', color: THEME.ink },
+  option: { borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: THEME.fill },
+  optionRight: { backgroundColor: THEME.green },
+  optionWrong: { backgroundColor: THEME.red },
+  optionText: { fontFamily: FONTS.bold, fontSize: 15, fontWeight: '700', color: THEME.ink },
+  feedback: { fontFamily: FONTS.bold, fontSize: 13.5, fontWeight: '700' },
   dots: { flexDirection: 'row', gap: 6, justifyContent: 'center' },
-  dot: { width: 7, height: 7, borderRadius: 99, backgroundColor: '#DCE3F0' },
-  dotOn: { width: 20, backgroundColor: '#007AFF' },
-  dotDone: { backgroundColor: '#9CC7FF' },
+  dot: { width: 7, height: 7, borderRadius: 99, backgroundColor: THEME.border },
+  dotOn: { width: 22, backgroundColor: '#6D4AFF' },
+  dotDone: { backgroundColor: '#C3B2FF' },
   actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   skip: { paddingHorizontal: 12, paddingVertical: 10 },
-  skipText: { fontSize: 15, fontWeight: '700', color: '#7E89A6' },
-  cta: { backgroundColor: '#007AFF', borderRadius: 999, paddingHorizontal: 24, paddingVertical: 13 },
-  ctaText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16 },
+  skipText: { fontFamily: FONTS.bold, fontSize: 15, fontWeight: '700', color: THEME.ink3 },
+  cta: { backgroundColor: '#6D4AFF', borderRadius: RADIUS.pill, paddingHorizontal: 26, paddingVertical: 13 },
+  ctaText: { fontFamily: FONTS.extraBold, color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
 });

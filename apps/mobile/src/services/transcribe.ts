@@ -4,6 +4,7 @@ import { mergePronunciation, type PronunciationReport, type SupportedLocale } fr
 import { apiHeaders, getApiBaseUrl } from './config';
 import { getUiLanguage } from '../i18n';
 import { ensureAiConsent } from './aiConsent';
+import { isServerReachable, markServerDown, markServerUp } from './serverStatus';
 
 export interface ServerTranscript {
   transcript: string;
@@ -52,7 +53,6 @@ function blobToBase64(blob: Blob): Promise<string> {
 export async function encodeAudio(source: string | Blob): Promise<{ audioBase64: string; mimeType: string } | null> {
   if (typeof source === 'string') {
     if (Platform.OS === 'web') return null;
-    // API nueva de archivos (SDK 54+): la antigua readAsStringAsync ya no existe en el import principal.
     return { audioBase64: await new File(source).base64(), mimeType: mimeFromUri(source) };
   }
   return { audioBase64: await blobToBase64(source), mimeType: source.type || 'audio/webm' };
@@ -61,7 +61,6 @@ export async function encodeAudio(source: string | Blob): Promise<{ audioBase64:
 /**
  * Envía la grabación al backend: transcribe (Azure o Gemini) y, si el backend tiene Azure,
  * evalúa la pronunciación palabra por palabra (contra `referenceText` si se lee una frase).
- * Devuelve null si el backend no está disponible o no tiene voz configurada.
  */
 export async function transcribeRecording(
   source: string | Blob,
@@ -69,12 +68,12 @@ export async function transcribeRecording(
   referenceText?: string
 ): Promise<ServerTranscript | null> {
   try {
+    if (!(await isServerReachable())) return null;
     if (!(await ensureAiConsent())) return null;
     const encoded = await encodeAudio(source);
     if (!encoded) return null;
     const { audioBase64, mimeType } = encoded;
     const controller = new AbortController();
-    // Habla libre de 2+ min: Azure evalúa frase por frase (~20 s por minuto de audio).
     const timer = setTimeout(() => controller.abort(), 150_000);
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/speech/transcribe`, {
@@ -89,6 +88,7 @@ export async function transcribeRecording(
         }),
         signal: controller.signal,
       });
+      markServerUp();
       if (!res.ok) return null;
       const data = (await res.json()) as Partial<ServerTranscript>;
       if (data.silent) return { transcript: '', confidence: null, pronunciation: null, silent: true };
@@ -103,7 +103,8 @@ export async function transcribeRecording(
     } finally {
       clearTimeout(timer);
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof TypeError) markServerDown();
     return null;
   }
 }
@@ -124,12 +125,6 @@ async function postReview(body: object): Promise<Response> {
   }
 }
 
-/**
- * Segunda pasada: Gemini escucha la grabación y detecta errores que la medición acústica no vio,
- * además de devolver la transcripción literal con los errores del estudiante.
- * Con `audioId` el servidor ya la empezó al transcribir: se recoge sin volver a subir el audio.
- * Si el servidor ya no la tiene (reinicio u otra instancia), se reenvía la grabación.
- */
 export async function reviewRecording(
   source: string | Blob,
   locale: SupportedLocale,
@@ -157,7 +152,6 @@ export async function reviewRecording(
   }
 }
 
-/** Aplica la revisión de IA sobre el resultado actual (Azure + Gemini, o solo Gemini si no había nada). */
 export function applyReview(current: PronunciationReport | null, review: PronunciationReview | null): PronunciationReport | null {
   if (!review?.pronunciation) return current;
   if (!current) return review.pronunciation;

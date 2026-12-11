@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon } from './FlatIcons';
 import Svg, {
   Circle,
   Defs,
@@ -312,7 +312,7 @@ export function VoiceEnergyStreamVfx({
       <View style={styles.voiceStreamTrack}>
         {/* Nodo Izquierdo: Tu Voz */}
         <View style={styles.voiceNodeMic}>
-          <Ionicons name="mic" size={18} color="#FFFFFF" />
+          <FlatIcon name="mic" size={18} color="#FFFFFF" />
         </View>
 
         {/* Canal de partículas viajando hacia la estrella del compañero */}
@@ -606,7 +606,7 @@ export function TomodachiDreamModal({
               </Text>
             </View>
             <PressableScale onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={18} color={TOON_INK} />
+              <FlatIcon name="close" size={18} color={TOON_INK} />
             </PressableScale>
           </View>
 
@@ -683,7 +683,7 @@ export function TomodachiDreamModal({
               hapticKind="light"
               style={styles.dreamSpeechBubble}
             >
-              <Ionicons name="volume-high" size={18} color={THEME.blue} />
+              <FlatIcon name="volume" size={18} color={THEME.blue} />
               <Text style={styles.dreamSpeechText}>{dream.dreamBubbleEn}</Text>
             </PressableScale>
           </View>
@@ -1040,7 +1040,7 @@ const styles = StyleSheet.create({
   dreamCompletedTag: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#16A34A',
+    color: '#15804A',
   },
   dreamSpeechBubble: {
     flexDirection: 'row',

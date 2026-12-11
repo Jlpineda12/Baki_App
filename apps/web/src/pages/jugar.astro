@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import GameApp from '../game/GameApp.tsx';
+---
+
+<Base title="Jugar · LingoPulse">
+  <GameApp client:load />
+</Base>
+
+<style is:global>
+  .boot {
+    min-height: 100dvh;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 12px;
+    font-family: var(--lp-font-display);
+    font-weight: 600;
+    color: var(--lp-ink2);
+  }
+  .boot img {
+    animation: float 2.4s ease-in-out infinite;
+  }
+</style>

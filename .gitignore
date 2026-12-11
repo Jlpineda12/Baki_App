@@ -3,8 +3,9 @@ node_modules/
 .pnp
 .pnp.js
 
-# Expo / React Native
+# Expo / React Native / Astro
 .expo/
+.astro/
 dist/
 web-build/
 ios/

@@ -10,6 +10,14 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { useFonts } from 'expo-font';
+import { Fredoka_600SemiBold, Fredoka_700Bold } from '@expo-google-fonts/fredoka';
+import {
+  Nunito_500Medium,
+  Nunito_600SemiBold,
+  Nunito_700Bold,
+  Nunito_800ExtraBold,
+} from '@expo-google-fonts/nunito';
 import { AppStateProvider } from './src/context/AppStateContext';
 import { GameProvider, useGame, type Screen } from './src/context/GameContext';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
@@ -17,6 +25,7 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { navigationRef, type RootStackParamList } from './src/navigation/navigationRef';
 import { CompanionTraveler, RewardToast, TabBar, TopBar } from './src/components/AppChrome';
+import { PaperTextureOverlay } from './src/components/TexturedBackdrop';
 import { SplashScreen } from './src/components/SplashScreen';
 import { GrowthCelebration } from './src/components/GrowthCelebration';
 import { TutorialOverlay } from './src/components/TutorialOverlay';
@@ -42,11 +51,15 @@ import { UnitScreen } from './src/screens/UnitScreen';
 import { THEME } from './src/theme/colors';
 import { setUiLanguage } from './src/i18n';
 import { uiLanguageFor } from '@lingopulse/shared';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { installCrashGuard } from './src/services/crashGuard';
+
+installCrashGuard();
 
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const style = document.createElement('style');
   style.textContent =
-    'body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;background:#F5F5F7}' +
+    'body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;background:#FAF9F6}' +
     'input,textarea{outline:none}';
   document.head.appendChild(style);
 }
@@ -89,17 +102,19 @@ function TabContent() {
   return <HomeScreen />;
 }
 
-/** Marco común: desplazamiento vertical y ancho máximo legible. */
-function ScreenFrame({ children }: { children: React.ReactNode }) {
+/** Marco común: lienzo limpio, desplazamiento vertical y ancho máximo legible. */
+function ScreenFrame({ children, fullScreen = false }: { children: React.ReactNode; fullScreen?: boolean }) {
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: THEME.bg }}
-      contentContainerStyle={styles.scrollContent}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.maxWidth}>{children}</View>
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: THEME.bg }}>
+      <ScrollView
+        style={{ flex: 1, backgroundColor: 'transparent' }}
+        contentContainerStyle={[styles.scrollContent, fullScreen && { paddingBottom: 32 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.maxWidth}>{children}</View>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -107,6 +122,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function TabsRoute() {
   const { tab, setTab, currentAccount } = useGame();
+  const goHome = () => setTab('home');
   const scrollKey = `${currentAccount?.id}-tab-${tab}`;
   // Android: "Atrás" en una pestaña secundaria vuelve a Inicio en vez de cerrar la app.
   useEffect(() => {
@@ -124,16 +140,22 @@ function TabsRoute() {
   return (
     <ScreenFrame key={scrollKey}>
       <ScreenTransition transitionKey={scrollKey}>
-        <TabContent />
+        <ErrorBoundary variant="screen" name={`pestaña ${tab}`} resetKey={scrollKey} onExit={tab === 'home' ? undefined : goHome}>
+          <TabContent />
+        </ErrorBoundary>
       </ScreenTransition>
     </ScreenFrame>
   );
 }
 
 function DetailRoute({ route }: NativeStackScreenProps<RootStackParamList, 'screen'>) {
+  const { goBack } = useGame();
+  const screen = route.params?.screen ?? { name: 'tabs' };
   return (
-    <ScreenFrame>
-      <DetailContent screen={route.params.screen} />
+    <ScreenFrame fullScreen>
+      <ErrorBoundary variant="screen" name={`pantalla ${screen.name}`} resetKey={route.key} onExit={goBack}>
+        <DetailContent screen={screen} />
+      </ErrorBoundary>
     </ScreenFrame>
   );
 }
@@ -143,7 +165,7 @@ const navTheme = {
   colors: { ...DefaultTheme.colors, background: THEME.bg, card: THEME.bg },
 };
 
-/** Transición suave entre pantallas (fundido + leve desplazamiento). */
+/** Transición elástica y fluida entre pantallas (fade + deslizamiento + micro-escala estilo Ahead/Headspace). */
 function ScreenTransition({
   transitionKey,
   children,
@@ -154,22 +176,28 @@ function ScreenTransition({
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     v.setValue(0);
-    Animated.timing(v, {
+    Animated.spring(v, {
       toValue: 1,
-      duration: 380,
-      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+      friction: 9,
+      tension: 76,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [transitionKey, v]);
   return (
     <Animated.View
       style={{
-        opacity: v,
+        opacity: v.interpolate({ inputRange: [0, 0.45, 1], outputRange: [0, 0.85, 1] }),
         transform: [
           {
             translateY: v.interpolate({
               inputRange: [0, 1],
-              outputRange: [18, 0],
+              outputRange: [20, 0],
+            }),
+          },
+          {
+            scale: v.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.985, 1],
             }),
           },
         ],
@@ -181,8 +209,17 @@ function ScreenTransition({
 }
 
 function Shell() {
-  const { ready, currentAccount, progress, pet, streakView, syncNavigation } = useGame();
+  const { ready, currentAccount, progress, pet, streakView, syncNavigation, screen } = useGame();
   const [splashDone, setSplashDone] = useState(false);
+  const [fontsLoaded, fontError] = useFonts({
+    Fredoka_600SemiBold,
+    Fredoka_700Bold,
+    Nunito_500Medium,
+    Nunito_600SemiBold,
+    Nunito_700Bold,
+    Nunito_800ExtraBold,
+  });
+  const appReady = ready && (fontsLoaded || Boolean(fontError));
 
   // A1–A2: la app explica en español. B1 en adelante: toda la app en inglés.
   // El registro y el test de ubicación van en español (aún no se conoce el nivel real).
@@ -209,12 +246,12 @@ function Shell() {
     });
   }, [reminders?.enabled, reminders?.hour, pet.name, streakView.streak, streakView.activeToday, uiLang]);
 
-  // Pantalla de carga profesional animada al abrir la aplicación
-  if (!ready || !splashDone) {
+  // Pantalla de carga vibrante estilo Paired / Ahead
+  if (!appReady || !splashDone) {
     return (
       <>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFD9A8" />
-        <SplashScreen ready={ready} petSpecies={pet.species} onFinish={() => setSplashDone(true)} />
+        <StatusBar barStyle="light-content" backgroundColor="#6D4AFF" />
+        <SplashScreen ready={appReady} petSpecies={pet.species} onFinish={() => setSplashDone(true)} />
       </>
     );
   }
@@ -223,10 +260,14 @@ function Shell() {
     return (
       <>
         <StatusBar barStyle="dark-content" backgroundColor={THEME.bg} />
-        <AuthScreen />
+        <ErrorBoundary variant="screen" name="registro">
+          <AuthScreen />
+        </ErrorBoundary>
       </>
     );
   }
+
+  const isFullScreenFocus = screen.name !== 'tabs';
 
   return (
     <View style={{ flex: 1 }}>
@@ -238,7 +279,11 @@ function Shell() {
         onReady={syncNavigation}
         onStateChange={syncNavigation}
       >
-        <TopBar />
+        {!isFullScreenFocus ? (
+          <ErrorBoundary name="barra superior" fallback={null}>
+            <TopBar />
+          </ErrorBoundary>
+        ) : null}
         <View style={{ flex: 1 }}>
           <Stack.Navigator
             screenOptions={{
@@ -254,12 +299,17 @@ function Shell() {
           </Stack.Navigator>
         </View>
       </NavigationContainer>
-      <CompanionTraveler />
-      <TabBar />
-      <RewardToast />
-      <StreakCelebration />
-      <GrowthCelebration />
-      <TutorialOverlay />
+      {!isFullScreenFocus ? (
+        <ErrorBoundary name="barra de pestañas" fallback={null}>
+          <TabBar />
+        </ErrorBoundary>
+      ) : null}
+      <ErrorBoundary name="avisos" fallback={null}>
+        <RewardToast />
+        <StreakCelebration />
+        <GrowthCelebration />
+        <TutorialOverlay />
+      </ErrorBoundary>
       <AiConsentModal />
     </View>
   );
@@ -267,15 +317,19 @@ function Shell() {
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <GameProvider>
-        <AppStateProvider>
-          <SafeAreaView style={styles.safeArea}>
-            <Shell />
-          </SafeAreaView>
-        </AppStateProvider>
-      </GameProvider>
-    </SafeAreaProvider>
+    <ErrorBoundary variant="app" name="proveedores">
+      <SafeAreaProvider>
+        <GameProvider>
+          <AppStateProvider>
+            <SafeAreaView style={styles.safeArea}>
+              <ErrorBoundary variant="app" name="app">
+                <Shell />
+              </ErrorBoundary>
+            </SafeAreaView>
+          </AppStateProvider>
+        </GameProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 

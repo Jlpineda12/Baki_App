@@ -127,6 +127,11 @@ function wavHeader(dataBytes: number): Buffer {
   return h;
 }
 
+/** Envuelve PCM 16 kHz mono 16 bits en un WAV (el audio que llega por el WebSocket). */
+export function pcmToWav(pcm: Buffer): Buffer {
+  return Buffer.concat([wavHeader(pcm.length), pcm]);
+}
+
 /**
  * Parte un WAV en trozos de como máximo `maxSec` segundos (el servicio rápido de Azure
  * acepta hasta 60 s por petición). Busca cortar en el instante más silencioso cerca del límite

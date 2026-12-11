@@ -1,13 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon } from '../components/FlatIcons';
 import { READING_PASSAGES, type ReadingPassage } from '@lingopulse/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { MultipleChoice } from '../components/MultipleChoice';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ScreenHeader, ui } from '../components/ui';
-import { speakEnglishPhrase } from '../services/speech';
+import { sayEnglish } from '../services/neuralTts';
 import { COLORS } from '../theme/colors';
 
 type Piece = { text: string; term?: string };
@@ -32,10 +32,13 @@ function splitByGlossary(paragraph: string, terms: string[]): Piece[] {
 }
 
 export function ReadingScreen({ passageId, embedded = false }: { passageId?: string; embedded?: boolean }) {
-  const { goBack, completeActivity, openScreen } = useGame();
+  const { goBack, completeActivity, openScreen, progress } = useGame();
   const { locale } = useAppState();
   const [passage, setPassage] = useState<ReadingPassage>(
-    READING_PASSAGES.find((p) => p.id === passageId) ?? READING_PASSAGES[0]!
+    () =>
+      READING_PASSAGES.find((p) => p.id === passageId) ??
+      READING_PASSAGES.find((p) => p.level === progress.level) ??
+      READING_PASSAGES[0]!
   );
   const [selected, setSelected] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
@@ -85,9 +88,9 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
                 )
               )}
             </Text>
-            <Pressable onPress={() => speakEnglishPhrase(para, locale)}>
+            <Pressable onPress={() => sayEnglish(para, locale)}>
               <View style={ui.row}>
-                <Ionicons name="volume-high" size={14} color={COLORS.accentBlue} />
+                <FlatIcon name="volume" size={14} color={COLORS.accentBlue} />
                 <Text style={styles.listen}>Escuchar párrafo</Text>
               </View>
             </Pressable>
@@ -95,10 +98,10 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
         ))}
         {selected ? (
           <View style={styles.gloss}>
-            <Text style={styles.glossTerm}>
-              {selected}{' '}
-              <Ionicons name="volume-high" size={16} color="#065F46" onPress={() => speakEnglishPhrase(selected, locale)} />
-            </Text>
+            <Pressable onPress={() => sayEnglish(selected, locale)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.glossTerm}>{selected}</Text>
+              <FlatIcon name="volume" size={16} color="#065F46" />
+            </Pressable>
             <Text style={styles.glossDef}>{passage.glossary[selected]}</Text>
           </View>
         ) : null}

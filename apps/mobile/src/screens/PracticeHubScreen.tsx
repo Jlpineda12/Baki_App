@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { FlatIcon, resolveFlatIcon, type FlatIconName } from '../components/FlatIcons';
+import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   CEFR_LEVEL_META,
@@ -44,8 +45,33 @@ import {
   ui,
 } from '../components/ui';
 import { playSfx } from '../services/sfx';
-import { speakEnglishPhrase } from '../services/speech';
-import { GRADIENTS, SHADOW, THEME, TYPE } from '../theme/colors';
+import { sayEnglish } from '../services/neuralTts';
+import { RoleplayChat } from '../components/RoleplayChat';
+import { FONTS, GRADIENTS, PASTEL, RADIUS, SHADOW, THEME, TYPE } from '../theme/colors';
+
+const ISLAND_OFFSETS = [0, -56, -70, -14, 52, 68, 16, -48, -66, -12, 50, 0] as const;
+const ISLAND_COLORS = [
+  { solid: '#22B07D', soft: PASTEL.mint },
+  { solid: '#6D4AFF', soft: PASTEL.violet },
+  { solid: '#FF7A3D', soft: PASTEL.peach },
+  { solid: '#1B6EF3', soft: PASTEL.sky },
+  { solid: '#EE428A', soft: PASTEL.blush },
+  { solid: '#F2A318', soft: PASTEL.butter },
+] as const;
+const ISLAND_ICONS: readonly FlatIconName[] = [
+  'sparkle',
+  'heart',
+  'home',
+  'sun',
+  'compass',
+  'cup',
+  'chest',
+  'moon',
+  'game',
+  'map',
+  'bolt',
+  'trophy',
+];
 
 const LEVEL_FILTERS: readonly PracticeLevel[] = CEFR_LEVELS;
 
@@ -62,7 +88,7 @@ const HUB_WORLDS: Array<{
   id: HubCategory;
   label: string;
   biome: IslandBiomeKey;
-  mcIcon: keyof typeof MaterialCommunityIcons.glyphMap;
+  mcIcon: string;
 }> = [
   { id: 'topics', label: 'Islas Tema', biome: 'topics', mcIcon: 'island' },
   { id: 'speaking', label: 'Isla Voz', biome: 'speaking', mcIcon: 'microphone-variant' },
@@ -70,7 +96,6 @@ const HUB_WORLDS: Array<{
   { id: 'reading', label: 'Isla Lectura', biome: 'reading', mcIcon: 'book-open-page-variant' },
   { id: 'writing', label: 'Isla Pluma', biome: 'writing', mcIcon: 'fountain-pen-tip' },
   { id: 'roleplay', label: 'Roleplay IA', biome: 'roleplay', mcIcon: 'drama-masks' },
-  { id: 'placement', label: 'Templo Nivel', biome: 'placement', mcIcon: 'crown-circle' },
 ];
 
 interface IslandItem {
@@ -85,7 +110,7 @@ interface IslandItem {
 
 export function PracticeHubScreen() {
   const { locale } = useAppState();
-  const { progress, setLevel, openScreen, completeActivity, todayKey } = useGame();
+  const { progress, setLevel, openScreen, completeActivity, todayKey, pet, petStage } = useGame();
   const [activeTab, setActiveTab] = useState<HubCategory>('topics');
   const [lockedHint, setLockedHint] = useState<string | null>(null);
   const [levelPickerOpen, setLevelPickerOpen] = useState(false);
@@ -207,74 +232,133 @@ export function PracticeHubScreen() {
     );
   };
 
-  /** Islas por tema: cada una es una clase (teoría → práctica → quiz) y se abren en orden. */
+  /** Islas por tema: mapa serpenteante alegre y colorido con Baki saludando junto a tu isla activa. */
   const renderTopicsArchipelago = () => {
     const units = unitsForLevel(progress.level);
     const all = progress.units ?? {};
-    const currentIdx = units.findIndex((u) => unitStars(all[u.id]) === 0);
+    const currentIdx = Math.max(0, units.findIndex((u) => unitStars(all[u.id]) === 0));
     const conquered = units.filter((u) => unitStars(all[u.id]) > 0).length;
     const totalStars = units.reduce((a, u) => a + unitStars(all[u.id]), 0);
     return (
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: 16 }}>
+        {/* Banner vibrante de mapa (estilo Duolingo × Headspace) */}
         <Reveal index={2}>
-          <WorldBiomeHeader
-            biomeKey="topics"
-            description={`Cada isla es una unidad completa: vocabulario, gramática, situaciones de la vida diaria, reading, listening, speaking, writing y un quiz final. Una isla nueva cada día. ${conquered}/${units.length} conquistadas · ${totalStars} ⭐`}
-            totalCount={units.length}
-          />
+          <View style={styles.islandBanner}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.islandBannerTitle}>Mapa de islas · {progress.level}</Text>
+              <Text style={styles.islandBannerSub}>
+                Una isla nueva cada día · {conquered}/{units.length} completadas
+              </Text>
+              <View style={styles.islandStatRow}>
+                <View style={styles.islandStatPill}>
+                  <FlatIcon name="star" size={13} color="#FFCA3A" />
+                  <Text style={styles.islandStatText}>{totalStars} estrellas</Text>
+                </View>
+                <View style={styles.islandStatPill}>
+                  <FlatIcon name="compass" size={13} color="#FFFFFF" />
+                  <Text style={styles.islandStatText}>{units.length} paradas</Text>
+                </View>
+              </View>
+            </View>
+            <BakiBuddy config={pet} stage={petStage.stage} size={74} showVoiceDots={false} />
+          </View>
         </Reveal>
+
         {lockedHint ? (
-          <Card tone="amber">
-            <Text style={TYPE.callout}>{lockedHint}</Text>
-          </Card>
+          <View style={styles.lockedBanner}>
+            <FlatIcon name="lock" size={16} color="#9A6B16" />
+            <Text style={styles.lockedBannerText}>{lockedHint}</Text>
+          </View>
         ) : null}
+
         {units.length === 0 ? (
           <Card>
             <Text style={TYPE.callout}>Pronto habrá islas para este nivel.</Text>
           </Card>
         ) : null}
-        <IslandSkyBackdrop>
+
+        {/* Camino serpenteante colorido de islas (juguetón, sin tarjetas serias repetitivas) */}
+        <View style={styles.islandPath}>
           {units.map((u, idx) => {
             const stars = unitStars(all[u.id]);
             const lock = unitLockState(units, u.id, all, todayKey);
             const unlocked = lock === 'open';
-            const isLast = idx === units.length - 1;
+            const isCurrent = idx === currentIdx && unlocked;
+            const rawOffset = ISLAND_OFFSETS[idx % ISLAND_OFFSETS.length]!;
+            const offset = isCurrent && rawOffset === 0 ? -56 : rawOffset;
+            const tone = ISLAND_COLORS[idx % ISLAND_COLORS.length]!;
+            const iconName = ISLAND_ICONS[idx % ISLAND_ICONS.length]!;
+            const bakiSide = offset <= 0 ? 'right' : 'left';
+            const badgeBg = stars > 0 ? THEME.green : isCurrent ? tone.solid : unlocked ? tone.soft : '#ECEAE4';
+            const iconColor = stars > 0 || isCurrent ? '#FFFFFF' : unlocked ? tone.solid : THEME.ink3;
+
             return (
-              <Reveal key={u.id} index={3 + Math.min(idx, 8)}>
-                <FloatingIslandQuestNode
-                  index={idx}
-                  biomeKey="topics"
-                  stepLabel={`ISLA ${u.n} · ${stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : unlocked ? u.titleEs : lock === 'tomorrow' ? '🌙 mañana' : '🔒'}`}
-                  title={`${u.emoji} ${u.title}`}
-                  level={u.level}
-                  done={stars > 0}
-                  active={idx === currentIdx}
-                  showCompanion={idx === currentIdx}
-                  illustrationKind={SCENE_META[unitSceneTheme(u.id)].illustration}
-                  scene={
-                    idx === currentIdx
-                      ? { theme: unitSceneTheme(u.id), ...SCENE_META[unitSceneTheme(u.id)] }
-                      : undefined
-                  }
-                  onPress={() => {
-                    if (!unlocked) {
-                      setLockedHint(
-                        lock === 'tomorrow'
-                          ? `🌙 "${u.title}" se abre mañana. Una isla por día: hoy repasa lo aprendido con la práctica extra o el Cofre Diario.`
-                          : `🔒 "${u.title}" se abre cuando conquistes la isla ${u.n - 1} (aprueba su quiz final).`
-                      );
-                      playSfx('wrong');
-                      return;
-                    }
-                    setLockedHint(null);
-                    openScreen({ name: 'unit', unitId: u.id });
-                  }}
-                />
-                {!isLast ? <SkyBridgeConnector fromLeft={idx % 2 === 0} lit={stars > 0} /> : null}
+              <Reveal key={u.id} index={3 + Math.min(idx, 7)}>
+                <View style={styles.islandPathRow}>
+                  {isCurrent ? (
+                    <View style={[styles.islandBakiSide, bakiSide === 'left' ? { left: 4 } : { right: 4 }]}>
+                      <BakiSpeechBubble text="¡Vamos por esta!" pointer="bottom" style={{ maxWidth: 132, marginBottom: 2 }} />
+                      <BakiBuddy config={pet} stage={petStage.stage} state="greet" mood="happy" size={82} showVoiceDots={false} />
+                    </View>
+                  ) : null}
+
+                  <View style={[styles.islandNodeAnchor, { transform: [{ translateX: offset }] }]}>
+                    {isCurrent ? (
+                      <View style={styles.islandBeacon}>
+                        <Text style={[styles.islandBeaconText, { color: tone.solid }]}>ISLA {u.n}</Text>
+                      </View>
+                    ) : null}
+
+                    <PressableScale
+                      scaleTo={0.92}
+                      hapticKind={unlocked ? 'medium' : 'light'}
+                      onPress={() => {
+                        if (!unlocked) {
+                          setLockedHint(
+                            lock === 'tomorrow'
+                              ? `“${u.title}” abre mañana. Hoy puedes repasar en Práctica extra o el Cofre Diario.`
+                              : `“${u.title}” se abre cuando conquistes la isla ${u.n - 1}.`,
+                          );
+                          playSfx('wrong');
+                          return;
+                        }
+                        setLockedHint(null);
+                        openScreen({ name: 'unit', unitId: u.id });
+                      }}
+                    >
+                      <View
+                        style={[
+                          styles.islandMedallionRing,
+                          isCurrent && { borderColor: tone.solid, borderWidth: 3.5, backgroundColor: tone.soft },
+                          stars > 0 && { borderColor: '#B8EBD4', borderWidth: 2.5, backgroundColor: PASTEL.mint },
+                        ]}
+                      >
+                        <View style={[styles.islandMedallion, { backgroundColor: badgeBg }]}>
+                          <FlatIcon name={stars > 0 ? 'check' : unlocked ? iconName : 'lock'} size={28} color={iconColor} />
+                        </View>
+                      </View>
+                    </PressableScale>
+
+                    <View style={styles.islandLabelWrap}>
+                      <Text style={[styles.islandNodeTitle, isCurrent && { color: tone.solid }]} numberOfLines={1}>
+                        {u.title}
+                      </Text>
+                      <Text style={styles.islandNodeSub} numberOfLines={1}>
+                        {stars > 0
+                          ? `${stars}/3 estrellas`
+                          : unlocked
+                            ? u.titleEs
+                            : lock === 'tomorrow'
+                              ? 'Abre mañana'
+                              : `Isla ${u.n}`}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
               </Reveal>
             );
           })}
-        </IslandSkyBackdrop>
+        </View>
       </View>
     );
   };
@@ -285,133 +369,27 @@ export function PracticeHubScreen() {
     );
 
     if (selectedMission) {
-      const lineToSay =
-        missionStage === 0
-          ? selectedMission.openingLineEn
-          : missionStage === 1
-            ? selectedMission.twistLineEn
-            : selectedMission.closingLineEn;
-
+      // Conversación real con IA (o el guion si no hay conexión): ya no se "supera" con un botón.
       return (
         <Reveal index={2}>
-          <Card style={{ gap: 14 }}>
-            <View style={ui.rowBetween}>
-              <Badge
-                label={`Isla de Simulación ${selectedMission.level} · Turno ${missionStage + 1}/3`}
-                bg="#F0F4FF"
-                color={THEME.violet}
-                icon="chatbubbles"
-              />
-              <Button
-                label="Volver al mapa"
-                small
-                variant="secondary"
-                onPress={() => {
-                  setSelectedMission(null);
-                  setMissionStage(0);
-                }}
-              />
-            </View>
-            <Title>
-              {selectedMission.emoji} {selectedMission.title}
-            </Title>
-            <Text style={TYPE.subhead}>
-              Interlocutor:{' '}
-              <Text style={{ fontWeight: '800', color: THEME.ink }}>
-                {selectedMission.rolePersona}
-              </Text>
-            </Text>
-            <Text style={TYPE.footnote}>Misión: {selectedMission.scenarioEs}</Text>
-
-            <View style={styles.npcBubble}>
-              <View style={ui.rowBetween}>
-                <Text style={styles.npcSpeakerLabel}>
-                  {selectedMission.rolePersona} dice:
-                </Text>
-                <PressableScale
-                  onPress={() => speakEnglishPhrase(lineToSay, locale)}
-                  hapticKind="light"
-                  style={styles.speakerPill}
-                >
-                  <Ionicons name="volume-high" size={15} color={THEME.blue} />
-                  <Text style={styles.speakerPillText}>Escuchar voz</Text>
-                </PressableScale>
-              </View>
-              <Text style={styles.npcBubbleText}>“{lineToSay}”</Text>
-            </View>
-
-            <View style={{ gap: 6 }}>
-              <Text style={TYPE.caption}>
-                Frases clave recomendadas (tócalas si quieres escuchar su pronunciación):
-              </Text>
-              <View style={ui.rowWrap}>
-                {selectedMission.targetPhrases.map((p) => (
-                  <PressableScale
-                    key={p}
-                    hapticKind="light"
-                    onPress={() => speakEnglishPhrase(p, locale)}
-                  >
-                    <Badge
-                      label={` ${p}`}
-                      bg={THEME.fill}
-                      color={THEME.ink}
-                    />
-                  </PressableScale>
-                ))}
-              </View>
-            </View>
-
-            {missionStage < 2 ? (
-              <View style={ui.row}>
-                <Button
-                  label="Escuchar audio"
-                  icon="volume-high"
-                  variant="secondary"
-                  onPress={() => speakEnglishPhrase(lineToSay, locale)}
-                />
-                <Button
-                  label={
-                    missionStage === 0
-                      ? 'Superar turno 1 (Imprevisto)'
-                      : 'Superar turno 2 (Cerrar trato)'
-                  }
-                  icon="checkmark-circle"
-                  variant="gold"
-                  style={{ flex: 1 }}
-                  onPress={() => {
-                    const nextStage = (missionStage + 1) as 1 | 2;
-                    setMissionStage(nextStage);
-                    if (nextStage === 1) {
-                      playSfx('correct');
-                    } else {
-                      playSfx('fanfare');
-                      completeActivity({
-                        kind: 'speaking',
-                        title: `Roleplay: ${selectedMission.title}`,
-                        score: 95,
-                        speakingSec: 45,
-                      });
-                    }
-                  }}
-                />
-              </View>
-            ) : (
-              <View style={styles.roleplaySuccessBox}>
-                <Text style={styles.roleplaySuccessTitle}>
-                  ¡Isla de Roleplay conquistada! (+35 XP)
-                </Text>
-                <Button
-                  label="Explorar otra isla de Roleplay"
-                  icon="map"
-                  variant="primary"
-                  onPress={() => {
-                    setSelectedMission(null);
-                    setMissionStage(0);
-                  }}
-                />
-              </View>
-            )}
-          </Card>
+          <RoleplayChat
+            key={selectedMission.id}
+            mission={selectedMission}
+            locale={locale}
+            onExit={() => {
+              setSelectedMission(null);
+              setMissionStage(0);
+            }}
+            onFinish={({ score, speakingSec }) => {
+              setMissionStage(2);
+              completeActivity({
+                kind: 'speaking',
+                title: `Roleplay: ${selectedMission.title}`,
+                score,
+                speakingSec,
+              });
+            }}
+          />
         </Reveal>
       );
     }
@@ -437,7 +415,7 @@ export function PracticeHubScreen() {
                   color="#FFFFFF"
                   icon="sparkles"
                 />
-                <Ionicons name="arrow-forward-circle" size={28} color="#FFE082" />
+                <FlatIcon name="arrow-right" size={24} color="#FFCA3A" />
               </View>
               <Text style={styles.arenaTitle}> Santuario Voice Arena</Text>
               <Text style={styles.arenaSub}>
@@ -560,7 +538,7 @@ export function PracticeHubScreen() {
                 label="Escuchar pista de audio"
                 variant="blue"
                 small
-                onPress={() => speakEnglishPhrase(q.audioTextEn!, locale)}
+                onPress={() => sayEnglish(q.audioTextEn!, locale)}
               />
             ) : null}
 
@@ -630,45 +608,20 @@ export function PracticeHubScreen() {
 
   return (
     <View style={ui.screen}>
-      {/* Cabecera: título + nivel (un solo botón para cambiarlo) */}
+      {/* Cabecera limpia con insignia de nivel fija (no se cambia libremente de nivel) */}
       <Reveal index={0}>
         <View style={ui.rowBetween}>
           <View style={{ flex: 1 }}>
-            <LargeTitle subtitle={activeTab === 'topics' ? 'Tu ruta de unidades' : 'Práctica extra'}>Islas</LargeTitle>
+            <LargeTitle subtitle={activeTab === 'topics' ? 'Avanza isla por isla' : 'Refuerza tus habilidades'}>
+              Islas
+            </LargeTitle>
           </View>
-          <PressableScale onPress={() => setLevelPickerOpen((v) => !v)} hapticKind="select">
-            <View style={[styles.rankPill, { borderColor: levelMeta.color }]}>
-              <MaterialCommunityIcons name="crown" size={15} color={levelMeta.color} />
-              <Text style={styles.rankPillText}>Nivel {progress.level}</Text>
-              <Ionicons name={levelPickerOpen ? 'chevron-up' : 'chevron-down'} size={14} color={THEME.ink2} />
-            </View>
-          </PressableScale>
+          <View style={[styles.rankPill, { backgroundColor: PASTEL.mint }]}>
+            <FlatIcon name="crown" size={14} color={THEME.green} />
+            <Text style={[styles.rankPillText, { color: THEME.green }]}>Nivel {progress.level}</Text>
+          </View>
         </View>
       </Reveal>
-
-      {levelPickerOpen ? (
-        <Reveal index={0}>
-          <Card style={{ gap: 10 }}>
-            <Text style={TYPE.footnote}>
-              Las islas se adaptan a tu nivel. ¿No sabes cuál es? Haz la prueba del Templo Nivel.
-            </Text>
-            <View style={styles.levelGrid}>
-              {LEVEL_FILTERS.map((l) => (
-                <Chip
-                  key={l}
-                  label={`${l} · ${CEFR_LEVEL_META[l].titleEs}`}
-                  active={progress.level === l}
-                  color={CEFR_LEVEL_META[l].color}
-                  onPress={() => {
-                    setLevel(l);
-                    setLevelPickerOpen(false);
-                  }}
-                />
-              ))}
-            </View>
-          </Card>
-        </Reveal>
-      ) : null}
 
       {/* La ruta de unidades es el camino principal; las islas por habilidad son práctica extra. */}
       <Reveal index={1}>
@@ -682,7 +635,7 @@ export function PracticeHubScreen() {
                 onPress={() => setActiveTab(sec === 'route' ? 'topics' : activeTab === 'topics' ? 'speaking' : activeTab)}
                 style={[styles.segmentItem, active && styles.segmentItemActive]}
               >
-                <Ionicons name={sec === 'route' ? 'map' : 'barbell'} size={15} color={active ? THEME.ink : THEME.ink2} />
+                <FlatIcon name={sec === 'route' ? 'map' : 'bolt'} size={15} color={active ? THEME.ink : THEME.ink2} />
                 <Text style={[styles.segmentText, active && { color: THEME.ink }]}>
                   {sec === 'route' ? 'Mi ruta' : 'Práctica extra'}
                 </Text>
@@ -706,11 +659,11 @@ export function PracticeHubScreen() {
                 style={[
                   styles.worldTile,
                   { backgroundColor: active ? palette.accent : '#FFFFFF' },
-                  active && { borderColor: palette.accent, borderBottomColor: palette.cliffShadow },
+                  active && { borderColor: palette.accent },
                 ]}
               >
                 <View style={[styles.worldTileIcon, { backgroundColor: active ? 'rgba(255,255,255,0.22)' : `${palette.accent}1A` }]}>
-                  <MaterialCommunityIcons name={w.mcIcon} size={20} color={active ? '#FFFFFF' : palette.accent} />
+                  <FlatIcon name={resolveFlatIcon(w.mcIcon)} size={20} color={active ? '#FFFFFF' : palette.accent} />
                 </View>
                 <Text style={[styles.worldTileText, active && { color: '#FFFFFF' }]} numberOfLines={1}>
                   {w.label}
@@ -743,17 +696,132 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 999,
-    borderWidth: 2,
-    ...SHADOW.card,
   },
   rankPillText: {
-    fontSize: 12,
+    fontFamily: FONTS.extraBold,
+    fontSize: 12.5,
     fontWeight: '800',
     color: THEME.ink,
+  },
+  islandBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#22B07D',
+    borderRadius: 28,
+    padding: 18,
+  },
+  islandBannerTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  islandBannerSub: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.88)',
+  },
+  islandStatRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  islandStatPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+  },
+  islandStatText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12,
+    color: '#FFFFFF',
+  },
+  lockedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: PASTEL.butter,
+    borderRadius: 18,
+    padding: 13,
+  },
+  lockedBannerText: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
+    color: '#7A5B1E',
+    lineHeight: 19,
+  },
+  islandPath: {
+    paddingVertical: 10,
+    gap: 22,
+  },
+  islandPathRow: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 122,
+  },
+  islandBakiSide: {
+    position: 'absolute',
+    top: 2,
+    alignItems: 'center',
+    zIndex: 4,
+  },
+  islandNodeAnchor: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  islandBeacon: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
+  },
+  islandBeaconText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  islandMedallionRing: {
+    width: 90,
+    height: 90,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  islandMedallion: {
+    width: 74,
+    height: 74,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  islandLabelWrap: {
+    alignItems: 'center',
+    maxWidth: 180,
+  },
+  islandNodeTitle: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: THEME.ink,
+    textAlign: 'center',
+  },
+  islandNodeSub: {
+    fontFamily: FONTS.semi,
+    fontSize: 12,
+    color: THEME.ink2,
+    textAlign: 'center',
   },
   worldGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   segment: {

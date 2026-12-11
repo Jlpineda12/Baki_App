@@ -7,6 +7,7 @@ import type { PetSceneAction, SceneNpc, UnitSceneTheme } from '../game/unitScene
 import { createPetScene, type PetSceneHandle } from '../pet3d/petScene';
 import type { HouseSceneOptions } from '../pet3d/petHouse';
 import { haptic } from './motion';
+import { ErrorBoundary } from './ErrorBoundary';
 
 // En React Native / expo-gl con Three.js r163+, Three.js rechaza contextos que sean instanceof WebGLRenderingContext.
 // Este bypass permite que Three.js use el contexto acelerado de expo-gl como WebGL 2 sin lanzar error.
@@ -67,7 +68,7 @@ if (Platform.OS !== 'web') {
   };
 }
 
-export function Pet3D({
+function Pet3DInner({
   config,
   mood,
   size = 180,
@@ -248,7 +249,14 @@ export function Pet3D({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
 
-    const h = createPetScene(config, size / height, { house, stage, growth: growthStep / 8, focus, scenario, hatching });
+    let h: PetSceneHandle;
+    try {
+      h = createPetScene(config, size / height, { house, stage, growth: growthStep / 8, focus, scenario, hatching });
+    } catch (err) {
+      renderer.dispose();
+      console.warn(`[LingoPulse] No se pudo crear la mascota 3D: ${err instanceof Error ? err.message : err}`);
+      return;
+    }
     attach(h);
 
     let dragging = false;
@@ -297,10 +305,16 @@ export function Pet3D({
     const t0 = last;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      h.update(dt, (now - t0) / 1000);
-      renderer.render(h.scene, h.camera);
+      try {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        h.update(dt, (now - t0) / 1000);
+        renderer.render(h.scene, h.camera);
+      } catch (err) {
+        // Un fallo de la escena congela la mascota, pero no la app.
+        cancelAnimationFrame(raf);
+        console.warn(`[LingoPulse] Mascota 3D detenida: ${err instanceof Error ? err.message : err}`);
+      }
     };
     raf = requestAnimationFrame(loop);
 
@@ -321,6 +335,15 @@ export function Pet3D({
   useEffect(() => () => nativeCleanup.current?.(), []);
 
   const onContextCreate = (gl: ExpoWebGLRenderingContext) => {
+    try {
+      startNativeScene(gl);
+    } catch (err) {
+      // GL no disponible o escena inválida: sin mascota 3D, pero la app sigue.
+      console.warn(`[LingoPulse] Mascota 3D no disponible: ${err instanceof Error ? err.message : err}`);
+    }
+  };
+
+  const startNativeScene = (gl: ExpoWebGLRenderingContext) => {
     nativeCleanup.current?.();
     const w = gl.drawingBufferWidth;
     const hgt = gl.drawingBufferHeight;
@@ -381,12 +404,19 @@ export function Pet3D({
     const loop = () => {
       if (!alive) return;
       raf = requestAnimationFrame(loop);
-      const now = Date.now();
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      h.update(dt, (now - t0) / 1000);
-      renderer.render(h.scene, h.camera);
-      gl.endFrameEXP();
+      try {
+        const now = Date.now();
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        h.update(dt, (now - t0) / 1000);
+        renderer.render(h.scene, h.camera);
+        gl.endFrameEXP();
+      } catch (err) {
+        // En el teléfono una excepción aquí cerraría la app: se detiene solo la animación.
+        alive = false;
+        cancelAnimationFrame(raf);
+        console.warn(`[LingoPulse] Mascota 3D detenida: ${err instanceof Error ? err.message : err}`);
+      }
     };
     loop();
 
@@ -416,4 +446,15 @@ export function Pet3D({
 
 function isTransparent(color: string | undefined): boolean {
   return !color || color === 'transparent' || /^rgba\(.*,\s*0\s*\)$/.test(color);
+}
+
+/** Mascota 3D protegida: si la escena falla al dibujarse, queda un hueco del mismo tamaño. */
+export function Pet3D(props: Pet3DProps) {
+  const size = props.size ?? 180;
+  const height = Math.round(size * (props.aspectRatio ?? 0.95));
+  return (
+    <ErrorBoundary name="mascota 3D" fallback={<View style={{ width: size, height }} />}>
+      <Pet3DInner {...props} />
+    </ErrorBoundary>
+  );
 }

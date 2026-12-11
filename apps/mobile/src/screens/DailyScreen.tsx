@@ -1,19 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text, getUiLanguage } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   alignWords,
-  DAILY_CATEGORIES,
   DAILY_CATEGORY_META,
   DAILY_ITEMS,
   findDailyItem,
   getDailyDrop,
+  getItemsForLevel,
   type AlignmentResult,
   type DailyCategory,
   type PronunciationReport,
   type DailyItem,
+  accent,
 } from '@lingopulse/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
@@ -27,7 +28,6 @@ import {
   Badge,
   Button,
   Card,
-  Chip,
   Eyebrow,
   IconTile,
   LargeTitle,
@@ -35,52 +35,60 @@ import {
   ui,
   type IconName,
 } from '../components/ui';
-import { speakEnglishPhrase } from '../services/speech';
+import { sayEnglish } from '../services/neuralTts';
 import { applyReview } from '../services/transcribe';
-import { SHADOW, THEME, TYPE, type GradientKey } from '../theme/colors';
+import { collectedDates, WordAlbum } from '../components/WordAlbum';
+import { FONTS, PASTEL, RADIUS, SHADOW, THEME, TYPE, type GradientKey } from '../theme/colors';
 
 export const CATEGORY_STYLE: Record<
   DailyCategory,
-  { icon: IconName; gradient: GradientKey; colors: readonly [string, string] }
+  /** solid: color plano de la tarjeta (texto blanco encima ≥ 4.5:1). */
+  { icon: IconName; gradient: GradientKey; colors: readonly [string, string]; solid: string }
 > = {
   phrasal_verb: {
     icon: 'extension-puzzle',
     gradient: 'daily',
     colors: ['#6CB8FF', '#007AFF'],
+    solid: accent.blue.solid,
   },
   verb: {
     icon: 'flash',
     gradient: 'listening',
     colors: ['#A48BFF', '#6A4DFF'],
+    solid: accent.violet.solid,
   },
   slang: {
     icon: 'chatbubbles',
     gradient: 'speaking',
     colors: ['#FF7A8A', '#FF375F'],
+    solid: accent.coral.solid,
   },
   adjective: {
     icon: 'color-palette',
     gradient: 'writing',
     colors: ['#FFC15A', '#FF8A1F'],
+    solid: accent.amber.solid,
   },
   idiom: {
     icon: 'sparkles',
     gradient: 'reading',
     colors: ['#4FD8A8', '#1FA87A'],
+    solid: accent.green.solid,
   },
   vocabulary: {
     icon: 'book',
     gradient: 'gold',
     colors: ['#EED9A4', '#B8924A'],
+    solid: accent.gold.solid,
   },
 };
 
 export function DailyScreen() {
   const { todayKey, progress, awardDailyQuiz, completeActivity, todayActivities, toggleSavedWord } = useGame();
   const drop = useMemo(() => getDailyDrop(todayKey, progress.level), [todayKey, progress.level]);
-  const [category, setCategory] = useState<DailyCategory>(drop.featured.category);
+  // Se elige por palabra (no por categoría): si un nivel no tiene, p. ej., slang, esa casilla trae otra palabra de su nivel.
+  const [selectedId, setSelectedId] = useState<string>(drop.featured.id);
   const [libraryItem, setLibraryItem] = useState<DailyItem | null>(null);
-  const [libraryCategory, setLibraryCategory] = useState<DailyCategory | 'saved'>('saved');
   const [view, setView] = useState<'today' | 'library'>('today');
   const done = progress.dailyQuizDone[todayKey] ?? [];
   const dropDone = drop.items.filter((i) => done.includes(i.id)).length;
@@ -96,10 +104,16 @@ export function DailyScreen() {
     }
   }, [dropDone, drop.items.length, todayActivities, completeActivity]);
 
-  const item = libraryItem ?? drop.items.find((i) => i.category === category) ?? drop.featured;
+  const item = libraryItem ?? drop.items.find((i) => i.id === selectedId) ?? drop.featured;
   const savedItems = progress.savedWordIds.map(findDailyItem).filter(Boolean) as DailyItem[];
-  const libraryList =
-    libraryCategory === 'saved' ? savedItems : DAILY_ITEMS.filter((i) => i.category === libraryCategory);
+  // El álbum: las palabras del nivel del estudiante + las guardadas de otros niveles (al final).
+  const levelItems = useMemo(() => getItemsForLevel(progress.level), [progress.level]);
+  const albumItems = useMemo(
+    () => [...levelItems, ...savedItems.filter((s) => !levelItems.some((l) => l.id === s.id))],
+    [levelItems, savedItems]
+  );
+  const collected = useMemo(() => collectedDates(progress.dailyQuizDone), [progress.dailyQuizDone]);
+  const albumOwned = albumItems.filter((i) => collected.has(i.id) || progress.savedWordIds.includes(i.id)).length;
 
   return (
     <View style={ui.screen}>
@@ -112,13 +126,13 @@ export function DailyScreen() {
               month: 'long',
             })}
           >
-            Daily Drop
+            Cofre Diario
           </LargeTitle>
           <ScoreRing
             score={Math.round((dropDone / drop.items.length) * 100)}
             size={56}
             stroke={6}
-            label={`${dropDone}/6`}
+            label={`${dropDone}/${drop.items.length}`}
           />
         </View>
       </Reveal>
@@ -131,13 +145,13 @@ export function DailyScreen() {
           {
             id: 'today',
             label: 'Hoy',
-            glyph: 'calendar',
+            icon: 'today-sun',
             dot: dropDone < drop.items.length,
           },
           {
             id: 'library',
-            label: `Mi vocabulario · ${savedItems.length}`,
-            glyph: 'bookshelf',
+            label: `Mi álbum · ${albumOwned}`,
+            icon: 'album-cards',
           },
         ]}
       />
@@ -146,39 +160,40 @@ export function DailyScreen() {
         <>
           <Reveal index={1}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
-              {DAILY_CATEGORIES.map((c) => {
+              {drop.items.map((dropItem) => {
+                const c = dropItem.category;
                 const meta = DAILY_CATEGORY_META[c];
                 const st = CATEGORY_STYLE[c];
-                const dropItem = drop.items.find((i) => i.category === c)!;
                 const isDone = done.includes(dropItem.id);
-                const active = !libraryItem && category === c;
+                const active = !libraryItem && item.id === dropItem.id;
                 return (
                   <PressableScale
-                    key={c}
+                    key={dropItem.id}
                     hapticKind="select"
                     onPress={() => {
                       setLibraryItem(null);
-                      setCategory(c);
+                      setSelectedId(dropItem.id);
                     }}
                     style={[
                       styles.cat,
                       active && {
-                        backgroundColor: st.colors[1],
-                        borderColor: st.colors[1],
+                        backgroundColor: st.solid,
+                        borderColor: st.solid,
                       },
-                      SHADOW.card,
                     ]}
                   >
-                    <IconTile name={st.icon} gradient={st.gradient} size={36} />
+                    <View style={[styles.catIconDot, { backgroundColor: active ? 'rgba(255,255,255,0.22)' : `${st.solid}1A` }]}>
+                      <FlatIcon name={resolveFlatIcon(st.icon)} size={14} color={active ? '#FFFFFF' : st.solid} />
+                    </View>
                     <Text
                       style={[styles.catLabel, active && { color: '#FFFFFF', fontWeight: '800' }]}
                       numberOfLines={1}
                     >
-                      {meta.labelEn}
+                      {getUiLanguage() === 'es' ? meta.labelEs : meta.labelEn}
                     </Text>
                     {isDone ? (
                       <View style={styles.catDone}>
-                        <Ionicons name="checkmark" size={10} color="#FFFFFF" />
+                        <FlatIcon name="check" size={10} color="#FFFFFF" />
                       </View>
                     ) : null}
                   </PressableScale>
@@ -190,8 +205,8 @@ export function DailyScreen() {
           {libraryItem ? (
             <PressableScale onPress={() => setLibraryItem(null)} style={{ alignSelf: 'flex-start' }}>
               <View style={ui.row}>
-                <Ionicons name="chevron-back" size={16} color={THEME.blue} />
-                <Text style={{ color: THEME.blue, fontSize: 15 }}>Volver al Daily Drop de hoy</Text>
+                <FlatIcon name="chevron-left" size={16} color={THEME.violet} />
+                <Text style={{ color: THEME.blue, fontSize: 15 }}>Volver al cofre de hoy</Text>
               </View>
             </PressableScale>
           ) : null}
@@ -206,64 +221,16 @@ export function DailyScreen() {
           />
         </>
       ) : (
-        <>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
-          >
-            <Chip
-              label={`Guardadas · ${savedItems.length}`}
-              icon="bookmark"
-              active={libraryCategory === 'saved'}
-              onPress={() => setLibraryCategory('saved')}
-            />
-            {DAILY_CATEGORIES.map((c) => (
-              <Chip
-                key={c}
-                label={DAILY_CATEGORY_META[c].labelEs}
-                icon={CATEGORY_STYLE[c].icon}
-                active={libraryCategory === c}
-                onPress={() => setLibraryCategory(c)}
-              />
-            ))}
-          </ScrollView>
-          <Card style={{ gap: 0, paddingVertical: 6 }}>
-            {libraryList.length === 0 ? (
-              <View style={styles.empty}>
-                <Ionicons name="bookmark-outline" size={26} color={THEME.ink3} />
-                <Text style={TYPE.footnote}>Toca el marcador de una tarjeta para guardarla aquí.</Text>
-              </View>
-            ) : (
-              libraryList.map((i, k) => (
-                <PressableScale
-                  key={i.id}
-                  onPress={() => {
-                    setLibraryItem(i);
-                    setView('today');
-                  }}
-                  scaleTo={0.98}
-                  hapticKind="select"
-                >
-                  <View style={[styles.libRow, k === libraryList.length - 1 && { borderBottomWidth: 0 }]}>
-                    <IconTile
-                      name={CATEGORY_STYLE[i.category].icon}
-                      gradient={CATEGORY_STYLE[i.category].gradient}
-                      size={32}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.libTerm}>{i.term}</Text>
-                      <Text style={TYPE.footnote} numberOfLines={1}>
-                        {i.spanish}
-                      </Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={16} color={THEME.ink3} />
-                  </View>
-                </PressableScale>
-              ))
-            )}
-          </Card>
-        </>
+        <WordAlbum
+          items={albumItems}
+          collected={collected}
+          savedIds={progress.savedWordIds}
+          styleFor={(c) => CATEGORY_STYLE[c]}
+          onOpen={(i) => {
+            setLibraryItem(i);
+            setView('today');
+          }}
+        />
       )}
     </View>
   );
@@ -296,7 +263,7 @@ function DailyItemCard({
   const attemptRef = useRef(0);
   const [step, setStep] = useState<'learn' | 'quiz' | 'speak'>('learn');
   const practiceSentence = item.examples[0] ?? item.term;
-  const say = (t: string, slow = false) => speakEnglishPhrase(t, locale, { rate: slow ? 0.7 : 0.95 });
+  const say = (t: string, slow = false) => sayEnglish(t, locale, { slow });
 
   return (
     <View style={{ gap: 14 }}>
@@ -305,35 +272,39 @@ function DailyItemCard({
         value={step}
         onChange={setStep}
         items={[
-          { id: 'learn', label: '1 · Aprende', glyph: 'bulb' },
+          { id: 'learn', label: 'Aprende', icon: 'learn-lamp' },
           {
             id: 'quiz',
-            label: '2 · Quiz',
-            glyph: 'star',
+            label: 'Quiz',
+            icon: 'quiz-stars',
             done: quizAlreadyDone || picked === item.quiz.answer,
           },
-          { id: 'speak', label: '3 · Dilo', glyph: 'mic', done: !!alignment },
+          { id: 'speak', label: 'Dilo', icon: 'say-wave', done: !!alignment },
         ]}
       />
 
       {step === 'learn' ? (
         <Reveal key="learn" index={0}>
-          <View style={[styles.hero, SHADOW.float]}>
-            <LinearGradient colors={st.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroBand}>
+          <View style={[styles.hero, SHADOW.card]}>
+            {/* Tarjeta editorial táctil de palabra: banda de color + hoja blanca superpuesta */}
+            <View style={[styles.heroBand, { backgroundColor: st.solid }]}>
               <View style={ui.rowBetween}>
-                <View style={ui.row}>
-                  <Ionicons name={st.icon} size={15} color="rgba(255,255,255,0.9)" />
-                  <Text style={styles.heroCaption}>{meta.labelEn}</Text>
+                <View style={styles.catBadge}>
+                  <FlatIcon name={resolveFlatIcon(st.icon)} size={14} color="#FFFFFF" />
+                  <Text style={styles.heroCaption}>{getUiLanguage() === 'es' ? meta.labelEs : meta.labelEn}</Text>
                 </View>
                 <PressableScale
                   onPress={onToggleSave}
                   accessibilityLabel={saved ? 'Quitar de guardadas' : 'Guardar'}
                   hapticKind="medium"
+                  style={styles.bookmarkBtn}
                 >
-                  <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color="#FFFFFF" />
+                  <FlatIcon name="bookmark" size={18} color={saved ? '#FFCA3A' : '#FFFFFF'} />
                 </PressableScale>
               </View>
+
               <Text style={styles.term}>{item.term}</Text>
+
               <View style={ui.rowWrap}>
                 {item.ipa ? <Text style={styles.ipa}>{item.ipa}</Text> : null}
                 <View style={styles.heroPill}>
@@ -348,57 +319,86 @@ function DailyItemCard({
                   </View>
                 ) : null}
               </View>
-              <View style={ui.row}>
+
+              <View style={[ui.row, { marginTop: 4 }]}>
                 <PressableScale onPress={() => say(item.term)} style={styles.audioBtn}>
                   <View style={ui.row}>
-                    <Ionicons name="volume-high" size={16} color={THEME.ink} />
-                    <Text style={styles.audioText}>Escuchar</Text>
+                    <FlatIcon name="volume" size={16} color={st.solid} />
+                    <Text style={[styles.audioText, { color: st.solid }]}>Escuchar</Text>
                   </View>
                 </PressableScale>
                 <PressableScale onPress={() => say(item.term, true)} style={[styles.audioBtn, styles.audioBtnGhost]}>
                   <View style={ui.row}>
-                    <Ionicons name="speedometer-outline" size={16} color="#FFFFFF" />
+                    <FlatIcon name="speed" size={15} color="#FFFFFF" />
                     <Text style={[styles.audioText, { color: '#FFFFFF' }]}>Lento</Text>
                   </View>
                 </PressableScale>
               </View>
-            </LinearGradient>
+            </View>
 
             <View style={styles.heroBody}>
-              <Block label="Definition">
-                <Text style={[TYPE.body, { fontWeight: '600' }]}>{item.definitionEn}</Text>
-              </Block>
-              <Block label="How to use it">
-                <Text style={TYPE.body}>{item.usageEn}</Text>
-              </Block>
-              <Block label="Examples">
+              {/* Definición con barra lateral de acento */}
+              <View style={styles.defRow}>
+                <View style={[styles.defAccent, { backgroundColor: st.solid }]} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.blockLabel}>Definición</Text>
+                  <Text style={styles.defCopy}>{item.definitionEn}</Text>
+                </View>
+              </View>
+
+              {/* Tarjeta interactiva para revelar significado en español */}
+              <PressableScale
+                onPress={() => setShowSpanish((v) => !v)}
+                scaleTo={0.98}
+                style={[styles.spanish, showSpanish && styles.spanishOpen]}
+              >
+                <View style={[styles.spanishIcon, showSpanish && { backgroundColor: '#FFFFFF' }]}>
+                  <FlatIcon name={showSpanish ? 'check' : 'eye'} size={15} color={showSpanish ? '#6D4AFF' : '#9A6B16'} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.spanishKicker, showSpanish && { color: '#6D4AFF' }]}>
+                    {showSpanish ? 'En español' : 'Toca para ver en español'}
+                  </Text>
+                  <Text style={[styles.spanishText, showSpanish && styles.spanishTextOpen]}>
+                    {showSpanish ? item.spanish : 'Intenta entenderlo primero en inglés'}
+                  </Text>
+                </View>
+              </PressableScale>
+
+              {item.usageEn && item.usageEn.trim() !== item.definitionEn.trim() ? (
+                <Block label="Cómo se usa">
+                  <Text style={TYPE.callout}>{item.usageEn}</Text>
+                </Block>
+              ) : null}
+
+              <Block label="Ejemplos en contexto">
                 {item.examples.map((ex) => (
                   <PressableScale key={ex} onPress={() => say(ex)} scaleTo={0.98} style={styles.example}>
-                    <View style={[ui.row, { alignItems: 'flex-start' }]}>
-                      <Text style={styles.exampleText}>{ex}</Text>
-                      <Ionicons name="play-circle" size={22} color={THEME.blue} />
+                    <View style={styles.exampleRow}>
+                      <Text style={styles.exampleText}>“{ex}”</Text>
+                      <View style={styles.examplePlay}>
+                        <FlatIcon name="volume" size={15} color="#6D4AFF" />
+                      </View>
                     </View>
                   </PressableScale>
                 ))}
               </Block>
+
               {item.synonyms?.length ? (
-                <View style={ui.rowWrap}>
-                  {item.synonyms.map((sy) => (
-                    <Badge key={sy} label={sy} color={THEME.blue} bg="#EAF3FF" />
-                  ))}
-                </View>
+                <Block label="Palabras parecidas">
+                  <View style={ui.rowWrap}>
+                    {item.synonyms.map((sy) => (
+                      <Badge key={sy} label={sy} color="#1B6EF3" bg={PASTEL.sky} />
+                    ))}
+                  </View>
+                </Block>
               ) : null}
-              <PressableScale onPress={() => setShowSpanish((v) => !v)} scaleTo={0.98} style={styles.spanish}>
-                <View style={ui.row}>
-                  <Ionicons name={showSpanish ? 'eye' : 'eye-off'} size={16} color={THEME.gold} />
-                  <Text style={styles.spanishText}>
-                    {showSpanish ? item.spanish : 'Ver traducción · intenta entenderlo primero en inglés'}
-                  </Text>
-                </View>
-              </PressableScale>
+
               {item.watchOutEs ? (
                 <View style={styles.watch}>
-                  <Ionicons name="alert-circle" size={16} color={THEME.red} />
+                  <View style={styles.watchIcon}>
+                    <FlatIcon name="alert" size={15} color={THEME.red} />
+                  </View>
                   <Text style={styles.watchText}>{item.watchOutEs}</Text>
                 </View>
               ) : null}
@@ -542,20 +542,32 @@ function Block({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const styles = StyleSheet.create({
-  catRow: { gap: 10, paddingVertical: 6, paddingHorizontal: 2 },
+  catRow: { gap: 8, paddingVertical: 4, paddingHorizontal: 2 },
   cat: {
-    width: 108,
-    padding: 12,
-    gap: 10,
-    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 7,
+    paddingLeft: 7,
+    paddingRight: 13,
+    gap: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
     backgroundColor: THEME.surface,
   },
+  catIconDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   catActive: { backgroundColor: THEME.ink },
-  catLabel: { fontSize: 13, fontWeight: '600', color: THEME.ink },
+  catLabel: { fontFamily: FONTS.bold, fontSize: 13, fontWeight: '700', color: THEME.ink },
   catDone: {
     position: 'absolute',
-    top: 10,
-    right: 10,
+    top: -2,
+    right: -2,
     width: 18,
     height: 18,
     borderRadius: 9,
@@ -566,64 +578,145 @@ const styles = StyleSheet.create({
   hero: {
     borderRadius: 30,
     backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
     overflow: 'hidden',
+    marginBottom: 4,
   },
-  heroBand: { padding: 20, gap: 10 },
-  heroCaption: { ...TYPE.caption, color: 'rgba(255,255,255,0.9)' },
+  heroBand: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 34, gap: 10 },
+  catBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+  },
+  bookmarkBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroCaption: { fontFamily: FONTS.extraBold, fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
   term: {
+    fontFamily: FONTS.displayBold,
     fontSize: 38,
     fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: -1.2,
+    letterSpacing: -0.6,
   },
   ipa: {
+    fontFamily: FONTS.semi,
     fontSize: 15,
-    color: 'rgba(255,255,255,0.9)',
-    fontWeight: '500',
+    color: 'rgba(255,255,255,0.92)',
     marginRight: 4,
   },
   heroPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'rgba(255,255,255,0.2)',
   },
-  heroPillText: { fontSize: 12, color: '#FFFFFF', fontWeight: '500' },
+  heroPillText: { fontFamily: FONTS.bold, fontSize: 12, color: '#FFFFFF', fontWeight: '700' },
   audioBtn: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: 999,
   },
   audioBtnGhost: { backgroundColor: 'rgba(255,255,255,0.22)' },
-  audioText: { fontSize: 14, fontWeight: '600', color: THEME.ink },
-  heroBody: { padding: 20, gap: 16 },
-  example: { backgroundColor: THEME.fill, borderRadius: 16, padding: 14 },
-  exampleText: {
-    flex: 1,
+  audioText: { fontFamily: FONTS.extraBold, fontSize: 14, fontWeight: '800', color: THEME.ink },
+  heroBody: {
+    marginTop: -18,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    backgroundColor: THEME.surface,
+    padding: 20,
+    gap: 16,
+  },
+  defRow: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'stretch',
+  },
+  defAccent: {
+    width: 4,
+    borderRadius: 2,
+  },
+  blockLabel: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12,
+    color: THEME.ink3,
+  },
+  defCopy: {
+    fontFamily: FONTS.bold,
     fontSize: 16,
     lineHeight: 23,
     color: THEME.ink,
+  },
+  example: { backgroundColor: THEME.bg, borderRadius: 18, padding: 14 },
+  exampleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  examplePlay: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: PASTEL.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exampleText: {
+    flex: 1,
+    fontFamily: FONTS.semi,
+    fontSize: 15.5,
+    lineHeight: 22,
+    color: THEME.ink,
     fontStyle: 'italic',
   },
-  spanish: { backgroundColor: THEME.goldLight, borderRadius: 14, padding: 12 },
-  spanishText: { flex: 1, fontSize: 14, color: '#7A5B1E', fontWeight: '500' },
-  watch: {
-    flexDirection: 'row',
-    gap: 8,
-    backgroundColor: '#FFF0F3',
-    borderRadius: 14,
-    padding: 12,
-  },
-  watchText: { flex: 1, fontSize: 14, color: '#B0173A', lineHeight: 19 },
-  empty: { alignItems: 'center', gap: 6, paddingVertical: 20 },
-  libRow: {
+  spanish: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: THEME.hairline,
+    backgroundColor: PASTEL.butter,
+    borderRadius: 20,
+    padding: 13,
   },
-  libTerm: { fontSize: 16, fontWeight: '600', color: THEME.ink },
+  spanishOpen: {
+    backgroundColor: PASTEL.violet,
+  },
+  spanishIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spanishKicker: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11.5,
+    color: '#9A6B16',
+  },
+  spanishText: { fontFamily: FONTS.bold, fontSize: 14, color: '#7A5B1E' },
+  spanishTextOpen: { fontFamily: FONTS.extraBold, fontSize: 16, color: THEME.ink },
+  watch: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: PASTEL.peach,
+    borderRadius: 18,
+    padding: 13,
+  },
+  watchIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  watchText: { flex: 1, fontFamily: FONTS.semi, fontSize: 14, color: '#A32037', lineHeight: 20 },
 });

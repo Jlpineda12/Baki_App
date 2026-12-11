@@ -17,10 +17,13 @@ import { speakSequence, stopSpeaking } from '../services/speech';
 import { COLORS } from '../theme/colors';
 
 export function ListeningScreen({ trackId, embedded = false }: { trackId?: string; embedded?: boolean }) {
-  const { goBack, completeActivity } = useGame();
+  const { goBack, completeActivity, progress } = useGame();
   const { locale } = useAppState();
   const [track, setTrack] = useState<ListeningTrack>(
-    LISTENING_TRACKS.find((t) => t.id === trackId) ?? LISTENING_TRACKS[0]!
+    () =>
+      LISTENING_TRACKS.find((t) => t.id === trackId) ??
+      LISTENING_TRACKS.find((t) => t.level === progress.level) ??
+      LISTENING_TRACKS[0]!
   );
   // La dificultad depende del nivel del audio: velocidad, escuchas, pausas, acentos y transcripción.
   const profile = LISTENING_PROFILES[track.level];

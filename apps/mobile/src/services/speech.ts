@@ -1,6 +1,8 @@
 import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
 import type { SupportedLocale } from '@lingopulse/shared';
+import { initAppAudio } from './sfx';
+import { getVoicePrefs } from './voicePrefs';
 
 interface SpeakOptions {
   rate?: number;
@@ -59,8 +61,12 @@ export function speakSequence(
   options: SpeakOptions = {}
 ) {
   const clean = segments.filter((s) => s.text.trim());
-  if (!clean.length) return;
-  const rate = options.rate ?? 0.95;
+  if (!clean.length) {
+    options.onDone?.();
+    return;
+  }
+  // La velocidad elegida en Ajustes se aplica a todo el inglés que suena.
+  const rate = Math.max(0.4, Math.min(1.6, (options.rate ?? 0.95) * getVoicePrefs().speed));
   const other: SupportedLocale = locale === 'en-GB' ? 'en-US' : 'en-GB';
   const localeFor = (voice: number) => (options.mixAccents && voice === 1 ? other : locale);
 
@@ -114,6 +120,23 @@ export function speakSequence(
     return;
   }
 
+  // iPhone: la sesión de audio debe estar lista ANTES de hablar; si no, con el interruptor de
+  // silencio activado la voz del teléfono no suena.
+  void initAppAudio().then(() => {
+    if (gen !== generation) return;
+    speakNative(clean, locale, options, rate, chained, localeFor, gen);
+  });
+}
+
+function speakNative(
+  clean: Array<{ text: string; voice?: number }>,
+  locale: SupportedLocale,
+  options: SpeakOptions,
+  rate: number,
+  chained: boolean,
+  localeFor: (voice: number) => SupportedLocale,
+  gen: number
+) {
   options.onStart?.();
   if (!chained) {
     clean.forEach((seg, idx) => {

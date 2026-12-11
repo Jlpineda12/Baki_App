@@ -10,9 +10,22 @@ import {
   type RecordingOptions,
 } from 'expo-audio';
 import type { PronunciationReport, SpeechAudioMetrics, SupportedLocale } from '@lingopulse/shared';
+import { File, Paths } from 'expo-file-system';
 import { suspendSfx } from '../services/sfx';
 import { stopSpeaking } from '../services/speech';
-import { reviewRecording, transcribeRecording, type PronunciationReview } from '../services/transcribe';
+import { reviewRecording, transcribeRecording, type PronunciationReview, type ServerTranscript } from '../services/transcribe';
+import {
+  floatTo16k,
+  int16To16k,
+  isLiveAssessmentAvailable,
+  LIVE_SAMPLE_RATE,
+  openLiveAssessment,
+  rmsLevel,
+  wavFromPcm,
+  type LiveSession,
+} from '../services/liveAssessment';
+import { ensureAiConsent } from '../services/aiConsent';
+import { isServerReachable } from '../services/serverStatus';
 
 /**
  * Captura de voz para práctica, en web y en el teléfono:
@@ -205,6 +218,13 @@ export function useSpeechCapture(
     interim: string;
     // nativo
     nativeRec: AudioRecorder | null;
+    /** Micrófono nativo en PCM (evaluación en vivo): reemplaza a la grabadora. */
+    nativeStream: { stop: () => void; release?: () => void } | null;
+    streamSub: { remove: () => void } | null;
+    pcm: Int16Array[];
+    // evaluación en vivo (Azure por WebSocket)
+    live: LiveSession | null;
+    processor: ScriptProcessorNode | null;
   }>({
     vad: new VoiceActivity(),
     startedAt: 0,
@@ -219,6 +239,11 @@ export function useSpeechCapture(
     confidences: [],
     interim: '',
     nativeRec: null,
+    nativeStream: null,
+    streamSub: null,
+    pcm: [],
+    live: null,
+    processor: null,
   });
 
   const cleanupWeb = useCallback(() => {
@@ -232,25 +257,117 @@ export function useSpeechCapture(
       // ignore
     }
     c.recognition = null;
+    if (c.processor) c.processor.onaudioprocess = null;
+    c.processor?.disconnect();
+    c.processor = null;
     c.stream?.getTracks().forEach((t) => t.stop());
     c.stream = null;
     c.audioCtx?.close().catch(() => undefined);
     c.audioCtx = null;
   }, []);
 
+  /** Apaga el micrófono PCM nativo (si estaba abierto). */
+  const stopNativeStream = useCallback(() => {
+    const c = r.current;
+    c.streamSub?.remove();
+    c.streamSub = null;
+    try {
+      c.nativeStream?.stop();
+      c.nativeStream?.release?.();
+    } catch {
+      // ignore
+    }
+    c.nativeStream = null;
+  }, []);
+
   useEffect(
     () => () => {
       cleanupWeb();
       r.current.nativeRec?.stop().catch(() => undefined);
+      stopNativeStream();
+      r.current.live?.cancel();
+      r.current.live = null;
       suspendSfx(false);
     },
-    [cleanupWeb]
+    [cleanupWeb, stopNativeStream]
   );
+
+  // Se pregunta pronto si el servidor tiene evaluación en vivo, para no esperar al tocar "grabar".
+  useEffect(() => {
+    if (options.transcribe !== false) void isLiveAssessmentAvailable();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /**
+   * Abre la evaluación en vivo si el servidor la ofrece (solo cuando se transcribe al detener).
+   * Las palabras que Azure va entendiendo aparecen en `liveTranscript`.
+   */
+  const openLive = async (): Promise<LiveSession | null> => {
+    if (!transcribeRef.current) return null;
+    if (!(await isServerReachable()) || !(await isLiveAssessmentAvailable())) return null;
+    if (!(await ensureAiConsent())) return null;
+    return openLiveAssessment({
+      locale,
+      referenceText: referenceRef.current,
+      onPartial: (text) => {
+        if (r.current.active) setLiveTranscript(text);
+      },
+    });
+  };
 
   /* ------------------------------ Inicio ------------------------------ */
 
+  /**
+   * Micrófono nativo en PCM 16 kHz: cada ~100 ms el trozo va a Azure por el WebSocket y se guarda
+   * para armar el WAV (reproducir la grabación o subirla si el vivo falla).
+   */
+  const startNativeStream = async (live: LiveSession): Promise<boolean> => {
+    const c = r.current;
+    try {
+      const perm = await AudioModule.requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        setError('Necesito permiso del micrófono. Actívalo en Ajustes > Expo Go > Micrófono.');
+        return false;
+      }
+      suspendSfx(true);
+      stopSpeaking();
+      await AudioModule.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      const stream = new AudioModule.AudioStream({ sampleRate: LIVE_SAMPLE_RATE, channels: 1, encoding: 'int16' });
+      c.pcm = [];
+      c.live = live;
+      // Sin mirar `active`: la cola de 450 ms tras tocar "detener" también se graba (stop quita el listener).
+      c.streamSub = stream.addListener('audioStreamBuffer', (buffer) => {
+        const pcm = int16To16k(buffer.data, buffer.sampleRate || LIVE_SAMPLE_RATE, buffer.channels || 1);
+        c.pcm.push(pcm);
+        c.live?.send(pcm);
+        const amp = rmsLevel(pcm);
+        const now = Date.now();
+        c.vad.push(amp, now);
+        setLevel(Math.min(1, amp * 6));
+        setElapsedMs(now - c.startedAt);
+      });
+      c.nativeStream = stream as unknown as { stop: () => void; release?: () => void };
+      await stream.start();
+      return true;
+    } catch {
+      stopNativeStream();
+      c.live = null;
+      live.cancel();
+      suspendSfx(false);
+      return false;
+    }
+  };
+
   const startNative = async (): Promise<boolean> => {
     const c = r.current;
+    // Evaluación en vivo si el servidor la ofrece y esta versión de la app trae el micrófono PCM.
+    if (typeof (AudioModule as { AudioStream?: unknown }).AudioStream === 'function') {
+      const live = await openLive().catch(() => null);
+      if (live) {
+        if (await startNativeStream(live)) return true;
+        // Si el micrófono PCM no arrancó, se sigue con la grabadora de siempre.
+      }
+    }
     try {
       const perm = await AudioModule.requestRecordingPermissionsAsync();
       if (!perm.granted) {
@@ -313,6 +430,20 @@ export function useSpeechCapture(
       const analyser = c.audioCtx.createAnalyser();
       analyser.fftSize = 1024;
       source.connect(analyser);
+      // Evaluación en vivo: el audio sale a Azure mientras se habla (PCM 16 kHz en trozos de ~85 ms).
+      const live = await openLive().catch(() => null);
+      if (live) {
+        const ctx = c.audioCtx;
+        const proc = ctx.createScriptProcessor(4096, 1, 1);
+        proc.onaudioprocess = (e) => {
+          if (c.active) c.live?.send(floatTo16k(e.inputBuffer.getChannelData(0), ctx.sampleRate));
+        };
+        source.connect(proc);
+        // Chrome solo procesa si el nodo llega a la salida; su salida es silencio (no hay eco).
+        proc.connect(ctx.destination);
+        c.processor = proc;
+        c.live = live;
+      }
       const buf = new Float32Array(analyser.fftSize);
       c.timer = setInterval(() => {
         analyser.getFloatTimeDomainData(buf);
@@ -370,7 +501,12 @@ export function useSpeechCapture(
     return true;
   };
 
+  /** Evita abrir dos grabaciones con un doble toque o detener dos veces la misma. */
+  const busyRef = useRef(false);
+
   const start = useCallback(async () => {
+    if (busyRef.current || r.current.active) return false;
+    busyRef.current = true;
     setError(null);
     setLiveTranscript('');
     setElapsedMs(0);
@@ -378,21 +514,72 @@ export function useSpeechCapture(
     c.vad = new VoiceActivity();
     c.startedAt = Date.now();
     c.active = true;
-    const ok = IS_WEB ? await startWeb() : await startNative();
-    if (!ok) {
+    c.live?.cancel();
+    c.live = null;
+    try {
+      const ok = IS_WEB ? await startWeb() : await startNative();
+      if (!ok) {
+        c.active = false;
+        cleanupWeb();
+        return false;
+      }
+      setState('recording');
+      return true;
+    } catch {
       c.active = false;
       cleanupWeb();
+      suspendSfx(false);
+      setError('No pude iniciar la grabación. Inténtalo de nuevo.');
       return false;
+    } finally {
+      busyRef.current = false;
     }
-    setState('recording');
-    return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale, cleanupWeb]);
 
   /* ------------------------------ Fin ------------------------------ */
 
+  /** Fin de la grabación en vivo: el resultado de Azure ya está casi listo cuando se suelta el botón. */
+  const stopLiveNative = async (): Promise<CaptureResult> => {
+    const c = r.current;
+    const endedAt = Date.now();
+    await wait(TAIL_MS);
+    c.active = false;
+    stopNativeStream();
+    const live = c.live;
+    c.live = null;
+    const finished = live ? live.finish() : Promise.resolve(null);
+    let uri: string | null = null;
+    try {
+      const file = new File(Paths.cache, `lingopulse-rec-${Date.now()}.wav`);
+      file.create({ overwrite: true });
+      file.write(wavFromPcm(c.pcm));
+      uri = file.uri;
+    } catch {
+      uri = null;
+    }
+    c.pcm = [];
+    await AudioModule.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+    suspendSfx(false);
+    let server: ServerTranscript | null = await finished;
+    // Si el vivo falló (red, servidor reiniciado…), se sube la grabación por el camino normal.
+    if (!server && uri) server = await transcribeRecording(uri, locale, referenceRef.current);
+    return {
+      transcript: server?.transcript ?? '',
+      audioUrl: uri,
+      metrics: {
+        ...c.vad.metrics(c.startedAt, endedAt, server?.confidence ?? null),
+        assessedPronunciation: server?.pronunciation?.pronScore ?? null,
+      },
+      pronunciation: server?.pronunciation ?? null,
+      silent: server?.silent ?? false,
+      review: uri && server?.reviewAvailable ? reviewRecording(uri, locale, referenceRef.current, server.audioId) : null,
+    };
+  };
+
   const stopNative = async (): Promise<CaptureResult> => {
     const c = r.current;
+    if (c.nativeStream) return stopLiveNative();
     const endedAt = Date.now();
     let uri: string | null = null;
     await wait(TAIL_MS);
@@ -450,13 +637,21 @@ export function useSpeechCapture(
     const recorderDone = new Promise<Blob | null>((resolve) => {
       const rec = c.recorder;
       if (!rec || rec.state === 'inactive') return resolve(null);
+      const t = setTimeout(() => resolve(null), 4000);
       rec.onstop = () => {
+        clearTimeout(t);
         const blob = new Blob(c.chunks, { type: rec.mimeType || 'audio/webm' });
         resolve(blob.size ? blob : null);
       };
-      rec.stop();
+      try {
+        rec.stop();
+      } catch {
+        clearTimeout(t);
+        resolve(null);
+      }
     });
     const [, blob] = await Promise.all([recognitionDone, recorderDone]);
+    c.recorder = null;
     const audioUrl = blob ? URL.createObjectURL(blob) : null;
     if (c.interim.trim()) c.finals.push(c.interim.trim());
     const confidence = c.confidences.length
@@ -464,12 +659,16 @@ export function useSpeechCapture(
       : null;
     const webTranscript = c.finals.join(' ').replace(/\s+/g, ' ').trim();
     const vadMetrics = c.vad.metrics(c.startedAt, endedAt, confidence);
+    const live = c.live;
+    c.live = null;
     cleanupWeb();
     if (!transcribeRef.current) {
+      live?.cancel();
       return { transcript: webTranscript, audioUrl, metrics: vadMetrics, pronunciation: null, source: blob };
     }
-    // Si el backend tiene voz configurada, también evalúa la pronunciación de la grabación web.
-    const server = blob ? await transcribeRecording(blob, locale, referenceRef.current) : null;
+    // Evaluación en vivo (ya casi lista); si falló, se sube la grabación como siempre.
+    let server: ServerTranscript | null = live ? await live.finish() : null;
+    if (!server && blob) server = await transcribeRecording(blob, locale, referenceRef.current);
     return {
       transcript: server?.transcript || webTranscript,
       audioUrl,
@@ -481,12 +680,32 @@ export function useSpeechCapture(
   };
 
   const stop = useCallback(async (): Promise<CaptureResult> => {
+    const empty = (): CaptureResult => ({
+      transcript: '',
+      audioUrl: null,
+      metrics: r.current.vad.metrics(r.current.startedAt, Date.now(), null),
+      pronunciation: null,
+      silent: true,
+      review: null,
+      source: null,
+    });
+    if (busyRef.current) return empty();
+    busyRef.current = true;
     setState('processing');
     if (!IS_WEB) r.current.active = false;
-    const result = IS_WEB ? await stopWeb() : await stopNative();
-    setLevel(0);
-    setState('idle');
-    return result;
+    try {
+      return IS_WEB ? await stopWeb() : await stopNative();
+    } catch {
+      // Pase lo que pase, el botón vuelve a quedar listo para grabar otra vez.
+      cleanupWeb();
+      suspendSfx(false);
+      setError('No pude terminar la grabación. Inténtalo de nuevo.');
+      return empty();
+    } finally {
+      busyRef.current = false;
+      setLevel(0);
+      setState('idle');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cleanupWeb, locale]);
 
@@ -498,11 +717,16 @@ export function useSpeechCapture(
     }
     r.current.nativeRec?.stop().catch(() => undefined);
     r.current.nativeRec = null;
+    r.current.active = false;
+    stopNativeStream();
+    r.current.pcm = [];
+    r.current.live?.cancel();
+    r.current.live = null;
     suspendSfx(false);
     cleanupWeb();
     setLevel(0);
     setState('idle');
-  }, [cleanupWeb]);
+  }, [cleanupWeb, stopNativeStream]);
 
   return { state, start, stop, cancel, liveTranscript, level, elapsedMs, error, support };
 }

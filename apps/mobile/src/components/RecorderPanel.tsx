@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
 import type { SupportedLocale } from '@lingopulse/shared';
 import { useOptionalGame } from '../context/GameContext';
@@ -11,7 +9,9 @@ import {
   useSpeechCapture,
   type CaptureResult,
 } from '../hooks/useSpeechCapture';
-import { GRADIENTS, SHADOW, THEME, TYPE } from '../theme/colors';
+import { THEME, TYPE } from '../theme/colors';
+import { BakiBuddy, VoiceDots } from './BakiBuddy';
+import { FlatIcon } from './FlatIcons';
 import { VoiceEnergyStreamVfx } from './GameVfx';
 import { haptic, PressableScale, PulseRings } from './motion';
 import { Button, Muted, ui } from './ui';
@@ -46,15 +46,9 @@ export function RecorderPanel({
 }) {
   const capture = useSpeechCapture(locale, { referenceText });
   const game = useOptionalGame();
-  const [bars, setBars] = useState<number[]>(() => new Array(32).fill(0.05));
   const [typed, setTyped] = useState('');
   const [typing, setTyping] = useState(false);
   const [silentNotice, setSilentNotice] = useState(false);
-
-  useEffect(() => {
-    if (capture.state !== 'recording') return;
-    setBars((b) => [...b.slice(1), Math.max(0.05, capture.level)]);
-  }, [capture.level, capture.state]);
 
   useEffect(() => {
     onRecordingChange?.(capture.state === 'recording');
@@ -68,7 +62,6 @@ export function RecorderPanel({
     if (recording) {
       haptic('medium');
       const res = await capture.stop();
-      setBars(new Array(32).fill(0.05));
       if (res.silent) {
         // Sin voz: no se pasa un resultado vacío (o inventado); se pide repetir.
         haptic('error');
@@ -131,20 +124,23 @@ export function RecorderPanel({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.wave}>
-        {bars.map((b, i) => (
-          <View
-            key={i}
-            style={[
-              styles.bar,
-              {
-                height: 4 + b * 44,
-                opacity: recording ? 0.35 + b * 0.65 : 0.35,
-                backgroundColor: recording ? THEME.red : THEME.ink3,
-              },
-            ]}
-          />
-        ))}
+      {/* Presencia viva de Baki + dots reactivos estilo OpenAI Voice Mode */}
+      <View style={styles.voiceHero}>
+        <BakiBuddy
+          config={game?.pet}
+          state={processing ? 'thinking' : recording ? 'listening' : 'idle'}
+          mood={recording ? 'happy' : 'happy'}
+          level={capture.level}
+          size={86}
+          showVoiceDots={recording || processing}
+        />
+        <VoiceDots
+          mode={processing ? 'thinking' : recording ? 'listening' : 'idle'}
+          level={capture.level}
+          color={recording ? THEME.red : THEME.violet}
+          size={11}
+          gap={9}
+        />
       </View>
 
       <View style={{ width: RING, height: RING, alignItems: 'center', justifyContent: 'center' }}>
@@ -174,16 +170,11 @@ export function RecorderPanel({
           scaleTo={0.92}
           hapticKind={null}
           accessibilityLabel={recording ? 'Detener grabación' : 'Empezar a grabar'}
-          style={[styles.mic, SHADOW.glow(recording ? THEME.red : THEME.blue)]}
+          style={[styles.mic, { backgroundColor: recording ? THEME.red : THEME.violet }]}
         >
-          <LinearGradient
-            colors={recording ? GRADIENTS.speaking : GRADIENTS.ink}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.micFill}
-          >
-            <Ionicons name={processing ? 'hourglass' : recording ? 'stop' : 'mic'} size={recording ? 30 : 36} color="#FFFFFF" />
-          </LinearGradient>
+          <View style={styles.micFill}>
+            <FlatIcon name={processing ? 'hourglass' : recording ? 'stop' : 'mic'} size={recording ? 30 : 34} color="#FFFFFF" />
+          </View>
         </PressableScale>
       </View>
 
@@ -203,8 +194,8 @@ export function RecorderPanel({
 
       <VoiceEnergyStreamVfx
         active={recording}
-        petName={game?.pet.name ?? 'Pip'}
-        petColor={game?.pet.bodyColor ?? '#FFB7CE'}
+        petName={game?.pet.name ?? 'Baki'}
+        petColor={game?.pet.bodyColor ?? '#5B3624'}
       />
 
       {capture.support.liveTranscript && (recording || capture.liveTranscript) ? (
@@ -216,7 +207,7 @@ export function RecorderPanel({
 
       {silentNotice && !recording ? (
         <View style={styles.errorBox}>
-          <Ionicons name="mic-off" size={18} color={THEME.red} />
+          <FlatIcon name="mic-off" size={18} color={THEME.red} />
           <Text style={styles.error}>
             No se escuchó tu voz. Revisa que el micrófono no esté tapado, acerca el teléfono y vuelve a intentarlo.
             En Ajustes › Expo Go confirma que el micrófono esté permitido.
@@ -226,7 +217,7 @@ export function RecorderPanel({
 
       {capture.error ? (
         <View style={styles.errorBox}>
-          <Ionicons name="alert-circle" size={16} color={THEME.red} />
+          <FlatIcon name="alert" size={16} color={THEME.red} />
           <Text style={styles.error}>{capture.error}</Text>
         </View>
       ) : null}
@@ -241,7 +232,8 @@ export function RecorderPanel({
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: 12, paddingVertical: 6 },
+  wrap: { alignItems: 'center', gap: 14, paddingVertical: 8 },
+  voiceHero: { alignItems: 'center', gap: 6, marginBottom: 2 },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 50 },
   bar: { width: 4, borderRadius: 2 },
   mic: { width: MIC, height: MIC, borderRadius: MIC / 2 },

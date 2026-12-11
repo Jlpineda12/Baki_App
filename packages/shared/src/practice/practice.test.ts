@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { describe, it, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   alignWords,
@@ -7,6 +7,8 @@ import {
   checkGrammar,
   findTargetWordsUsed,
   getDailyDrop,
+  dailyItemLevel,
+  uiLanguageFor,
   DAILY_CATEGORIES,
   DAILY_ITEMS,
   getDailyPractice,
@@ -396,4 +398,25 @@ test('daily drop respects the learner level (no C1/C2 words for A1)', () => {
     const drop = dropFor(day, 'A1');
     for (const item of drop.items) assert.ok(!item.level || ['A1', 'A2'].includes(item.level), `${item.term} (${item.level})`);
   }
+});
+
+describe('Cofre diario: emparejamiento por nivel', () => {
+  const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+  const order = (l: string) => LEVELS.indexOf(l as (typeof LEVELS)[number]);
+  it('cada nivel recibe 6 palabras de su nivel o del vecino inmediato, sin cruzar A2↔B1', () => {
+    for (const level of LEVELS) {
+      for (let d = 1; d <= 90; d++) {
+        const date = new Date(2026, 0, d);
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        const drop = getDailyDrop(key, level);
+        assert.equal(drop.items.length, 6, `${level} ${key}`);
+        assert.equal(new Set(drop.items.map((i) => i.id)).size, 6, `sin repetidos ${level} ${key}`);
+        for (const item of drop.items) {
+          const l = dailyItemLevel(item);
+          assert.ok(Math.abs(order(l) - order(level)) <= 1, `${level} recibió ${item.term} (${l})`);
+          assert.equal(uiLanguageFor(l), uiLanguageFor(level), `${level} recibió ${item.term} (${l}) de otra banda de idioma`);
+        }
+      }
+    }
+  });
 });

@@ -1,67 +1,85 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import type { BakiShapeId } from '@lingopulse/shared';
 import { Text, tr } from '../i18n';
-import { Glyph } from './Glyph';
-import { THEME } from '../theme/colors';
+import { useOptionalGame } from '../context/GameContext';
+import { FONTS, PASTEL, THEME } from '../theme/colors';
+import { BakiMiniShape } from './BakiBuddy';
 
 const NATIVE = Platform.OS !== 'web';
 
 const DEFAULT_STEPS = [
   'Leyendo tu respuesta…',
-  'Buscando errores de gramática…',
-  'Revisando tu vocabulario…',
-  'Escribiendo las explicaciones en español…',
-  'Preparando tu versión mejorada…',
+  'Revisando fluidez y gramática…',
+  'Preparando consejos claros…',
   'Casi listo…',
 ];
 
+function MiniWalker({ shapeId, color, delay }: { shapeId: BakiShapeId; color?: string; delay: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.timing(v, { toValue: 1, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+        Animated.timing(v, { toValue: 0, duration: 280, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE }),
+        Animated.delay(240),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v, delay]);
+
+  return (
+    <Animated.View
+      style={{
+        transform: [
+          { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }) },
+          { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] }) },
+        ],
+      }}
+    >
+      <BakiMiniShape shapeId={shapeId} color={color} size={28} />
+    </Animated.View>
+  );
+}
+
 /**
- * Indicador de "la IA está trabajando": mensajes que cambian por etapas y segundos transcurridos.
- * La corrección con IA tarda ~10-20 s; ver el progreso hace la espera más llevadera.
+ * Carga personalizada sin barra: 3 personajes Baki dando pasitos alegres mientras piensan tu respuesta.
  */
-export function AiThinking({ steps = DEFAULT_STEPS, label = 'Corrigiendo con IA' }: { steps?: string[]; label?: string }) {
+export function AiThinking({ steps = DEFAULT_STEPS, label = 'Baki está pensando' }: { steps?: string[]; label?: string }) {
+  const game = useOptionalGame();
   const [elapsed, setElapsed] = useState(0);
-  const pulse = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
   const stepIdx = Math.min(steps.length - 1, Math.floor(elapsed / 3));
 
   useEffect(() => {
     const t0 = Date.now();
     const id = setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 500);
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
-        Animated.timing(pulse, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
-      ])
-    );
-    loop.start();
-    return () => {
-      clearInterval(id);
-      loop.stop();
-    };
-  }, [pulse]);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 300, useNativeDriver: NATIVE }).start();
+    Animated.timing(fade, { toValue: 1, duration: 280, useNativeDriver: NATIVE }).start();
   }, [stepIdx, fade]);
+
+  const myShape = game?.pet.bakiShape ?? 'chocoramo';
+  const trio: Array<{ id: BakiShapeId; color?: string }> = [
+    { id: myShape, color: game?.pet.bodyColor },
+    { id: myShape === 'arepa' ? 'dona' : 'arepa' },
+    { id: myShape === 'tinto' ? 'croissant' : 'tinto' },
+  ];
 
   return (
     <View style={styles.wrap}>
-      <Animated.View
-        style={{
-          transform: [
-            { scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] }) },
-            { rotate: pulse.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '8deg'] }) },
-          ],
-        }}
-      >
-        <Glyph name="sparkle" size={30} />
-      </Animated.View>
+      <View style={styles.walkersRow}>
+        {trio.map((c, idx) => (
+          <MiniWalker key={`${c.id}-${idx}`} shapeId={c.id} color={c.color} delay={idx * 160} />
+        ))}
+      </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={styles.label}>
-          {label} · {elapsed} s
-        </Text>
+        <Text style={styles.label}>{label}</Text>
         <Animated.Text style={[styles.step, { opacity: fade }]}>{tr(steps[stepIdx] ?? '')}</Animated.Text>
       </View>
     </View>
@@ -72,12 +90,21 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#F1ECFF',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    gap: 14,
+    backgroundColor: PASTEL.violet,
+    borderRadius: 24,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
   },
-  label: { fontSize: 12, fontWeight: '900', color: '#6A4DFF', letterSpacing: 0.3 },
-  step: { fontSize: 14, fontWeight: '700', color: THEME.ink },
+  walkersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
+  label: { fontFamily: FONTS.extraBold, fontSize: 12.5, fontWeight: '800', color: '#6D4AFF' },
+  step: { fontFamily: FONTS.semi, fontSize: 14, fontWeight: '600', color: THEME.ink },
 });

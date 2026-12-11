@@ -7,6 +7,8 @@
  *   eating (al alimentar) y celebrate (al acertar).
  */
 
+import type { BakiShapeId } from '@lingopulse/shared';
+
 export type PetSpecies =
   | 'puff'
   | 'cat'
@@ -109,6 +111,8 @@ export type PetPersonality = 'energetic' | 'sassy' | 'sweet' | 'chill' | 'genius
 
 export type AccessoryId =
   | 'none'
+  | 'candle'
+  | 'cherry'
   | 'beret'
   | 'cap'
   | 'bow'
@@ -284,6 +288,10 @@ export interface PetConfig {
   backItem?: BackItemId;
   pattern?: PatternId;
   patternColor?: string;
+  /** Tema de fondo flat texturizado elegido por el usuario para Baki. */
+  paperTheme?: string;
+  /** Silueta flat elegida de las 10 formas de la familia Baki (ponqué, empanada, arepa…). */
+  bakiShape?: BakiShapeId;
 }
 
 export interface PetStats {
@@ -307,20 +315,20 @@ export type PetMood =
   | 'oops';
 
 export const DEFAULT_PET: PetConfig = {
-  name: '',
+  name: 'Baki',
   species: 'puff',
-  bodyColor: '#FFB7CE',
-  bellyColor: '#FF4F79',
-  hairStyle: 'spiky',
+  bodyColor: '#20222D',
+  bellyColor: '#2E3140',
+  hairStyle: 'none',
   hairColor: '#5C3A21',
-  eyeStyle: 'sparkle',
-  accessory: 'none',
-  browStyle: 'soft',
+  eyeStyle: 'round',
+  accessory: 'candle',
+  browStyle: 'none',
   mouthStyle: 'smile',
-  blushStyle: 'pink',
+  blushStyle: 'peach',
   bodyScale: 'normal',
   personality: 'energetic',
-  voicePitch: 1.15,
+  voicePitch: 1.12,
   voiceRate: 1.0,
   catchphrase: 'Let’s go!',
   habitatProp: 'campfire',
@@ -328,12 +336,14 @@ export const DEFAULT_PET: PetConfig = {
   outfit: 'none',
   glasses: 'none',
   noseStyle: 'none',
-  eyeColor: '#3B7BFF',
+  eyeColor: '#232544',
   pantsColor: '#3B4A6B',
   faceShape: 'round',
   facialHair: 'none',
   mole: false,
   tuning: {},
+  paperTheme: 'warm-paper',
+  bakiShape: 'chocoramo',
 };
 
 const LEGACY_PRESET_NAMES = new Set([
@@ -352,11 +362,11 @@ export function isPetUnnamed(pet: Pick<PetConfig, 'name' | 'customNamed'>): bool
   return LEGACY_PRESET_NAMES.has(trimmed.toLowerCase());
 }
 
-/** Nombre visible en la UI mientras el usuario termina de bautizar a su muñeco. */
+/** Nombre visible en la UI mientras el usuario termina de bautizar a su compañero. */
 export function displayPetName(name?: string): string {
   const trimmed = (name ?? '').trim();
   if (!trimmed || LEGACY_PRESET_NAMES.has(trimmed.toLowerCase())) {
-    return 'Tu Muñeco';
+    return 'Baki';
   }
   return trimmed;
 }
@@ -449,16 +459,96 @@ export const FAVORITE_COLORS = [
 ];
 
 /* ------------------------------------------------------------------ */
-/* Crecimiento: huevo → bebé → niño → joven → adulto                    */
+/* Crecimiento de panadería: masa → bocado → peque → joven → maestro   */
 /* ------------------------------------------------------------------ */
 
 export const PET_STAGES: Array<{ id: PetStage; minXp: number; label: string; descEs: string }> = [
-  { id: 'egg', minXp: 0, label: 'Huevo', descEs: 'Termina tu primera actividad para que eclosione.' },
-  { id: 'baby', minXp: 20, label: 'Bebé', descEs: 'Acaba de nacer. ¡Cada lección lo hace crecer!' },
-  { id: 'kid', minXp: 400, label: 'Niño', descEs: 'Ya explora las islas contigo.' },
-  { id: 'teen', minXp: 1500, label: 'Joven', descEs: 'Casi listo para su forma final.' },
-  { id: 'adult', minXp: 4000, label: 'Adulto', descEs: 'Forma final desbloqueada. ¡Eres constante!' },
+  { id: 'egg', minXp: 0, label: 'Masa', descEs: 'Pequeñito sobre su papelito de panadería. ¡Completa tu primera actividad para que crezca!' },
+  { id: 'baby', minXp: 20, label: 'Bocado', descEs: 'Recién salido del horno con su hojita fresca. ¡Cada práctica lo hace crecer!' },
+  { id: 'kid', minXp: 400, label: 'Peque', descEs: 'Ya creció y brilla con energía. ¡Falta poco para desbloquear accesorios!' },
+  { id: 'teen', minXp: 1500, label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
+  { id: 'adult', minXp: 4000, label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
 ];
+
+const SHAPE_STAGE_COPY: Record<BakiShapeId, Record<PetStage, { label: string; descEs: string }>> = {
+  chocoramo: {
+    egg: { label: 'Cacao', descEs: 'Nace como un pequeño cacao. ¡Completa tu primera actividad para que se transforme en Ponqué!' },
+    baby: { label: 'Ponquecito', descEs: '¡Ya tomó forma de ponqué pequeñito! Sigue practicando para hacerlo crecer.' },
+    kid: { label: 'Peque', descEs: 'Cada vez más esponjoso y grande. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
+    adult: { label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+  empanada: {
+    egg: { label: 'Masa', descEs: 'Nace como una bolita de masa. ¡Completa una actividad para transformarla en Empanada!' },
+    baby: { label: 'Mini', descEs: '¡Ya tomó forma de empanadita! Sigue practicando para hacerla crecer.' },
+    kid: { label: 'Peque', descEs: 'Crujiente y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+  arepa: {
+    egg: { label: 'Maíz', descEs: 'Nace como un granito de maíz. ¡Completa una actividad para transformarlo en Arepa!' },
+    baby: { label: 'Arepita', descEs: '¡Ya tomó forma de arepita! Sigue practicando para hacerla crecer.' },
+    kid: { label: 'Peque', descEs: 'Calientita y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+  cupcake: {
+    egg: { label: 'Crema', descEs: 'Nace como un copito de crema. ¡Completa una actividad para transformarlo en Cupcake!' },
+    baby: { label: 'Mini', descEs: '¡Ya tomó forma de mini cupcake! Sigue practicando para hacerlo crecer.' },
+    kid: { label: 'Peque', descEs: 'Esponjoso y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
+    adult: { label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+  pandebono: {
+    egg: { label: 'Quesito', descEs: 'Nace como un cubito de queso. ¡Completa una actividad para transformarlo en Pandebono!' },
+    baby: { label: 'Bolita', descEs: '¡Ya tomó forma de pandebono pequeñito! Sigue practicando para hacerlo crecer.' },
+    kid: { label: 'Peque', descEs: 'Tibio y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
+    adult: { label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+  croissant: {
+    egg: { label: 'Trigo', descEs: 'Nace como un granito de trigo. ¡Completa una actividad para transformarlo en Croissant!' },
+    baby: { label: 'Hojaldre', descEs: '¡Ya tomó forma de mini croissant! Sigue practicando para hacerlo crecer.' },
+    kid: { label: 'Peque', descEs: 'Doradito y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
+    adult: { label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+  torta: {
+    egg: { label: 'Bizcocho', descEs: 'Nace como un bizcochito tierno. ¡Completa una actividad para transformarlo en Torta!' },
+    baby: { label: 'Porción', descEs: '¡Ya tomó forma de tortica! Sigue practicando para hacerla crecer.' },
+    kid: { label: 'Peque', descEs: 'Cada vez más grande y festiva. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+  dona: {
+    egg: { label: 'Bolita', descEs: 'Nace como una bolita de dona. ¡Completa una actividad para transformarla en Dona!' },
+    baby: { label: 'Rosquilla', descEs: '¡Ya tiene su forma de donita! Sigue practicando para hacerla crecer.' },
+    kid: { label: 'Peque', descEs: 'Dulce y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+  tinto: {
+    egg: { label: 'Grano', descEs: 'Nace como un grano de café. ¡Completa tu primera actividad para que se transforme en Tinto!' },
+    baby: { label: 'Pocillito', descEs: '¡Ya es un tinto pequeñito! Sigue practicando para que tome cuerpo.' },
+    kid: { label: 'Pocillo', descEs: 'Cada vez más aromático y grande. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
+    adult: { label: 'Barista', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+  galleta: {
+    egg: { label: 'Chispita', descEs: 'Nace como una chispita dulce. ¡Completa una actividad para transformarla en Galleta!' },
+    baby: { label: 'Migaja', descEs: '¡Ya es una galletica! Sigue practicando para hacerla crecer.' },
+    kid: { label: 'Peque', descEs: 'Crujiente y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  },
+};
+
+/** Etiqueta y descripción evolutiva adaptada al origen gastronómico de cada uno de los 10 Baki. */
+export function stageCopyForShape(stage: PetStage, bakiShape?: BakiShapeId): { label: string; descEs: string } {
+  if (bakiShape && SHAPE_STAGE_COPY[bakiShape]) return SHAPE_STAGE_COPY[bakiShape][stage];
+  const found = PET_STAGES.find((s) => s.id === stage) ?? PET_STAGES[0]!;
+  return { label: found.label, descEs: found.descEs };
+}
 
 /** Etapa de la mascota según la XP total del jugador, con el progreso hacia la siguiente. */
 export function petStageForXp(xp: number) {

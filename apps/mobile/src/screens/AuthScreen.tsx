@@ -1,67 +1,112 @@
-import React, { useState } from 'react';
-import { Animated, ScrollView, View } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import type { PracticeLevel } from '@lingopulse/shared';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import type { BakiShapeId, PracticeLevel } from '@lingopulse/shared';
+import { resolveBakiShape } from '@lingopulse/shared';
 import { Text } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
-import { Pet3D } from '../components/Pet3D';
-import { haptic, PressableScale, Reveal, useTiltOffset } from '../components/motion';
+import { BakiBuddy, BakiMiniShape } from '../components/BakiBuddy';
+import { BakiWordmarkSvg } from '../components/BrandMark';
+import { haptic, PressableScale } from '../components/motion';
 import { DEFAULT_PET, type PetConfig } from '../game/pet';
 import { speakEnglishPhrase } from '../services/speech';
-import { SHADOW, THEME } from '../theme/colors';
-import { AnimatedShowcaseBackdrop } from './auth/AuthBackdrop';
+import { sayEnglish } from '../services/neuralTts';
+import { FONTS, PASTEL, RADIUS, THEME } from '../theme/colors';
 import { LoginStep } from './auth/LoginStep';
 import { PetQuickPicker } from './auth/PetQuickPicker';
 import { PlacementTestView } from './auth/PlacementTestView';
-import { styles } from './auth/authStyles';
 
+const NATIVE = Platform.OS !== 'web';
 type AuthView = 'landing' | 'login' | 'pet' | 'level';
 
+const ORBIT_FRIENDS: Array<{ id: BakiShapeId; top: number; side: 'left' | 'right'; inset: number; size: number; delay: number }> = [
+  { id: 'arepa', top: 18, side: 'left', inset: 22, size: 50, delay: 0 },
+  { id: 'dona', top: 26, side: 'right', inset: 20, size: 52, delay: 380 },
+  { id: 'tinto', top: 148, side: 'left', inset: 14, size: 48, delay: 720 },
+  { id: 'croissant', top: 152, side: 'right', inset: 16, size: 50, delay: 1100 },
+];
+
+function FloatingFriend({
+  shapeId,
+  size,
+  delay,
+  style,
+}: {
+  shapeId: BakiShapeId;
+  size: number;
+  delay: number;
+  style: object;
+}) {
+  const bob = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.timing(bob, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+        Animated.timing(bob, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [bob, delay]);
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        style,
+        {
+          opacity: 0.94,
+          transform: [
+            { translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -9] }) },
+            { rotate: bob.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '4deg'] }) },
+          ],
+        },
+      ]}
+    >
+      <BakiMiniShape shapeId={shapeId} size={size} />
+    </Animated.View>
+  );
+}
+
 /**
- * Bienvenida y registro rápido: portada → elegir amigo (2 toques) → nivel (1 toque) → a jugar.
- * Un jugador nuevo está con su mascota y hablando en menos de un minuto.
+ * Pantalla de bienvenida cero distracciones (inspirada directamente en Ahead + Duolingo + Paired):
+ * - Fondo limpio (#FAF9F6) sin selectores ni ruido visual.
+ * - Escena central animada en bucle suave con Baki principal y amigos flotando alrededor.
+ * - Logotipo curvo "baki" + una frase clara + 2 únicos botones (Empezar / Ya tengo una cuenta).
  */
 export function AuthScreen() {
   const { accounts, registerAccount } = useGame();
-  const { locale, speakWithPip } = useAppState();
-  const tilt = useTiltOffset(9);
+  const { locale } = useAppState();
 
   const [view, setView] = useState<AuthView>('landing');
   const [draft, setDraft] = useState<PetConfig>(() => ({
     ...DEFAULT_PET,
-    species: 'puff',
-    eyeStyle: 'sparkle',
-    blushStyle: 'pink',
-    browStyle: 'none',
-    mouthStyle: 'smile',
-    outfit: 'none',
-    accessory: 'none',
-    height: 0.5,
-    weight: 0.5,
+    bakiShape: 'chocoramo',
+    bodyColor: resolveBakiShape('chocoramo').defaultColor,
+    eyeStyle: 'round',
+    accessory: 'candle',
   }));
-  const [petName, setPetName] = useState('Puffy');
+  const [petName, setPetName] = useState('Baki');
   const [playerName, setPlayerName] = useState('');
   const [pin, setPin] = useState('');
   const [level, setLevel] = useState<PracticeLevel>('A1');
   const [registerError, setRegisterError] = useState<string | null>(null);
-  const [reactKey, setReactKey] = useState(0);
 
-  const pet: PetConfig = { ...draft, name: petName.trim() || 'Puffy', customNamed: Boolean(petName.trim()) };
+  const pet: PetConfig = { ...draft, name: petName.trim() || 'Baki', customNamed: Boolean(petName.trim()) };
 
   const finish = (lvl: PracticeLevel) => {
     setRegisterError(null);
-    // Sin nombre se crea uno por defecto que no choque con otros jugadores del dispositivo
-    const name = playerName.trim() || (accounts.length ? `Jugador ${accounts.length + 1}` : 'Jugador');
+    const name = playerName.trim() || (accounts.length ? `Estudiante ${accounts.length + 1}` : 'Estudiante');
     const res = registerAccount({
       playerName: name,
-      handle: `@${name.toLowerCase().replace(/[^a-z0-9_]/g, '') || 'jugador'}`,
+      handle: `@${name.toLowerCase().replace(/[^a-z0-9_]/g, '') || 'estudiante'}`,
       pin: pin.trim(),
       level: lvl,
       pet,
     });
     if (!res.ok) {
-      setRegisterError(res.error ?? 'No se pudo crear tu jugador.');
+      setRegisterError(res.error ?? 'No se pudo crear tu perfil.');
       return;
     }
     haptic('success');
@@ -99,88 +144,158 @@ export function AuthScreen() {
         onBack={() => setView('pet')}
         onFinish={finish}
         error={registerError}
-        speak={(text) => speakEnglishPhrase(text, locale)}
+        speak={(text) => sayEnglish(text, locale)}
       />
     );
   }
 
-  /* Portada: la mascota saluda y un botón lleva directo a elegir amigo */
   return (
-    <View style={{ flex: 1 }}>
-      <AnimatedShowcaseBackdrop variant="pool" />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.landingContainer} showsVerticalScrollIndicator={false}>
-        <Reveal index={0} style={styles.landingTopBar}>
-          <View style={styles.brandGlassPill}>
-            <MaterialCommunityIcons name="island" size={18} color="#FFFFFF" />
-            <Text style={styles.brandGlassText}>LingoPulse</Text>
-          </View>
-          {accounts.length > 0 ? (
-            <PressableScale
-              onPress={() => {
-                haptic('select');
-                setView('login');
-              }}
-              style={styles.skipGlassPill}
-            >
-              <Text style={styles.skipGlassText}>ENTRAR ({accounts.length})</Text>
-            </PressableScale>
-          ) : null}
-        </Reveal>
+    <View style={local.root}>
+      <View style={local.container}>
+        {/* Escena central animada en bucle suave (cero botones ni distracciones) */}
+        <View style={local.heroZone}>
+          <View style={local.stageOrbit}>
+            {ORBIT_FRIENDS.map((f) => (
+              <FloatingFriend
+                key={f.id}
+                shapeId={f.id}
+                size={f.size}
+                delay={f.delay}
+                style={{
+                  position: 'absolute',
+                  top: f.top,
+                  ...(f.side === 'left' ? { left: f.inset } : { right: f.inset }),
+                }}
+              />
+            ))}
 
-        <Reveal index={1} style={styles.landingCenterStage}>
+            {/* Baki principal respirando en bucle */}
+            <View style={local.centerHalo}>
+              <BakiBuddy
+                shapeId="chocoramo"
+                colorOverride="#181920"
+                config={{ accessory: 'candle', eyeStyle: 'round' }}
+                state="idle"
+                mood="happy"
+                size={164}
+              />
+            </View>
+          </View>
+
+          <View style={local.brandCopy}>
+            <BakiWordmarkSvg height={44} />
+            <Text style={local.tagline}>Aprende inglés 5 minutos al día con tu compañero</Text>
+          </View>
+        </View>
+
+        {/* Dos únicas acciones limpias abajo (estilo Ahead / Duolingo) */}
+        <View style={local.ctaStack}>
           <PressableScale
             onPress={() => {
-              speakWithPip("Hi! I'm your new buddy. Pick me and let's conquer the islands!");
-              setReactKey((k) => k + 1);
+              haptic('medium');
+              setView('pet');
             }}
-            hapticKind="light"
-            style={styles.floatingSpeechPill}
+            scaleTo={0.97}
+            style={local.primaryCta}
           >
-            <Ionicons name="volume-high" size={16} color={THEME.blue} />
-            <Text style={styles.floatingSpeechText}>“Hi! Tap me or tilt your phone!”</Text>
+            <Text style={local.primaryCtaText}>Empezar</Text>
           </PressableScale>
-          <Animated.View style={[styles.heroFloatRing, { transform: [{ translateX: tilt.x }, { translateY: tilt.y }] }]}>
-            <View style={styles.innerTubeHalo}>
-              <Pet3D config={pet} mood="happy" size={246} reactKey={reactKey} onTap={() => setReactKey((k) => k + 1)} backgroundColor="transparent" />
-            </View>
-          </Animated.View>
-        </Reveal>
 
-        <Reveal index={2} style={styles.landingBottomBlock}>
-          <Text style={styles.poolHeroTitle}>Aprende inglés explorando islas con tu amigo 3D</Text>
-          <Text style={styles.poolHeroSub}>Elige a tu compañero, cuídalo y háblale en inglés: en un minuto ya estás jugando.</Text>
-          <View style={styles.landingCtaStack}>
-            <PressableScale
-              onPress={() => {
-                haptic('select');
-                setView('pet');
-              }}
-              scaleTo={0.96}
-              style={[styles.whiteHeroCta, SHADOW.float]}
-            >
-              <Text style={styles.whiteHeroCtaText}>Comenzar aventura</Text>
-              <View style={styles.whiteHeroCtaArrow}>
-                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-              </View>
-            </PressableScale>
-            <PressableScale
-              onPress={() => {
-                haptic('select');
-                setView('login');
-              }}
-              scaleTo={0.97}
-              style={styles.translucentSecondaryCta}
-            >
-              <Ionicons name="person-circle-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.translucentSecondaryCtaText}>
-                {accounts.length > 0
-                  ? `Ya tengo cuenta (${accounts.length} ${accounts.length === 1 ? 'jugador' : 'jugadores'})`
-                  : 'Ya tengo una cuenta'}
-              </Text>
-            </PressableScale>
-          </View>
-        </Reveal>
-      </ScrollView>
+          <PressableScale
+            onPress={() => {
+              haptic('select');
+              setView('login');
+            }}
+            scaleTo={0.98}
+            style={local.secondaryCta}
+          >
+            <Text style={local.secondaryCtaText}>
+              {accounts.length > 0 ? `Ya tengo una cuenta (${accounts.length})` : 'Ya tengo una cuenta'}
+            </Text>
+          </PressableScale>
+        </View>
+      </View>
     </View>
   );
 }
+
+const local = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: THEME.bg,
+  },
+  container: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 26,
+    paddingTop: 42,
+    paddingBottom: 34,
+  },
+  heroZone: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 20,
+  },
+  stageOrbit: {
+    width: '100%',
+    maxWidth: 340,
+    height: 230,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centerHalo: {
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: PASTEL.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandCopy: {
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+  },
+  tagline: {
+    fontFamily: FONTS.semi,
+    fontSize: 16.5,
+    lineHeight: 24,
+    color: THEME.ink2,
+    textAlign: 'center',
+    maxWidth: 290,
+  },
+  ctaStack: {
+    width: '100%',
+    gap: 10,
+  },
+  primaryCta: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 17,
+    borderRadius: RADIUS.pill,
+    backgroundColor: '#6D4AFF',
+  },
+  primaryCtaText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  secondaryCta: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    borderRadius: RADIUS.pill,
+    backgroundColor: PASTEL.violet,
+  },
+  secondaryCtaText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: '#6D4AFF',
+  },
+});

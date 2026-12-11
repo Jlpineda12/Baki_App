@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useUiLanguage } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon } from './FlatIcons';
 import type { AlignmentResult, CoachFeedback } from '@lingopulse/shared';
 import { THEME, TYPE } from '../theme/colors';
 import { AnimatedBar, Reveal, ScoreRing, scoreGradient } from './motion';
@@ -27,7 +27,7 @@ const SCORE_LABELS: Array<[keyof CoachFeedback['scores'], string]> = [
 function SpeakLink({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} style={ui.row}>
-      <Ionicons name="volume-high" size={15} color={THEME.blue} />
+      <FlatIcon name="volume" size={15} color={THEME.blue} />
       <Text style={styles.link}>Escuchar</Text>
     </Pressable>
   );
@@ -106,7 +106,7 @@ export function FeedbackView({ feedback, onSpeak }: { feedback: CoachFeedback; o
         ) : (
           <Card tone="green">
             <View style={ui.row}>
-              <Ionicons name="checkmark-circle" size={22} color={THEME.green} />
+              <FlatIcon name="check-circle" size={22} color={THEME.green} />
               <Text style={styles.allGood}>Sin errores detectados. Excelente trabajo.</Text>
             </View>
           </Card>
@@ -133,7 +133,7 @@ export function FeedbackView({ feedback, onSpeak }: { feedback: CoachFeedback; o
                 <Eyebrow color={THEME.green} icon="trending-up">Lo que hiciste bien</Eyebrow>
                 {feedback.strengths.map((s, k) => (
                   <View key={k} style={styles.bulletRow}>
-                    <Ionicons name="checkmark" size={16} color={THEME.green} style={{ marginTop: 2 }} />
+                    <FlatIcon name="check" size={16} color={THEME.green} style={{ marginTop: 2 }} />
                     <Text style={styles.bullet}>{s}</Text>
                   </View>
                 ))}
@@ -144,7 +144,7 @@ export function FeedbackView({ feedback, onSpeak }: { feedback: CoachFeedback; o
                 <Eyebrow color={THEME.orange} icon="locate">Para mejorar</Eyebrow>
                 {feedback.improvements.map((s, k) => (
                   <View key={k} style={styles.bulletRow}>
-                    <Ionicons name="arrow-forward" size={15} color={THEME.orange} style={{ marginTop: 2 }} />
+                    <FlatIcon name="arrow-right" size={15} color={THEME.orange} style={{ marginTop: 2 }} />
                     <Text style={styles.bullet}>{s}</Text>
                   </View>
                 ))}
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   explainEn: { fontSize: 14, color: THEME.ink, lineHeight: 20 },
   explainEs: { fontSize: 13, color: THEME.ink2, lineHeight: 18 },
   link: { fontSize: 14, fontWeight: '500', color: THEME.blue },
-  allGood: { fontSize: 15, fontWeight: '600', color: '#1F8A4C' },
+  allGood: { fontSize: 15, fontWeight: '600', color: '#15804A' },
   bulletRow: { flexDirection: 'row', gap: 8 },
   bullet: { flex: 1, fontSize: 15, lineHeight: 21, color: THEME.ink },
   wordWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

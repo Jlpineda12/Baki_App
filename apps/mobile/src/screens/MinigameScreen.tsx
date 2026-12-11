@@ -13,28 +13,77 @@ import {
 import { currentEvent } from '../game/events';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
-import { Glyph } from '../components/Glyph';
+import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
+import { FlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { OptionButton } from '../components/MultipleChoice';
 import { AnimatedBar, haptic, PressableScale, Reveal, usePop, useShake } from '../components/motion';
-import { Button, ScreenHeader } from '../components/ui';
+import { Button } from '../components/ui';
+import { displayPetName } from '../game/pet';
 import { speakEnglishPhrase } from '../services/speech';
-import { THEME, TYPE } from '../theme/colors';
+import { FONTS, PASTEL, RADIUS, THEME, TYPE } from '../theme/colors';
 
 /**
- * Minijuegos de idioma (rondas cortas, 1–2 minutos) que dan estrellas para mejorar
- * la casa de la mascota. Usan el vocabulario del Daily Drop para reforzar lo aprendido.
+ * Minijuegos de Baki (100% flat, enfoque a pantalla completa con barra de progreso y reacciones en texto de Baki).
  */
 
 export type GameId = 'word-rush' | 'sharp-ear' | 'sentence-builder' | 'error-hunt' | 'event-rush';
 
-const GAMES: Array<{ id: GameId; title: string; desc: string; glyph: string; color: string; rounds: number }> = [
-  { id: 'word-rush', title: 'Palabra Veloz', desc: 'Elige el significado correcto antes de que se acabe el tiempo.', glyph: 'bolt', color: '#FFE9A8', rounds: 8 },
-  { id: 'sharp-ear', title: 'Oído Fino', desc: 'Escucha la palabra en inglés y toca cómo se escribe.', glyph: 'headphones', color: '#E6DCFF', rounds: 8 },
-  { id: 'sentence-builder', title: 'Arma la Frase', desc: 'Ordena las palabras para formar una frase real.', glyph: 'bookshelf', color: '#D7F5E5', rounds: 5 },
-  { id: 'error-hunt', title: 'Encuentra el Error', desc: 'Toca la palabra que está mal: errores típicos de hispanohablantes.', glyph: 'face-angry', color: '#FFE3E8', rounds: 6 },
+const GAMES: Array<{
+  id: GameId;
+  title: string;
+  desc: string;
+  icon: FlatIconName;
+  accent: string;
+  bg: string;
+  rounds: number;
+}> = [
+  {
+    id: 'word-rush',
+    title: 'Palabra Veloz',
+    desc: 'Elige el significado correcto antes de que acabe el tiempo.',
+    icon: 'bolt',
+    accent: '#D98200',
+    bg: PASTEL.butter,
+    rounds: 8,
+  },
+  {
+    id: 'sharp-ear',
+    title: 'Oído Fino',
+    desc: 'Escucha la palabra en inglés y elige cómo se escribe.',
+    icon: 'headphones',
+    accent: '#6D4AFF',
+    bg: PASTEL.violet,
+    rounds: 8,
+  },
+  {
+    id: 'sentence-builder',
+    title: 'Arma la Frase',
+    desc: 'Ordena las palabras para construir una oración real.',
+    icon: 'book',
+    accent: THEME.green,
+    bg: PASTEL.mint,
+    rounds: 5,
+  },
+  {
+    id: 'error-hunt',
+    title: 'Encuentra el Error',
+    desc: 'Toca la palabra incorrecta en frases con errores típicos.',
+    icon: 'alert',
+    accent: THEME.red,
+    bg: PASTEL.peach,
+    rounds: 6,
+  },
 ];
 
-const EVENT_GAME = { id: 'event-rush' as const, title: 'Carrera del Evento', desc: '', glyph: 'flag', color: '#FFF1C2', rounds: 6 };
+const EVENT_GAME = {
+  id: 'event-rush' as const,
+  title: 'Carrera del Evento',
+  desc: '',
+  icon: 'sparkle' as FlatIconName,
+  accent: '#6D4AFF',
+  bg: PASTEL.violet,
+  rounds: 6,
+};
 
 function shuffle<T>(arr: readonly T[]): T[] {
   const a = [...arr];
@@ -45,16 +94,14 @@ function shuffle<T>(arr: readonly T[]): T[] {
   return a;
 }
 
-/** Traducción corta al español; vacía si el ítem no la tiene. */
 const shortSpanish = (item: DailyItem) => (item.spanish ?? '').split(/[;(]/)[0]!.trim();
-/** Primera oración de la definición en inglés (para el modo inglés B1+). */
 const shortDefinition = (item: DailyItem) => {
   const first = item.definitionEn.split(/(?<=[.;])\s/)[0]!.trim().replace(/;$/, '');
   return first.length > 140 ? `${first.slice(0, 137).trim()}…` : first;
 };
 
 export function MinigameScreen({ initialGame }: { initialGame?: GameId }) {
-  const { goBack, progress } = useGame();
+  const { goBack, progress, pet, petStage } = useGame();
   const [game, setGame] = useState<GameId | null>(initialGame ?? null);
   const todayBest = progress.minigameLog?.[localDateKey()] ?? {};
 
@@ -62,34 +109,59 @@ export function MinigameScreen({ initialGame }: { initialGame?: GameId }) {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Minijuegos" subtitle="Gana estrellas para mejorar la casa de tu mascota" onBack={goBack} />
-      <View style={styles.wallet}>
-        <Glyph name="star" size={28} />
-        <Text style={TYPE.title2}>{progress.stars ?? 0}</Text>
-        <Text style={TYPE.footnote}>estrellas · la mejora del día cuenta, las monedas se ganan completas la 1.ª vez</Text>
+      {/* Cabecera limpia de pantalla completa */}
+      <View style={styles.topBar}>
+        <PressableScale onPress={goBack} style={styles.roundBtn} accessibilityLabel="Volver">
+          <FlatIcon name="arrow-left" size={19} color={THEME.ink} />
+        </PressableScale>
+        <Text style={styles.topTitle}>Minijuegos</Text>
+        <View style={styles.starPill}>
+          <FlatIcon name="star" size={15} color="#FFCA3A" />
+          <Text style={styles.starPillText}>{progress.stars ?? 0}</Text>
+        </View>
       </View>
-      {GAMES.map((g, i) => {
-        const best = todayBest[g.id];
-        return (
-          <Reveal key={g.id} index={i}>
-            <PressableScale onPress={() => setGame(g.id)} style={[styles.gameCard, { backgroundColor: g.color }]}>
-              <Glyph name={g.glyph} size={64} tile="#FFFFFF" />
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={TYPE.title2}>{g.title}</Text>
-                <Text style={TYPE.footnote}>{g.desc}</Text>
-                <View style={styles.starsRow}>
-                  {[1, 2, 3].map((n) => (
-                    <View key={n} style={{ opacity: best !== undefined && best >= n ? 1 : 0.25 }}>
-                      <Glyph name="star" size={20} />
-                    </View>
-                  ))}
-                  <Text style={styles.bestText}>{best !== undefined ? 'mejor de hoy' : 'sin jugar hoy'}</Text>
+
+      {/* Banner alegre con Baki invitando a jugar */}
+      <Reveal index={0}>
+        <View style={styles.hubHero}>
+          <BakiBuddy config={pet} stage={petStage.stage} state="greet" mood="happy" size={78} showVoiceDots={false} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <BakiSpeechBubble text="¡Rondas rápidas de 1 minuto para entrenar!" pointer="left" />
+          </View>
+        </View>
+      </Reveal>
+
+      {/* Tarjetas pastel limpias (sin bordes 3D ni emojis) */}
+      <View style={{ gap: 12 }}>
+        {GAMES.map((g, i) => {
+          const best = todayBest[g.id];
+          return (
+            <Reveal key={g.id} index={i + 1}>
+              <PressableScale onPress={() => setGame(g.id)} scaleTo={0.97} style={[styles.gameCard, { backgroundColor: g.bg }]}>
+                <View style={styles.gameIconTile}>
+                  <FlatIcon name={g.icon} size={26} color={g.accent} />
                 </View>
-              </View>
-            </PressableScale>
-          </Reveal>
-        );
-      })}
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.gameTitle}>{g.title}</Text>
+                  <Text style={styles.gameDesc}>{g.desc}</Text>
+                  <View style={styles.starsRow}>
+                    {[1, 2, 3].map((n) => (
+                      <FlatIcon
+                        key={n}
+                        name="star"
+                        size={16}
+                        color={best !== undefined && best >= n ? '#F2A318' : 'rgba(24,25,32,0.16)'}
+                      />
+                    ))}
+                    <Text style={styles.bestText}>{best !== undefined ? 'mejor de hoy' : `${g.rounds} rondas`}</Text>
+                  </View>
+                </View>
+                <FlatIcon name="chevron-right" size={18} color={g.accent} />
+              </PressableScale>
+            </Reveal>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -120,7 +192,6 @@ function buildRounds(gameId: GameId, level: PracticeLevel, lang: UiLanguage): Ro
   if (gameId === 'event-rush') {
     const words = currentEvent().event.words;
     if (lang === 'en') {
-      // B1+: definición en inglés → elige la palabra.
       return shuffle(words).map((w) => {
         const others = shuffle(words.filter((o) => o.id !== w.id)).slice(0, 3).map((o) => o.term);
         return { prompt: w.definitionEn, options: shuffle([w.term, ...others]), answer: w.term };
@@ -131,7 +202,6 @@ function buildRounds(gameId: GameId, level: PracticeLevel, lang: UiLanguage): Ro
       return { prompt: w.term, options: shuffle([w.meaningEs, ...others]), answer: w.meaningEs };
     });
   }
-  // Solo palabras del nivel del alumno (y adyacentes).
   const levelItems = getItemsForLevel(level);
   const pool = shuffle(levelItems);
   if (gameId === 'word-rush') {
@@ -143,7 +213,6 @@ function buildRounds(gameId: GameId, level: PracticeLevel, lang: UiLanguage): Ro
         return { prompt: shortDefinition(item), options: shuffle([item.term, ...others]), answer: item.term };
       });
     }
-    // A1–A2: palabra → significado en español (solo ítems con traducción corta real).
     const withGloss = pool.filter((d) => {
       const g = shortSpanish(d);
       return g.length > 0 && g.length <= 45;
@@ -186,13 +255,14 @@ function buildRounds(gameId: GameId, level: PracticeLevel, lang: UiLanguage): Ro
 }
 
 function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) {
-  const { finishMinigame, pet, progress } = useGame();
+  const { finishMinigame, pet, petStage, progress } = useGame();
   const { locale } = useAppState();
   const meta = GAMES.find((g) => g.id === gameId) ?? EVENT_GAME;
   const lang = uiLanguageFor(progress.level);
   const rounds = useMemo(() => buildRounds(gameId, progress.level, lang), [gameId, progress.level, lang]);
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
+  const [lastOutcome, setLastOutcome] = useState<'idle' | 'right' | 'wrong'>('idle');
   const [correct, setCorrect] = useState(0);
   const [combo, setCombo] = useState(0);
   const [timeLeft, setTimeLeft] = useState(gameId === 'word-rush' || gameId === 'event-rush' ? 60 : 0);
@@ -202,6 +272,7 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
   const pop = usePop();
   const shake = useShake();
   const round = rounds[index];
+  const petName = displayPetName(pet.name);
 
   const end = (finalCorrect: number) => {
     if (finished.current) return;
@@ -228,14 +299,16 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
     const nextCorrect = correct + (wasRight ? 1 : 0);
     setCorrect(nextCorrect);
     setCombo((c) => (wasRight ? c + 1 : 0));
+    setLastOutcome(wasRight ? 'right' : 'wrong');
     setTimeout(() => {
       if (index + 1 >= rounds.length) end(nextCorrect);
       else {
         setIndex((i) => i + 1);
         setPicked(null);
         setBuilt([]);
+        setLastOutcome('idle');
       }
-    }, wasRight ? 550 : 1100);
+    }, wasRight ? 600 : 1150);
   };
 
   if (result) {
@@ -243,90 +316,123 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
     return (
       <View style={styles.screen}>
         <Reveal index={0}>
-          <View style={[styles.resultCard, { backgroundColor: meta.color }]}>
-            <Glyph name={earnedStars >= 2 ? 'trophy' : 'sparkle'} size={84} />
-            <Text style={TYPE.largeTitle}>{earnedStars >= 2 ? '¡Increíble!' : earnedStars === 1 ? '¡Bien hecho!' : '¡Sigue intentando!'}</Text>
+          <View style={[styles.resultCard, { backgroundColor: meta.bg }]}>
+            <BakiBuddy
+              config={pet}
+              stage={petStage.stage}
+              mood={earnedStars >= 1 ? 'celebrate' : 'happy'}
+              state={earnedStars >= 1 ? 'celebrate' : 'idle'}
+              size={134}
+            />
+            <Text style={TYPE.largeTitle}>
+              {earnedStars >= 2 ? '¡Excelente!' : earnedStars === 1 ? '¡Bien hecho!' : '¡Sigue practicando!'}
+            </Text>
             <Text style={TYPE.subhead}>
               {correct} de {rounds.length} correctas
             </Text>
             <View style={styles.starsRow}>
               {[1, 2, 3].map((n) => (
-                <Reveal key={n} index={n}>
-                  <View style={{ opacity: earnedStars >= n ? 1 : 0.2 }}>
-                    <Glyph name="star" size={52} />
-                  </View>
-                </Reveal>
+                <FlatIcon
+                  key={n}
+                  name="star"
+                  size={36}
+                  color={earnedStars >= n ? '#F2A318' : 'rgba(24,25,32,0.16)'}
+                />
               ))}
             </View>
             <View style={styles.rewardRow}>
               <View style={styles.rewardPill}>
-                <Glyph name="star" size={18} />
+                <FlatIcon name="star" size={16} color="#F2A318" />
                 <Text style={styles.rewardText}>+{result.stars}</Text>
               </View>
               <View style={styles.rewardPill}>
-                <Glyph name="coin" size={18} />
+                <FlatIcon name="coin" size={16} color={THEME.goldBright} />
                 <Text style={styles.rewardText}>+{result.coins}</Text>
               </View>
               <View style={styles.rewardPill}>
-                <Glyph name="bolt" size={18} />
+                <FlatIcon name="bolt" size={16} color="#6D4AFF" />
                 <Text style={styles.rewardText}>+{result.xp} XP</Text>
               </View>
             </View>
-            {!result.firstToday && result.stars === 0 ? (
-              <Text style={TYPE.footnote}>Para ganar más estrellas hoy, supera tu mejor resultado.</Text>
-            ) : null}
           </View>
         </Reveal>
-        <Button label="Jugar otra vez" icon="refresh" variant="primary" onPress={onExit} />
+        <Button label="Volver a minijuegos" icon="arrow-left" variant="primary" onPress={onExit} />
       </View>
     );
   }
 
   if (!round) return null;
-  const progressRatio = index / rounds.length;
+  const progressRatio = (index + (picked !== null ? 1 : 0)) / rounds.length;
+  const bakiLine =
+    lastOutcome === 'right'
+      ? combo >= 2
+        ? `¡Racha x${combo}! Vas volando`
+        : '¡Exacto! Muy bien'
+      : lastOutcome === 'wrong'
+        ? '¡Casi! A la siguiente sale'
+        : `Ronda ${index + 1} · ¡Tú puedes!`;
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={meta.title} subtitle={`Ronda ${index + 1} de ${rounds.length}`} onBack={onExit} />
-      <View style={styles.hud}>
+      {/* Cabecera a pantalla completa estilo Duolingo con barra de progreso */}
+      <View style={styles.topBar}>
+        <PressableScale onPress={onExit} style={styles.roundBtn} accessibilityLabel="Salir del minijuego">
+          <FlatIcon name="close" size={18} color={THEME.ink} />
+        </PressableScale>
         <View style={{ flex: 1 }}>
-          <AnimatedBar value={progressRatio} colors={['#5EDB8F', '#22B567']} height={12} />
+          <AnimatedBar value={progressRatio} colors={['#22B07D', '#22B07D']} height={11} track="#E7E5EE" />
         </View>
         {gameId === 'word-rush' || gameId === 'event-rush' ? (
-          <View style={[styles.timer, timeLeft <= 10 && { backgroundColor: '#FFE3E8' }]}>
-            <Glyph name="flame" size={18} />
+          <View style={[styles.timer, timeLeft <= 10 && { backgroundColor: PASTEL.blush }]}>
+            <FlatIcon name="clock" size={15} color={timeLeft <= 10 ? THEME.red : THEME.ink2} />
             <Text style={[styles.timerText, timeLeft <= 10 && { color: THEME.red }]}>{timeLeft}s</Text>
           </View>
-        ) : null}
+        ) : (
+          <Text style={styles.roundCounter}>
+            {index + 1}/{rounds.length}
+          </Text>
+        )}
       </View>
-      {combo >= 2 ? (
-        <Animated.View style={[styles.combo, pop.style]}>
-          <Glyph name="bolt" size={20} />
-          <Text style={styles.comboText}>¡Combo x{combo}!</Text>
-        </Animated.View>
-      ) : null}
 
+      {/* Baki animándote con caja de texto reactiva */}
+      <View style={styles.bakiRow}>
+        <BakiBuddy
+          config={pet}
+          stage={petStage.stage}
+          mood={lastOutcome === 'right' ? 'celebrate' : lastOutcome === 'wrong' ? 'angry' : 'happy'}
+          state={lastOutcome === 'right' ? 'celebrate' : 'idle'}
+          size={66}
+          showVoiceDots={false}
+        />
+        <View style={{ flex: 1 }}>
+          <BakiSpeechBubble text={bakiLine} pointer="left" />
+        </View>
+      </View>
+
+      {/* Tarjeta principal del reto */}
       <Reveal key={index} index={0}>
-        <View style={[styles.promptCard, { backgroundColor: meta.color }]}>
+        <View style={[styles.promptCard, { backgroundColor: meta.bg }]}>
           {round.speak ? (
             <PressableScale onPress={() => speakEnglishPhrase(round.speak!, locale)} style={styles.speakBtn}>
-              <Glyph name="headphones" size={64} />
-              <Text style={styles.speakText}>Toca para repetir</Text>
+              <View style={styles.speakCircle}>
+                <FlatIcon name="volume" size={28} color="#FFFFFF" />
+              </View>
+              <Text style={styles.speakText}>Toca para escuchar</Text>
             </PressableScale>
           ) : (
             <Text style={[styles.promptText, gameId === 'error-hunt' && { fontSize: 22 }]}>
               {gameId === 'error-hunt' ? 'Encuentra el error' : round.prompt}
             </Text>
           )}
-          <Text style={TYPE.footnote}>
+          <Text style={styles.promptHint}>
             {gameId === 'word-rush' || gameId === 'event-rush'
               ? lang === 'en'
                 ? '¿Cuál es la palabra?'
                 : '¿Qué significa?'
               : gameId === 'sharp-ear'
-                ? '¿Qué escuchaste?'
+                ? '¿Qué palabra escuchaste?'
                 : gameId === 'error-hunt'
-                  ? 'Toca la palabra incorrecta'
+                  ? 'Toca la palabra que está mal escrita o usada'
                   : 'Toca las palabras en orden'}
           </Text>
         </View>
@@ -358,8 +464,8 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
                   }}
                   style={[
                     styles.wordChip,
-                    reveal && { backgroundColor: '#FFE3E8', borderColor: THEME.red, borderBottomColor: '#CC294B' },
-                    chosen && !isWrongWord && { backgroundColor: '#FFF6D6', borderColor: '#F59E0B' },
+                    reveal && { backgroundColor: PASTEL.blush, borderColor: THEME.red },
+                    chosen && !isWrongWord && { backgroundColor: PASTEL.butter, borderColor: '#F2A318' },
                   ]}
                 >
                   <Text style={[styles.wordText, reveal && { color: THEME.red, textDecorationLine: 'line-through' }]}>{w}</Text>
@@ -368,12 +474,12 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
             })}
           </View>
           {picked !== null ? (
-            <View style={{ gap: 4, alignItems: 'center' }}>
-              <Text style={[TYPE.headline, { color: Number(picked) === round.wrongIndex ? THEME.green : THEME.red, textAlign: 'center' }]}>
-                {Number(picked) === round.wrongIndex ? '¡Bien visto!' : 'Ese no era…'}
-              </Text>
-              <Text style={[TYPE.body, { textAlign: 'center', fontWeight: '700' }]}>✓ {round.answer}</Text>
-              <Text style={[TYPE.footnote, { textAlign: 'center' }]}>{round.explanation}</Text>
+            <View style={styles.explainPill}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <FlatIcon name="check-circle" size={16} color={THEME.green} />
+                <Text style={styles.explainCorrect}>{round.answer}</Text>
+              </View>
+              {round.explanation ? <Text style={TYPE.footnote}>{round.explanation}</Text> : null}
             </View>
           ) : null}
         </Animated.View>
@@ -382,8 +488,13 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
           <View style={styles.builtArea}>
             {built.length === 0 ? <Text style={TYPE.footnote}>Tu frase aparecerá aquí…</Text> : null}
             {built.map((w, i) => (
-              <PressableScale key={`${w}-${i}`} hapticKind="select" onPress={() => picked === null && setBuilt((b) => b.filter((_, k) => k !== i))} style={styles.wordChipPlaced}>
-                <Text style={styles.wordText}>{w}</Text>
+              <PressableScale
+                key={`${w}-${i}`}
+                hapticKind="select"
+                onPress={() => picked === null && setBuilt((b) => b.filter((_, k) => k !== i))}
+                style={styles.wordChipPlaced}
+              >
+                <Text style={[styles.wordText, { color: '#6D4AFF' }]}>{w}</Text>
               </PressableScale>
             ))}
           </View>
@@ -407,12 +518,12 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
           </View>
           {picked !== null ? (
             <Text style={[TYPE.headline, { color: picked === round.answer ? THEME.green : THEME.red, textAlign: 'center' }]}>
-              {picked === round.answer ? '¡Perfecto!' : `Era: “${round.answer}”`}
+              {picked === round.answer ? '¡Perfecto!' : `Forma natural: “${round.answer}”`}
             </Text>
           ) : (
             <Button
               label="Comprobar"
-              icon="checkmark"
+              icon="check"
               variant="success"
               disabled={built.length !== round.words.length}
               onPress={() => {
@@ -453,24 +564,42 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
           })}
         </View>
       )}
-      <Text style={[TYPE.footnote, { textAlign: 'center' }]}>{pet.name} te está mirando… ¡tú puedes!</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 130, gap: 16 },
-  wallet: {
+  screen: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40, gap: 16 },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  roundBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topTitle: { flex: 1, fontFamily: FONTS.displayBold, fontSize: 22, fontWeight: '700', color: THEME.ink, textAlign: 'center' },
+  starPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FFFFFF',
-    padding: 12,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: THEME.fill2,
-    borderBottomWidth: 4,
-    flexWrap: 'wrap',
+    gap: 5,
+    backgroundColor: PASTEL.butter,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.pill,
+  },
+  starPillText: { fontFamily: FONTS.extraBold, fontSize: 14, color: THEME.ink },
+  roundCounter: { fontFamily: FONTS.extraBold, fontSize: 13.5, color: THEME.ink2, minWidth: 36, textAlign: 'right' },
+  hubHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: PASTEL.violet,
+    borderRadius: 26,
+    padding: 14,
   },
   gameCard: {
     flexDirection: 'row',
@@ -478,76 +607,99 @@ const styles = StyleSheet.create({
     gap: 14,
     padding: 16,
     borderRadius: 26,
-    borderWidth: 2,
-    borderColor: 'rgba(30,36,54,0.08)',
-    borderBottomWidth: 6,
-    borderBottomColor: 'rgba(30,36,54,0.16)',
   },
-  starsRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bestText: { fontSize: 11, fontWeight: '700', color: THEME.ink2, marginLeft: 4 },
-  hud: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FFFFFF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-  timerText: { fontSize: 15, fontWeight: '900', color: THEME.ink, fontVariant: ['tabular-nums'] },
-  combo: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFF1C2', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
-  comboText: { fontSize: 14, fontWeight: '900', color: '#B45309' },
+  gameIconTile: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gameTitle: { fontFamily: FONTS.displaySemi, fontSize: 18, fontWeight: '600', color: THEME.ink },
+  gameDesc: { fontFamily: FONTS.regular, fontSize: 13.5, color: THEME.ink2, lineHeight: 19 },
+  starsRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  bestText: { fontFamily: FONTS.bold, fontSize: 12, color: THEME.ink2, marginLeft: 4 },
+  timer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+  },
+  timerText: { fontFamily: FONTS.extraBold, fontSize: 13.5, color: THEME.ink },
+  bakiRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   promptCard: {
+    borderRadius: 28,
+    padding: 24,
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 28,
-    paddingHorizontal: 18,
-    borderRadius: 28,
-    borderWidth: 2,
-    borderColor: 'rgba(30,36,54,0.08)',
-    borderBottomWidth: 6,
-    borderBottomColor: 'rgba(30,36,54,0.16)',
   },
-  promptText: { fontSize: 34, fontWeight: '900', color: THEME.ink, letterSpacing: -0.8, textAlign: 'center' },
-  speakBtn: { alignItems: 'center', gap: 6 },
-  speakText: { fontSize: 13, fontWeight: '800', color: THEME.ink2 },
+  promptText: { fontFamily: FONTS.displayBold, fontSize: 30, fontWeight: '700', color: THEME.ink, textAlign: 'center' },
+  promptHint: { fontFamily: FONTS.bold, fontSize: 13.5, color: THEME.ink2, textAlign: 'center' },
+  speakBtn: { alignItems: 'center', gap: 10 },
+  speakCircle: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: '#6D4AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  speakText: { fontFamily: FONTS.extraBold, fontSize: 14, color: '#6D4AFF' },
   builtArea: {
-    minHeight: 70,
+    minHeight: 62,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: THEME.hairline,
+    padding: 12,
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    padding: 12,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: THEME.fill2,
     alignItems: 'center',
   },
   wordBank: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   wordChip: {
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: THEME.fill2,
-    borderBottomWidth: 4,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: THEME.hairline,
   },
   wordChipPlaced: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: '#EAF3FF',
-    borderWidth: 2,
-    borderColor: '#BFDBFE',
-    borderBottomWidth: 4,
+    backgroundColor: PASTEL.violet,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 16,
   },
-  wordText: { fontSize: 16, fontWeight: '800', color: THEME.ink },
-  resultCard: {
+  wordText: { fontFamily: FONTS.extraBold, fontSize: 15, color: THEME.ink },
+  explainPill: {
+    backgroundColor: PASTEL.mint,
+    borderRadius: 20,
+    padding: 14,
+    gap: 6,
+  },
+  explainCorrect: { fontFamily: FONTS.extraBold, fontSize: 15, color: THEME.green },
+  resultCard: { borderRadius: 32, padding: 26, alignItems: 'center', gap: 10 },
+  rewardRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  rewardPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 24,
-    borderRadius: 30,
-    borderWidth: 2,
-    borderColor: 'rgba(30,36,54,0.08)',
-    borderBottomWidth: 6,
-    borderBottomColor: 'rgba(30,36,54,0.16)',
+    gap: 5,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: RADIUS.pill,
   },
-  rewardRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' },
-  rewardPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-  rewardText: { fontSize: 15, fontWeight: '900', color: THEME.ink },
+  rewardText: { fontFamily: FONTS.extraBold, fontSize: 14, color: THEME.ink },
 });

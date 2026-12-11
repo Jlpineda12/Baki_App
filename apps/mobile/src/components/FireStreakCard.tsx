@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import {
   addDaysKey,
   flameTier,
@@ -12,19 +12,16 @@ import {
   type FlameTier,
 } from '@lingopulse/shared';
 import { useGame } from '../context/GameContext';
+import { displayPetName } from '../game/pet';
 import { REMINDERS_SUPPORTED, scheduleReminders } from '../services/reminders';
-import { THEME, TYPE } from '../theme/colors';
-import { Glyph } from './Glyph';
+import { FONTS, PASTEL, RADIUS, SHADOW, THEME, TYPE } from '../theme/colors';
+import { FlatIcon } from './FlatIcons';
+import { PaperTextureOverlay } from './TexturedBackdrop';
 import { AnimatedBar, AnimatedNumber, haptic, PressableScale } from './motion';
 import { ShareSheet } from './ShareCard';
 
 const NATIVE = Platform.OS !== 'web';
-const INK = '#1E2436';
 const DAY_LABELS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-
-/* ------------------------------------------------------------------ */
-/* Llama animada                                                       */
-/* ------------------------------------------------------------------ */
 
 function useLoop(duration: number, delay = 0) {
   const v = useRef(new Animated.Value(0)).current;
@@ -34,7 +31,7 @@ function useLoop(duration: number, delay = 0) {
         Animated.delay(delay),
         Animated.timing(v, { toValue: 1, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
         Animated.timing(v, { toValue: 0, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
-      ])
+      ]),
     );
     loop.start();
     return () => loop.stop();
@@ -48,14 +45,14 @@ function Ember({ size, color, delay, x }: { size: number; color: string; delay: 
     const loop = Animated.loop(
       Animated.sequence([
         Animated.delay(delay),
-        Animated.timing(v, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+        Animated.timing(v, { toValue: 1, duration: 1450, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
         Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: NATIVE }),
-      ])
+      ]),
     );
     loop.start();
     return () => loop.stop();
   }, [v, delay]);
-  const d = Math.max(3, size * 0.09);
+  const d = Math.max(3, size * 0.085);
   return (
     <Animated.View
       pointerEvents="none"
@@ -67,28 +64,25 @@ function Ember({ size, color, delay, x }: { size: number; color: string; delay: 
         height: d,
         borderRadius: d,
         backgroundColor: color,
-        opacity: v.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 0] }),
+        opacity: v.interpolate({ inputRange: [0, 0.18, 1], outputRange: [0, 0.9, 0] }),
         transform: [
-          { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.75] }) },
-          { translateX: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, x * size * 0.25, 0] }) },
-          { scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.3] }) },
+          { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.72] }) },
+          { scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }) },
         ],
       }}
     />
   );
 }
 
-const OUTER = 'M24 3 C30 12 40 17 38.5 30 C37.5 39 31 45 24 45 C16 45 9.5 39 9.5 30 C9.5 22 15 19 17 12 C19 16 21 18 23 18 C21.5 12 22 7 24 3Z';
-const MID = 'M24 14 C28 20 34 24 33 32 C32.4 38 28.5 41.5 24 41.5 C19 41.5 15 38 15 32.5 C15 27 19 25.5 20.5 21 C21.8 23.5 23 24.5 24.5 24.5 C23.5 21 23 17.5 24 14Z';
-const CORE = 'M24 25 C26.5 28.5 29 30.5 28.5 34.5 C28 37.5 26.3 39 24 39 C21.6 39 19.6 37.3 19.6 34.6 C19.6 31 22.6 29.5 24 25Z';
+const OUTER = 'M24 4 C30 13 39 18 38 30 C37 38.5 31 44 24 44 C16.5 44 10 38.5 10 30 C10 22.5 15 19.5 17.5 13 C19.5 16.5 21 18 23 18 C21.5 12.5 22 7.5 24 4 Z';
+const CORE = 'M24 22 C27 26.5 30.5 29.5 30 34.5 C29.4 38.5 27 40.5 24 40.5 C20.8 40.5 18.2 38.2 18.2 34.5 C18.2 30 21.8 27 24 22 Z';
 
 /**
- * Llama de 3 capas que titilan a distinto ritmo, con halo pulsante y brasas que suben.
- * El color evoluciona con la racha (brasa → llama → infierno → azul → cósmica).
+ * Llama flat limpia y orgánica (sin bordes negros ni degradados plásticos) coherente con el estilo Baki.
  */
 export function AnimatedMiniFlame({
   lit,
-  size = 38,
+  size = 36,
   streak,
   tier: tierProp,
 }: {
@@ -98,113 +92,84 @@ export function AnimatedMiniFlame({
   tier?: FlameTier;
 }) {
   const tier = tierProp ?? flameTier(streak ?? 0);
-  const [o1, o2, c1, c2, glow] = lit ? tier.colors : (['#D6DEEC', '#9AA6BF', '#EEF2FA', '#C2CBDB', '#C2CBDB'] as const);
-  const a = useLoop(lit ? 420 : 1500);
-  const b = useLoop(lit ? 310 : 1700, 80);
-  const c = useLoop(lit ? 260 : 1900, 140);
-  const halo = useLoop(lit ? 900 : 2200);
-  const id = `${tier.id}-${lit ? 'on' : 'off'}`;
-  const big = size >= 60;
-
-  const layer = (v: Animated.Value, amp: number, d: string, top: string, bottom: string, sw: number, key: string) => (
-    <Animated.View
-      key={key}
-      style={[
-        StyleSheet.absoluteFill,
-        {
-          transform: [
-            { translateY: size * 0.5 },
-            { scaleY: v.interpolate({ inputRange: [0, 1], outputRange: [1 - amp, 1 + amp * 1.4] }) },
-            { scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [1 + amp * 0.6, 1 - amp * 0.6] }) },
-            { rotate: v.interpolate({ inputRange: [0, 1], outputRange: [`${-amp * 40}deg`, `${amp * 40}deg`] }) },
-            { translateY: -size * 0.5 },
-          ],
-        },
-      ]}
-    >
-      <Svg width={size} height={size} viewBox="0 0 48 48">
-        <Defs>
-          <SvgGradient id={`g-${key}-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={top} />
-            <Stop offset="1" stopColor={bottom} />
-          </SvgGradient>
-        </Defs>
-        <Path d={d} fill={`url(#g-${key}-${id})`} stroke={INK} strokeWidth={sw} strokeLinejoin="round" />
-      </Svg>
-    </Animated.View>
-  );
+  const outerColor = lit ? tier.colors[1] : '#C8C5D4';
+  const coreColor = lit ? tier.colors[2] : '#ECEAE4';
+  const a = useLoop(lit ? 540 : 1800);
+  const b = useLoop(lit ? 380 : 2000, 110);
+  const big = size >= 58;
 
   return (
-    <View style={{ width: size, height: size }}>
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: size * 0.12,
-          top: size * 0.22,
-          width: size * 0.76,
-          height: size * 0.76,
-          borderRadius: size,
-          backgroundColor: glow,
-          opacity: halo.interpolate({ inputRange: [0, 1], outputRange: lit ? [0.18, 0.4] : [0.08, 0.14] }),
-          transform: [{ scale: halo.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.25] }) }],
-        }}
-      />
-      {layer(a, lit ? 0.06 : 0.015, OUTER, o1, o2, 2.6, 'o')}
-      {layer(b, lit ? 0.08 : 0.02, MID, c2, o1, 0, 'm')}
-      {layer(c, lit ? 0.1 : 0.02, CORE, c1, c2, 0, 'c')}
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            transform: [
+              { scaleY: a.interpolate({ inputRange: [0, 1], outputRange: [0.96, lit ? 1.08 : 1.01] }) },
+              { scaleX: a.interpolate({ inputRange: [0, 1], outputRange: [1.03, lit ? 0.95 : 1] }) },
+            ],
+          },
+        ]}
+      >
+        <Svg width={size} height={size} viewBox="0 0 48 48" fill="none">
+          <Path d={OUTER} fill={outerColor} />
+        </Svg>
+      </Animated.View>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            transform: [
+              { scaleY: b.interpolate({ inputRange: [0, 1], outputRange: [0.94, lit ? 1.12 : 1.02] }) },
+            ],
+          },
+        ]}
+      >
+        <Svg width={size} height={size} viewBox="0 0 48 48" fill="none">
+          <Path d={CORE} fill={coreColor} />
+        </Svg>
+      </Animated.View>
       {lit ? (
         <>
-          <Ember size={size} color={o1} delay={0} x={-0.12} />
-          <Ember size={size} color={c2} delay={500} x={0.14} />
-          {big ? <Ember size={size} color={glow} delay={900} x={0.02} /> : null}
-          {big ? <Ember size={size} color={o2} delay={1200} x={-0.2} /> : null}
+          <Ember size={size} color={outerColor} delay={0} x={-0.14} />
+          <Ember size={size} color={coreColor} delay={550} x={0.14} />
+          {big ? <Ember size={size} color={tier.colors[0]} delay={950} x={0.02} /> : null}
         </>
       ) : null}
     </View>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Insignia compacta                                                   */
-/* ------------------------------------------------------------------ */
-
 export function MiniFireStreakBadge({ onPress }: { onPress?: () => void }) {
   const { streakView } = useGame();
-  const pulse = useLoop(700);
   const atRisk = !streakView.activeToday && streakView.streak > 0;
   return (
     <PressableScale onPress={onPress} scaleTo={0.95} hapticKind="select" accessibilityLabel="Estado de tu racha diaria">
-      <Animated.View
+      <View
         style={[
           styles.miniBadge,
           streakView.activeToday ? styles.miniLit : atRisk ? styles.miniRisk : styles.miniOff,
-          atRisk && { transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }) }] },
         ]}
       >
-        <AnimatedMiniFlame lit={streakView.activeToday} size={36} tier={streakView.tier} />
+        <AnimatedMiniFlame lit={streakView.activeToday} size={30} tier={streakView.tier} />
         <View>
           <Text style={[styles.miniDays, { color: streakView.activeToday ? '#C84B00' : atRisk ? '#B45309' : THEME.ink2 }]}>
             {streakView.streak} {streakView.streak === 1 ? 'día' : 'días'}
           </Text>
           <Text style={styles.miniSub}>
-            {streakView.activeToday ? 'Encendida hoy' : atRisk ? '¡Sálvala hoy!' : 'Enciéndela'}
+            {streakView.activeToday ? 'Encendida hoy' : atRisk ? 'Sálvala hoy' : 'Enciéndela'}
           </Text>
         </View>
         {streakView.shields > 0 ? (
           <View style={styles.miniShield}>
-            <Glyph name="shield" size={18} />
+            <FlatIcon name="shield" size={14} color={THEME.blue} />
             <Text style={styles.miniShieldText}>{streakView.shields}</Text>
           </View>
         ) : null}
-      </Animated.View>
+      </View>
     </PressableScale>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Tarjeta completa                                                    */
-/* ------------------------------------------------------------------ */
 
 export function FireStreakCard({ compact = false, onPressAction }: { compact?: boolean; onPressAction?: () => void }) {
   const { progress, todayKey, streakView, setReminders, pet } = useGame();
@@ -214,6 +179,7 @@ export function FireStreakCard({ compact = false, onPressAction }: { compact?: b
   const milestone = nextMilestone(streakView.streak);
   const prevMilestoneDays = [...STREAK_MILESTONES].reverse().find((m) => m.days <= streakView.streak)?.days ?? 0;
   const reminders = progress.reminders ?? { enabled: false, hour: 19 };
+  const petName = displayPetName(pet.name);
 
   const week = useMemo(() => {
     const monday = weekStartKey(todayKey);
@@ -230,33 +196,33 @@ export function FireStreakCard({ compact = false, onPressAction }: { compact?: b
     const res = await scheduleReminders({
       enabled,
       hour,
-      petName: pet.name,
+      petName,
       streak: streakView.streak,
       practicedToday: streakView.activeToday,
     });
     setReminderMsg(
-      res.ok ? (enabled ? `Listo: ${pet.name} te escribirá a las ${hour}:00.` : 'Recordatorios desactivados.') : res.reason ?? null
+      res.ok ? (enabled ? `Listo: ${petName} te avisará a las ${hour}:00.` : 'Recordatorios desactivados.') : res.reason ?? null,
     );
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: streakView.activeToday ? '#FFF6E9' : '#F6F8FC' }]}>
+    <View style={[styles.card, { backgroundColor: streakView.activeToday ? PASTEL.peach : PASTEL.cream }]}>
+      <PaperTextureOverlay variant="dots" tone="light" opacity={0.06} />
       <View style={styles.head}>
-        <AnimatedMiniFlame lit={streakView.activeToday} size={84} tier={tier} />
+        <AnimatedMiniFlame lit={streakView.activeToday} size={74} tier={tier} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={TYPE.caption}>{tier.labelEs} · récord {Math.max(progress.bestStreak, streakView.streak)}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
             <AnimatedNumber value={streakView.streak} style={styles.bigNumber} />
             <Text style={styles.bigLabel}>{streakView.streak === 1 ? 'día' : 'días'}</Text>
           </View>
           <Text style={TYPE.footnote}>
             {streakView.lost
-              ? 'Tu racha se apagó. ¡Empieza una nueva hoy!'
+              ? 'Tu racha se apagó. Empieza una nueva hoy.'
               : streakView.activeToday
-                ? '¡Llama encendida hoy! Vuelve mañana para sumar.'
+                ? `${tier.labelEs} · récord ${Math.max(progress.bestStreak, streakView.streak)} días`
                 : streakView.shieldsNeeded > 0
-                  ? `Faltaste ${streakView.shieldsNeeded} día(s): tus escudos te cubrirán si practicas hoy.`
-                  : 'Completa 1 misión hoy para no perderla.'}
+                  ? `Faltaste ${streakView.shieldsNeeded} día(s): tus escudos te protegen hoy.`
+                  : 'Completa 1 actividad hoy para encenderla.'}
           </Text>
         </View>
       </View>
@@ -264,7 +230,7 @@ export function FireStreakCard({ compact = false, onPressAction }: { compact?: b
       <View style={styles.weekRow}>
         {week.map((d) => (
           <View key={d.key} style={styles.dayCol}>
-            <Text style={[styles.dayLabel, d.isToday && { color: '#D95B00' }]}>{d.label}</Text>
+            <Text style={[styles.dayLabel, d.isToday && { color: THEME.orange }]}>{d.label}</Text>
             <View
               style={[
                 styles.dayDot,
@@ -275,9 +241,9 @@ export function FireStreakCard({ compact = false, onPressAction }: { compact?: b
               ]}
             >
               {d.active ? (
-                <AnimatedMiniFlame lit size={24} tier={tier} />
+                <FlatIcon name="flame" size={18} color="#FFFFFF" />
               ) : d.shielded ? (
-                <Glyph name="shield" size={22} />
+                <FlatIcon name="shield" size={16} color={THEME.blue} />
               ) : null}
             </View>
           </View>
@@ -286,45 +252,52 @@ export function FireStreakCard({ compact = false, onPressAction }: { compact?: b
 
       <View style={styles.row}>
         <View style={styles.shieldBox}>
-          <Text style={TYPE.caption}>Escudos</Text>
+          <Text style={styles.milestoneTitle}>Escudos</Text>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
             {[0, 1].map((i) => (
-              <Glyph key={i} name={i < streakView.shields ? 'shield' : 'shield-empty'} size={30} />
+              <View
+                key={i}
+                style={[
+                  styles.shieldPill,
+                  { backgroundColor: i < streakView.shields ? PASTEL.sky : THEME.fill },
+                ]}
+              >
+                <FlatIcon name="shield" size={18} color={i < streakView.shields ? THEME.blue : THEME.ink4} />
+              </View>
             ))}
           </View>
-          <Text style={styles.smallNote}>+1 cada semana. Protegen días perdidos.</Text>
+          <Text style={styles.smallNote}>+1 cada semana</Text>
         </View>
         <View style={styles.milestoneBox}>
-          <Text style={TYPE.caption}>Próximo hito</Text>
+          <Text style={styles.milestoneTitle}>
+            {milestone ? `${milestone.days} días · ${milestone.titleEs}` : 'Todos los hitos listos'}
+          </Text>
           {milestone ? (
             <>
-              <Text style={styles.milestoneTitle}>
-                {milestone.days} días · {milestone.titleEs}
-              </Text>
               <AnimatedBar
                 value={(streakView.streak - prevMilestoneDays) / (milestone.days - prevMilestoneDays)}
                 colors={[tier.colors[0], tier.colors[1]]}
                 height={8}
               />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Glyph name="coin" size={16} />
-                <Text style={styles.smallNote}>+{milestone.coins} monedas al llegar</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <FlatIcon name="coin" size={14} color={THEME.goldBright} />
+                <Text style={styles.smallNote}>+{milestone.coins} monedas</Text>
               </View>
             </>
-          ) : (
-            <Text style={styles.milestoneTitle}>¡Todos los hitos logrados!</Text>
-          )}
+          ) : null}
         </View>
       </View>
 
       {!compact ? (
         <View style={styles.reminderBox}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-            <Glyph name="bell" size={30} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+            <View style={styles.bellBadge}>
+              <FlatIcon name="bell" size={18} color={THEME.violet} />
+            </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.milestoneTitle}>Recordatorio de {pet.name}</Text>
+              <Text style={styles.milestoneTitle}>Recordatorio de {petName}</Text>
               <Text style={styles.smallNote}>
-                {REMINDERS_SUPPORTED ? 'Mensajes con su personalidad, a la hora que elijas.' : 'Disponible en la app del teléfono.'}
+                {REMINDERS_SUPPORTED ? 'Un aviso cálido a la hora que elijas.' : 'Disponible en iOS y Android.'}
               </Text>
             </View>
             <PressableScale
@@ -357,16 +330,16 @@ export function FireStreakCard({ compact = false, onPressAction }: { compact?: b
         {streakView.streak > 0 ? (
           <PressableScale onPress={() => setShareOpen(true)} style={[styles.action, { backgroundColor: '#FFFFFF' }]}>
             <View style={styles.actionInner}>
-              <Glyph name="share" size={20} />
+              <FlatIcon name="share" size={16} color={THEME.ink} />
               <Text style={[styles.actionText, { color: THEME.ink }]}>Compartir</Text>
             </View>
           </PressableScale>
         ) : null}
         {onPressAction && !streakView.activeToday ? (
-          <PressableScale onPress={onPressAction} style={[styles.action, { backgroundColor: '#FF7A1A', borderBottomColor: '#C2410C' }]}>
+          <PressableScale onPress={onPressAction} style={[styles.action, { backgroundColor: '#FF7A3D' }]}>
             <View style={styles.actionInner}>
-              <Glyph name="flame" size={20} />
-              <Text style={styles.actionText}>Encender ahora</Text>
+              <FlatIcon name="flame" size={16} color="#FFFFFF" />
+              <Text style={styles.actionText}>Encender hoy</Text>
             </View>
           </PressableScale>
         ) : null}
@@ -376,10 +349,6 @@ export function FireStreakCard({ compact = false, onPressAction }: { compact?: b
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Celebración a pantalla completa                                     */
-/* ------------------------------------------------------------------ */
-
 function BurstParticle({ angle, color, run }: { angle: number; color: string; run: Animated.Value }) {
   const dist = 120 + (Math.round(angle * 10) % 3) * 26;
   return (
@@ -387,16 +356,14 @@ function BurstParticle({ angle, color, run }: { angle: number; color: string; ru
       pointerEvents="none"
       style={{
         position: 'absolute',
-        width: 12,
-        height: 12,
+        width: 11,
+        height: 11,
         borderRadius: 6,
         backgroundColor: color,
-        borderWidth: 2,
-        borderColor: INK,
         opacity: run.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 0] }),
         transform: [
           { translateX: run.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(angle) * dist] }) },
-          { translateY: run.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(angle) * dist - 30] }) },
+          { translateY: run.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(angle) * dist - 26] }) },
           { scale: run.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.1] }) },
         ],
       }}
@@ -414,6 +381,7 @@ export function StreakCelebration() {
   const to = streakCelebration?.streakTo ?? 0;
   const from = streakCelebration?.streakFrom ?? 0;
   const tier = flameTier(to);
+  const petName = displayPetName(pet.name);
 
   useEffect(() => {
     if (!streakCelebration) return;
@@ -426,10 +394,10 @@ export function StreakCelebration() {
       Animated.spring(flame, { toValue: 1, useNativeDriver: NATIVE, speed: 6, bounciness: 14 }),
       Animated.parallel([
         Animated.timing(burst, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }),
-        Animated.timing(text, { toValue: 1, duration: 500, useNativeDriver: NATIVE }),
+        Animated.timing(text, { toValue: 1, duration: 480, useNativeDriver: NATIVE }),
       ]),
     ]).start();
-    const timers = Array.from({ length: 7 }).map((_, i) => setTimeout(() => setLit(i + 1), 700 + i * 110));
+    const timers = Array.from({ length: 7 }).map((_, i) => setTimeout(() => setLit(i + 1), 650 + i * 100));
     return () => timers.forEach(clearTimeout);
   }, [streakCelebration, flame, burst, text]);
 
@@ -437,67 +405,61 @@ export function StreakCelebration() {
   const today = localDateKey();
   const monday = weekStartKey(today);
   const todayIdx = DAY_LABELS.findIndex((_, i) => addDaysKey(monday, i) === today);
-  const backdrop =
-    tier.id === 'azure' ? 'rgba(8,30,70,0.84)' : tier.id === 'cosmic' ? 'rgba(40,10,70,0.86)' : 'rgba(60,20,8,0.82)';
+  const backdrop = tier.id === 'azure' ? '#1E3A8A' : tier.id === 'cosmic' ? '#312594' : '#261C38';
 
   return (
     <Modal transparent visible animationType="fade" onRequestClose={dismissStreakCelebration}>
       <Pressable style={[styles.celebrateBackdrop, { backgroundColor: backdrop }]} onPress={dismissStreakCelebration}>
+        <PaperTextureOverlay variant="dots" tone="dark" opacity={0.1} />
         <View style={styles.celebrateCenter}>
           {Array.from({ length: 12 }).map((_, i) => (
-            <BurstParticle key={i} angle={(i / 12) * Math.PI * 2} color={i % 2 ? tier.colors[0] : tier.colors[2]} run={burst} />
+            <BurstParticle key={i} angle={(i / 12) * Math.PI * 2} color={i % 2 ? tier.colors[0] : '#FFCA3A'} run={burst} />
           ))}
           <Animated.View
             style={{
               transform: [
                 { scale: flame.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) },
-                { rotate: flame.interpolate({ inputRange: [0, 0.6, 1], outputRange: ['-20deg', '8deg', '0deg'] }) },
+                { rotate: flame.interpolate({ inputRange: [0, 0.6, 1], outputRange: ['-16deg', '6deg', '0deg'] }) },
               ],
             }}
           >
-            <AnimatedMiniFlame lit size={190} tier={tier} />
+            <AnimatedMiniFlame lit size={172} tier={tier} />
           </Animated.View>
         </View>
         <Animated.View
           style={{
             alignItems: 'center',
-            gap: 6,
+            gap: 8,
             opacity: text,
             transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }],
           }}
         >
-          <AnimatedNumber value={to} duration={900} style={styles.celebrateNumber} />
-          <Text style={styles.celebrateTitle}>{to === 1 ? '¡Racha encendida!' : `¡${to} días de racha!`}</Text>
+          <AnimatedNumber value={to} duration={850} style={styles.celebrateNumber} />
+          <Text style={styles.celebrateTitle}>{to === 1 ? '¡Racha encendida!' : `¡${to} días seguidos!`}</Text>
           <Text style={styles.celebrateSub}>
-            {from > 0 && to > from ? `${pet.name} está orgulloso: de ${from} a ${to} días.` : `${pet.name} encendió la llama contigo.`}
+            {from > 0 && to > from ? `${petName} celebra contigo: de ${from} a ${to} días.` : `${petName} encendió tu chispa hoy.`}
           </Text>
           <View style={styles.celebrateWeek}>
             {DAY_LABELS.map((d, i) => {
               const on = i < lit && i <= todayIdx;
               return (
-                <View key={i} style={[styles.celebrateDay, on && { backgroundColor: tier.colors[0] }]}>
-                  <Text style={[styles.celebrateDayText, on && { color: '#FFFFFF' }]}>{d}</Text>
+                <View key={i} style={[styles.celebrateDay, on && { backgroundColor: '#FFCA3A' }]}>
+                  <Text style={[styles.celebrateDayText, on && { color: '#181920' }]}>{d}</Text>
                 </View>
               );
             })}
           </View>
           {streakCelebration.shieldsUsed ? (
             <View style={styles.celebratePill}>
-              <Glyph name="shield" size={22} />
+              <FlatIcon name="shield" size={16} color={THEME.blue} />
               <Text style={styles.celebratePillText}>
-                ¡Tu escudo salvó la racha! ({streakCelebration.shieldsUsed} día{streakCelebration.shieldsUsed > 1 ? 's' : ''})
+                Tu escudo protegió tu racha ({streakCelebration.shieldsUsed} día{streakCelebration.shieldsUsed > 1 ? 's' : ''})
               </Text>
             </View>
           ) : null}
-          {streakCelebration.shieldGranted ? (
-            <View style={styles.celebratePill}>
-              <Glyph name="shield" size={22} />
-              <Text style={styles.celebratePillText}>Ganaste el escudo de esta semana</Text>
-            </View>
-          ) : null}
           {streakCelebration.milestone ? (
-            <View style={[styles.celebratePill, { backgroundColor: '#FFE9A8' }]}>
-              <Glyph name="trophy" size={22} />
+            <View style={[styles.celebratePill, { backgroundColor: '#FFCA3A' }]}>
+              <FlatIcon name="trophy" size={16} color="#181920" />
               <Text style={styles.celebratePillText}>
                 Hito “{streakCelebration.milestone.titleEs}” · +{streakCelebration.milestone.coins} monedas
               </Text>
@@ -506,14 +468,11 @@ export function StreakCelebration() {
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 8, alignSelf: 'stretch' }}>
             <PressableScale onPress={() => setShareOpen(true)} style={[styles.action, { backgroundColor: '#FFFFFF' }]}>
               <View style={styles.actionInner}>
-                <Glyph name="share" size={20} />
+                <FlatIcon name="share" size={16} color={THEME.ink} />
                 <Text style={[styles.actionText, { color: THEME.ink }]}>Compartir</Text>
               </View>
             </PressableScale>
-            <PressableScale
-              onPress={dismissStreakCelebration}
-              style={[styles.action, { backgroundColor: tier.colors[1], borderBottomColor: 'rgba(0,0,0,0.25)' }]}
-            >
+            <PressableScale onPress={dismissStreakCelebration} style={[styles.action, { backgroundColor: '#FF7A3D' }]}>
               <View style={styles.actionInner}>
                 <Text style={styles.actionText}>¡Seguir!</Text>
               </View>
@@ -532,93 +491,96 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingVertical: 6,
-    paddingLeft: 6,
-    paddingRight: 10,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderBottomWidth: 4,
+    paddingLeft: 8,
+    paddingRight: 12,
+    borderRadius: RADIUS.pill,
   },
-  miniLit: { backgroundColor: '#FFF1E0', borderColor: '#FFC48A', borderBottomColor: '#F59E0B' },
-  miniRisk: { backgroundColor: '#FFF7D6', borderColor: '#FDE68A', borderBottomColor: '#F59E0B' },
-  miniOff: { backgroundColor: '#F3F6FC', borderColor: THEME.fill2, borderBottomColor: '#CBD5E8' },
-  miniDays: { fontSize: 15, fontWeight: '900', letterSpacing: -0.2 },
-  miniSub: { fontSize: 10, fontWeight: '700', color: THEME.ink2 },
-  miniShield: { flexDirection: 'row', alignItems: 'center', marginLeft: 2 },
-  miniShieldText: { fontSize: 11, fontWeight: '900', color: '#2563EB', marginLeft: -2 },
+  miniLit: { backgroundColor: PASTEL.peach },
+  miniRisk: { backgroundColor: PASTEL.butter },
+  miniOff: { backgroundColor: THEME.fill },
+  miniDays: { fontFamily: FONTS.extraBold, fontSize: 15, fontWeight: '800' },
+  miniSub: { fontFamily: FONTS.bold, fontSize: 10.5, fontWeight: '700', color: THEME.ink2 },
+  miniShield: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 4 },
+  miniShieldText: { fontFamily: FONTS.extraBold, fontSize: 11, fontWeight: '800', color: THEME.blue },
   card: {
     borderRadius: 28,
-    padding: 16,
+    padding: 18,
     gap: 14,
-    borderWidth: 2,
-    borderColor: 'rgba(30,36,54,0.08)',
-    borderBottomWidth: 6,
-    borderBottomColor: 'rgba(30,36,54,0.14)',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: THEME.hairline,
+    ...SHADOW.card,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  bigNumber: { fontSize: 46, fontWeight: '900', color: THEME.ink, letterSpacing: -1.5, lineHeight: 50 },
-  bigLabel: { fontSize: 18, fontWeight: '800', color: THEME.ink2, marginBottom: 8 },
+  bigNumber: { fontFamily: FONTS.displayBold, fontSize: 44, fontWeight: '700', color: THEME.ink, lineHeight: 48 },
+  bigLabel: { fontFamily: FONTS.displaySemi, fontSize: 18, fontWeight: '600', color: THEME.ink2, marginBottom: 6 },
   weekRow: { flexDirection: 'row', justifyContent: 'space-between' },
   dayCol: { alignItems: 'center', gap: 6 },
-  dayLabel: { fontSize: 12, fontWeight: '800', color: THEME.ink3 },
+  dayLabel: { fontFamily: FONTS.bold, fontSize: 12, fontWeight: '700', color: THEME.ink3 },
   dayDot: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: THEME.fill2,
+    borderWidth: 1.5,
+    borderColor: THEME.border,
   },
-  dayDotLit: { backgroundColor: '#FFE7CC', borderColor: '#FFB066' },
-  dayDotShield: { backgroundColor: '#E6F0FF', borderColor: '#93C5FD' },
-  dayDotToday: { borderColor: '#FF7A1A', borderStyle: 'dashed' },
+  dayDotLit: { backgroundColor: '#FF7A3D', borderColor: '#FF7A3D' },
+  dayDotShield: { backgroundColor: PASTEL.sky, borderColor: THEME.blue },
+  dayDotToday: { borderColor: '#FF7A3D', borderStyle: 'dashed' },
   row: { flexDirection: 'row', gap: 10 },
-  shieldBox: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 18, padding: 10, gap: 6 },
-  milestoneBox: { flex: 1.4, backgroundColor: '#FFFFFF', borderRadius: 18, padding: 10, gap: 6 },
-  milestoneTitle: { fontSize: 13, fontWeight: '800', color: THEME.ink },
-  smallNote: { fontSize: 11, fontWeight: '600', color: THEME.ink2 },
-  reminderBox: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 10, gap: 8 },
+  shieldBox: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 12, gap: 6 },
+  shieldPill: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  milestoneBox: { flex: 1.4, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 12, gap: 6 },
+  milestoneTitle: { fontFamily: FONTS.extraBold, fontSize: 13.5, fontWeight: '800', color: THEME.ink },
+  smallNote: { fontFamily: FONTS.semi, fontSize: 11.5, color: THEME.ink2 },
+  reminderBox: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 12, gap: 8 },
+  bellBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 13,
+    backgroundColor: PASTEL.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   toggle: { width: 50, height: 30, borderRadius: 15, backgroundColor: THEME.fill2, padding: 3 },
   toggleOn: { backgroundColor: THEME.green },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF' },
-  hourChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: THEME.fill },
-  hourChipOn: { backgroundColor: THEME.blue },
-  hourText: { fontSize: 12, fontWeight: '800', color: THEME.ink2 },
+  hourChip: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: RADIUS.pill, backgroundColor: THEME.fill },
+  hourChipOn: { backgroundColor: '#6D4AFF' },
+  hourText: { fontFamily: FONTS.bold, fontSize: 12, fontWeight: '700', color: THEME.ink2 },
   action: {
     flex: 1,
-    paddingVertical: 11,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: 'rgba(30,36,54,0.08)',
-    borderBottomWidth: 4,
-    borderBottomColor: 'rgba(30,36,54,0.18)',
+    paddingVertical: 13,
+    borderRadius: RADIUS.pill,
   },
   actionInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  actionText: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
+  actionText: { fontFamily: FONTS.extraBold, fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
   celebrateBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
-  celebrateCenter: { width: 240, height: 240, alignItems: 'center', justifyContent: 'center' },
-  celebrateNumber: { fontSize: 72, fontWeight: '900', color: '#FFFFFF', letterSpacing: -3, lineHeight: 78 },
-  celebrateTitle: { fontSize: 26, fontWeight: '900', color: '#FFFFFF', letterSpacing: -0.6, textAlign: 'center' },
-  celebrateSub: { fontSize: 15, color: 'rgba(255,255,255,0.9)', textAlign: 'center' },
-  celebrateWeek: { flexDirection: 'row', gap: 6, marginTop: 6 },
+  celebrateCenter: { width: 220, height: 220, alignItems: 'center', justifyContent: 'center' },
+  celebrateNumber: { fontFamily: FONTS.displayBold, fontSize: 70, fontWeight: '700', color: '#FFFFFF', lineHeight: 74 },
+  celebrateTitle: { fontFamily: FONTS.displayBold, fontSize: 26, fontWeight: '700', color: '#FFFFFF', textAlign: 'center' },
+  celebrateSub: { fontFamily: FONTS.semi, fontSize: 15, color: 'rgba(255,255,255,0.88)', textAlign: 'center' },
+  celebrateWeek: { flexDirection: 'row', gap: 7, marginTop: 6 },
   celebrateDay: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  celebrateDayText: { fontSize: 12, fontWeight: '900', color: 'rgba(255,255,255,0.7)' },
+  celebrateDayText: { fontFamily: FONTS.extraBold, fontSize: 12, fontWeight: '800', color: 'rgba(255,255,255,0.75)' },
   celebratePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: RADIUS.pill,
   },
-  celebratePillText: { fontSize: 13, fontWeight: '800', color: THEME.ink },
+  celebratePillText: { fontFamily: FONTS.extraBold, fontSize: 13, fontWeight: '800', color: THEME.ink },
 });

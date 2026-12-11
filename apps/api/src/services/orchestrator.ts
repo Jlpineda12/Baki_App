@@ -21,6 +21,7 @@ import {
   type VoiceScorecardDTO,
   type WritingEvaluationResult,
 } from '@lingopulse/shared';
+import type { ArenaPhraser } from './arenaAgent.js';
 
 interface StoredTurn {
   turnId: string;
@@ -50,6 +51,8 @@ interface ActiveArenaSession {
   observedTargetStatus: 'server_verified' | 'provisional' | 'absent';
   closed: boolean;
   lastActivityAt: number;
+  /** Turnos en curso: se procesan de uno en uno aunque lleguen dos a la vez. */
+  queue: Promise<unknown>;
 }
 
 /** Error de sesión que el servidor traduce a 404 (no existe o caducó) o 409 (ya cerrada). */
@@ -223,6 +226,7 @@ export function startVoiceArenaSession(params: {
     observedTargetStatus: 'absent',
     closed: false,
     lastActivityAt: Date.now(),
+    queue: Promise.resolve(),
   };
 
   pruneArenaSessions();
@@ -423,20 +427,42 @@ function runRoleplayPartnerTurn(
  * Fase 4: Procesa un turno de voz del estudiante, valida JSON Schema,
  * ejecuta el guard anti-spoilers antes de TTS y actualiza combustible y tiempo.
  */
-export function processLearnerVoiceTurn(params: {
+export interface LearnerTurnParams {
   sessionId: string;
   transcript: string;
   audioStatus?: AudioStatus;
   responseWindowMs?: number;
   voicedMs?: number;
-}): ClientArenaTurnPayload {
+}
+
+/** Decisiones que la IA puede redactar con sus palabras (las demás usan siempre la frase escrita). */
+const PHRASABLE_REASONS = new Set(['complication', 'contextual_reframe', 'clarification', 'redirect', 'completed', 'budget_end']);
+
+/**
+ * `phraser` (opcional): la IA redacta la respuesta del compañero. El motor determinista sigue
+ * decidiendo la acción, la etapa y la evidencia; si la IA falla o filtra el objetivo, se usa la frase escrita.
+ */
+export async function processLearnerVoiceTurn(
+  params: LearnerTurnParams,
+  opts: { phraser?: ArenaPhraser } = {}
+): Promise<ClientArenaTurnPayload> {
+  const session = getSession(params.sessionId);
+  const run = session.queue.then(() => processTurnInOrder(params, opts));
+  session.queue = run.catch(() => undefined);
+  return run;
+}
+
+async function processTurnInOrder(
+  params: LearnerTurnParams,
+  opts: { phraser?: ArenaPhraser }
+): Promise<ClientArenaTurnPayload> {
   const session = getSession(params.sessionId);
   if (session.closed) {
     throw new ArenaSessionError(`Voice Arena session ${params.sessionId} is already closed`, 'closed');
   }
 
   const audioStatus: AudioStatus = params.audioStatus ?? 'usable';
-  const cleanTranscript = params.transcript.trim();
+  const cleanTranscript = String(params.transcript ?? '').trim().slice(0, 2000);
   const wordCount = cleanTranscript
     ? cleanTranscript.split(/\s+/).filter(Boolean).length
     : 0;
@@ -549,6 +575,31 @@ export function processLearnerVoiceTurn(params: {
     candidateResponse.speak =
       session.config.editorial_fallback_questions[0] ??
       'What exactly should I tell the team?';
+  }
+
+  // La IA redacta la respuesta con naturalidad (misma decisión, otras palabras).
+  if (opts.phraser && PHRASABLE_REASONS.has(candidateResponse.reason_code) && candidateResponse.action !== 'request_repeat') {
+    const phrased = await opts
+      .phraser({
+        config: session.config,
+        history: session.turns
+          .slice(0, -1)
+          .filter((t) => t.transcript)
+          .map((t) => ({ speaker: t.speaker, text: t.transcript })),
+        learnerTranscript: cleanTranscript,
+        directive: {
+          action: mustClose ? 'close' : candidateResponse.action,
+          reasonCode: candidateResponse.reason_code,
+          scriptedLine: candidateResponse.speak,
+        },
+      })
+      .catch(() => null);
+    if (
+      phrased &&
+      !detectForbiddenLeakInSpeak(phrased, session.config.forbidden_spoken_forms, session.config.primary_target.canonical).leaked
+    ) {
+      candidateResponse.speak = phrased;
+    }
   }
 
   // Guardar observación privada en el turno del estudiante

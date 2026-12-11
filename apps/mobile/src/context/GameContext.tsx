@@ -24,6 +24,7 @@ import {
 import { currentEvent, EMPTY_EVENT_PROGRESS, type EventProgress } from '../game/events';
 import { buildLeague, LEAGUE_TIERS, previousWeekKey, weekElapsed, zoneFor, type LeagueEntry } from '../game/league';
 import { loadJson, removeKeys, saveJson } from '../services/storage';
+import { sanitizeAccounts, sanitizePet, sanitizeProgress, sanitizeStats } from './sanitize';
 import { StackActions } from '@react-navigation/native';
 import { currentNavScreen, navigationRef } from '../navigation/navigationRef';
 import {
@@ -106,6 +107,8 @@ export interface Progress {
   petStageSeen?: number;
   /** Tutorial interactivo de bienvenida (false = pendiente; undefined = cuentas antiguas). */
   tutorialDone?: boolean;
+  /** Actividades por día para cumplir la meta (personalizable en Ajustes; por defecto DAILY_GOAL). */
+  dailyGoal?: number;
 }
 
 export interface PlayerAccount {
@@ -282,6 +285,9 @@ interface GameContextValue {
   recordQuizOutcome: (correct: boolean) => void;
   addSpeechEnergy: (seconds: number) => void;
   setLevel: (level: PracticeLevel) => void;
+  /** Meta diaria efectiva (actividades por día). */
+  dailyGoal: number;
+  setDailyGoal: (goal: number) => void;
   completeOnboarding: (config: Partial<PetConfig>, level: PracticeLevel) => void;
   registerAccount: (input: RegisterAccountInput) => { ok: boolean; error?: string; account?: PlayerAccount };
   loginWithAccount: (accountId: string, pin?: string) => { ok: boolean; error?: string };
@@ -380,35 +386,47 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     [triggerPetEmotion]
   );
 
+  /**
+   * Carga los datos de un jugador y, en el mismo paso, lo deja como cuenta activa. Activarlo antes de
+   * terminar la carga hacía que el guardado automático escribiera el progreso del jugador anterior
+   * en la cuenta nueva.
+   */
   const loadAccountBundle = useCallback(async (accountId: string) => {
+    const fallbackProgress: Progress = { ...DEFAULT_PROGRESS, onboarded: true };
     const [p, c, s] = await Promise.all([
-      loadJson<Progress>(userKey(accountId, 'progress'), { ...DEFAULT_PROGRESS, onboarded: true }),
-      loadJson<PetConfig>(userKey(accountId, 'pet'), DEFAULT_PET),
-      loadJson<PetStats>(userKey(accountId, 'petStats'), DEFAULT_STATS),
+      loadJson<unknown>(userKey(accountId, 'progress'), fallbackProgress),
+      loadJson<unknown>(userKey(accountId, 'pet'), DEFAULT_PET),
+      loadJson<unknown>(userKey(accountId, 'petStats'), DEFAULT_STATS),
     ]);
-    setProgress({ ...p, onboarded: true });
-    setPet(normalizePet({ ...DEFAULT_PET, ...c }));
-    setStats(applyDecay(s));
+    const progressSafe = sanitizeProgress(p, fallbackProgress);
+    progressRef.current = { ...progressSafe, onboarded: true };
+    setProgress(progressRef.current);
+    setPet(sanitizePet(c));
+    setStats(applyDecay(sanitizeStats(s)));
     setEmotionOverride(null);
+    setActiveAccountId(accountId);
     setTab('home');
     resetToTabs();
   }, []);
 
   useEffect(() => {
     (async () => {
-      const savedAccounts = await loadJson<{ list: PlayerAccount[] }>('accounts_v1', { list: [] });
-      const savedActive = await loadJson<{ id: string | null }>('active_account_v1', { id: null });
+      const savedAccounts = await loadJson<{ list: unknown }>('accounts_v1', { list: [] });
+      const savedActive = await loadJson<{ id: unknown }>('active_account_v1', { id: null });
 
-      let list = Array.isArray(savedAccounts.list) ? savedAccounts.list : [];
-      let currentId = savedActive.id;
+      let list = sanitizeAccounts(savedAccounts.list);
+      let currentId = typeof savedActive.id === 'string' ? savedActive.id : null;
 
       // Migración automática si había datos previos de un solo jugador
       if (list.length === 0) {
-        const [legacyP, legacyPet, legacyStats] = await Promise.all([
-          loadJson('progress', DEFAULT_PROGRESS),
-          loadJson('pet', DEFAULT_PET),
-          loadJson('petStats', DEFAULT_STATS),
+        const [rawP, rawPet, rawStats] = await Promise.all([
+          loadJson<unknown>('progress', DEFAULT_PROGRESS),
+          loadJson<unknown>('pet', DEFAULT_PET),
+          loadJson<unknown>('petStats', DEFAULT_STATS),
         ]);
+        const legacyP = sanitizeProgress(rawP, DEFAULT_PROGRESS);
+        const legacyPet = sanitizePet(rawPet);
+        const legacyStats = sanitizeStats(rawStats);
         if (legacyP.onboarded || legacyP.xp > 0) {
           const migratedId = 'player-1';
           const migratedAccount: PlayerAccount = {
@@ -444,13 +462,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
       setAccounts(list);
       if (currentId && list.some((a) => a.id === currentId)) {
-        setActiveAccountId(currentId);
         await loadAccountBundle(currentId);
       } else {
         setActiveAccountId(null);
       }
-      setReady(true);
-    })();
+    })()
+      .catch((err) => {
+        // Almacenamiento ilegible: se empieza sin cuenta activa en vez de quedarse en la pantalla de carga.
+        console.warn(`[LingoPulse] No se pudo leer el progreso guardado: ${err instanceof Error ? err.message : err}`);
+        setActiveAccountId(null);
+      })
+      .finally(() => setReady(true));
   }, [loadAccountBundle]);
 
   // Guardar progreso, mascota y resumen de la cuenta activa
@@ -644,14 +666,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       if (target.pin && target.pin !== (pin ?? '').trim()) {
         return { ok: false, error: 'PIN incorrecto. Inténtalo de nuevo.' };
       }
-      setActiveAccountId(target.id);
       saveJson('active_account_v1', { id: target.id });
       const updated = accounts.map((a) =>
         a.id === target.id ? { ...a, lastLoginAt: Date.now() } : a
       );
       setAccounts(updated);
       saveJson('accounts_v1', { list: updated });
-      loadAccountBundle(target.id);
+      // La cuenta se activa cuando sus datos ya están cargados (ver loadAccountBundle).
+      setActiveAccountId(null);
+      loadAccountBundle(target.id).catch(() => {
+        setProgress({ ...DEFAULT_PROGRESS, onboarded: true });
+        setActiveAccountId(target.id);
+      });
       return { ok: true };
     },
     [accounts, loadAccountBundle]
@@ -710,7 +736,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const key = localDateKey();
       const today = p.activityLog[key] ?? [];
       const xp = baseXp(kind, score);
-      const goalReached = today.length + 1 === DAILY_GOAL;
+      const goalReached = today.length + 1 === (p.dailyGoal ?? DAILY_GOAL);
       const coins = Math.round(xp / 3) + (goalReached ? 20 : 0);
       const oldLevel = levelFromXp(p.xp);
       const newLevel = levelFromXp(p.xp + xp);
@@ -1201,6 +1227,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         triggerPetEmotion('celebrate', 3800);
       },
       setLevel: (level) => setProgress((p) => ({ ...p, level })),
+      dailyGoal: progress.dailyGoal ?? DAILY_GOAL,
+      setDailyGoal: (goal) => setProgress((p) => ({ ...p, dailyGoal: Math.max(1, Math.min(10, Math.round(goal))) })),
       completeOnboarding: (config, level) => {
         registerAccount({
           playerName: config.name ?? 'Jugador',

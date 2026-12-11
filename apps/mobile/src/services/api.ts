@@ -20,6 +20,7 @@ import {
 
 import { apiHeaders, getApiBaseUrl } from './config';
 import { ensureAiConsent } from './aiConsent';
+import { isServerReachable, markServerDown, markServerUp } from './serverStatus';
 
 /**
  * Fallback local en memoria por si el usuario abre la app móvil sin haber iniciado `npm run dev:api`.
@@ -46,6 +47,57 @@ interface LocalSessionState {
 }
 
 const localFallbackSessions = new Map<string, LocalSessionState>();
+/** Último estado que dio el servidor por sesión: si un turno falla, se responde sin cambiar de motor. */
+const serverSessions = new Map<string, ClientArenaTurnPayload>();
+
+/** Tiempos límite (ms). Un turno con IA tarda ~1-3 s; con audio, transcribir y la voz suman otros ~3-6 s. */
+const TIMEOUT_DEFAULT = 4000;
+const TIMEOUT_TURN = 10_000;
+const TIMEOUT_VOICE_TURN = 20_000;
+
+/**
+ * Respuesta cuando el servidor no contesta a un turno de una sesión que vive en el servidor: se pide
+ * repetir sin gastar el turno, en vez de pasar en silencio a una sesión local con otro estado.
+ */
+function retryPayload(sessionId: string): ClientArenaTurnPayload | null {
+  const last = serverSessions.get(sessionId);
+  if (!last) return null;
+  return {
+    ...last,
+    agentTurnId: makeUuid(),
+    speak: "Sorry, I didn't catch that, the line is a bit slow. Could you say it again?",
+    action: 'request_repeat',
+    creditedFuelMsThisTurn: 0,
+  };
+}
+
+/**
+ * La sesión del servidor ya no existe (p. ej. se reinició): la conversación sigue con el motor local
+ * desde el punto en que iba.
+ */
+function adoptAsLocalSession(sessionId: string, locale: SupportedLocale): void {
+  const last = serverSessions.get(sessionId);
+  serverSessions.delete(sessionId);
+  if (!last || localFallbackSessions.has(sessionId)) return;
+  localFallbackSessions.set(sessionId, {
+    sessionId,
+    locale,
+    stage: last.stage,
+    learnerTurnsUsed: last.learnerTurnsUsed,
+    contextualReframesUsed: last.stage === 'contextual_followup' ? 1 : 0,
+    complicationIntroduced: last.stage === 'complication',
+    remainingBudgetMs: last.remainingBudgetMs,
+    totalVoicedMs: last.totalSessionVoicedMs,
+    turns: [],
+    closed: last.isSessionClosed,
+  });
+}
+
+class HttpStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+  }
+}
 
 function makeUuid(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -55,16 +107,13 @@ function makeUuid(): string {
   });
 }
 
-async function fetchWithFallback<T>(
-  path: string,
-  options: RequestInit,
-  fallbackFn: () => T
-): Promise<{ data: T; source: 'api' | 'local_engine' }> {
+async function fetchJson<T>(path: string, options: RequestInit, timeoutMs: number): Promise<T> {
+  if (!(await isServerReachable())) throw new Error('server_unreachable');
+  // Los envíos con contenido del jugador (POST) necesitan su permiso; si no, se usa el motor local.
+  if ((options.method ?? 'GET') !== 'GET' && !(await ensureAiConsent())) throw new Error('ai_consent_denied');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    // Los envíos con contenido del jugador (POST) necesitan su permiso; si no, se usa el motor local.
-    if ((options.method ?? 'GET') !== 'GET' && !(await ensureAiConsent())) throw new Error('ai_consent_denied');
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1800);
     const res = await fetch(`${getApiBaseUrl()}${path}`, {
       ...options,
       headers: {
@@ -74,16 +123,64 @@ async function fetchWithFallback<T>(
       },
       signal: controller.signal,
     });
+    markServerUp();
+    if (!res.ok) throw new HttpStatusError(res.status);
+    return (await res.json()) as T;
+  } catch (err) {
+    if (err instanceof TypeError) markServerDown();
+    throw err;
+  } finally {
     clearTimeout(timeout);
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const data = (await res.json()) as T;
-    return { data, source: 'api' };
+  }
+}
+
+async function fetchWithFallback<T>(
+  path: string,
+  options: RequestInit,
+  fallbackFn: () => T,
+  timeoutMs = TIMEOUT_DEFAULT,
+  skipServer = false
+): Promise<{ data: T; source: 'api' | 'local_engine' }> {
+  if (skipServer) return { data: fallbackFn(), source: 'local_engine' };
+  try {
+    return { data: await fetchJson<T>(path, options, timeoutMs), source: 'api' };
   } catch {
     return { data: fallbackFn(), source: 'local_engine' };
   }
 }
+
+/** Turno contra el servidor para una sesión del servidor; null si hay que usar el motor local. */
+async function serverTurn<T extends { turn?: ClientArenaTurnPayload } | ClientArenaTurnPayload>(
+  sessionId: string,
+  locale: SupportedLocale,
+  path: string,
+  body: object,
+  timeoutMs: number
+): Promise<T | 'retry' | null> {
+  if (!serverSessions.has(sessionId)) return null;
+  try {
+    const out = await fetchJson<T>(path, { method: 'POST', body: JSON.stringify(body) }, timeoutMs);
+    failedTurns.delete(sessionId);
+    return out;
+  } catch (err) {
+    // 404: el servidor ya no tiene la sesión. 409: ya estaba cerrada. En ambos casos sigue el motor local.
+    if (err instanceof HttpStatusError && (err.status === 404 || err.status === 409)) {
+      adoptAsLocalSession(sessionId, locale);
+      return null;
+    }
+    // Servidor caído o dos fallos seguidos: la conversación sigue sin conexión en vez de pedir "repite" sin fin.
+    const fails = (failedTurns.get(sessionId) ?? 0) + 1;
+    failedTurns.set(sessionId, fails);
+    if (fails >= 2 || !(await isServerReachable())) {
+      failedTurns.delete(sessionId);
+      adoptAsLocalSession(sessionId, locale);
+      return null;
+    }
+    return 'retry';
+  }
+}
+
+const failedTurns = new Map<string, number>();
 
 export async function fetchCurriculumByLocale(locale: SupportedLocale): Promise<{
   unitSyllabus: typeof B1_MODULE_1_SYLLABUS_OVERVIEW;
@@ -201,7 +298,7 @@ export async function submitWritingPhase(params: {
 export async function startArenaSession(
   locale: SupportedLocale
 ): Promise<ClientArenaTurnPayload> {
-  const { data } = await fetchWithFallback<ClientArenaTurnPayload>(
+  const { data, source } = await fetchWithFallback<ClientArenaTurnPayload>(
     '/api/voice-arena/start',
     {
       method: 'POST',
@@ -240,6 +337,7 @@ export async function startArenaSession(
       };
     }
   );
+  if (source === 'api') serverSessions.set(data.sessionId, data);
   return data;
 }
 
@@ -267,42 +365,46 @@ export async function sendArenaVoiceTurn(params: {
 }): Promise<ArenaVoiceTurnResult> {
   const started = Date.now();
   const transcript = (params.transcript ?? '').trim();
-  try {
-    if (!(await ensureAiConsent())) throw new Error('ai_consent_denied');
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
-    const res = await fetch(`${getApiBaseUrl()}/api/voice-arena/turn-audio`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...apiHeaders() },
-      body: JSON.stringify({
-        sessionId: params.sessionId,
-        language: params.locale,
-        transcript,
-        audioBase64: transcript ? undefined : params.audio?.audioBase64,
-        mimeType: params.audio?.mimeType,
-        responseWindowMs: params.responseWindowMs,
-        voicedMs: params.voicedMs,
-        withSpeech: true,
-        voice: params.voice,
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = (await res.json()) as { transcript: string; turn: ClientArenaTurnPayload; speechAudioBase64: string | null };
-    return { transcript: data.transcript, turn: data.turn, speechAudioBase64: data.speechAudioBase64, ms: Date.now() - started };
-  } catch {
-    // Sin servidor (o sesión local): el motor local responde al texto que haya.
-    const turn = await sendArenaTurn({
+  const server = await serverTurn<{ transcript: string; turn: ClientArenaTurnPayload; speechAudioBase64: string | null }>(
+    params.sessionId,
+    params.locale,
+    '/api/voice-arena/turn-audio',
+    {
       sessionId: params.sessionId,
-      locale: params.locale,
+      language: params.locale,
       transcript,
-      audioStatus: transcript ? 'usable' : 'unusable',
+      audioBase64: transcript ? undefined : params.audio?.audioBase64,
+      mimeType: params.audio?.mimeType,
       responseWindowMs: params.responseWindowMs,
       voicedMs: params.voicedMs,
-    });
+      withSpeech: true,
+      voice: params.voice,
+    },
+    TIMEOUT_VOICE_TURN
+  );
+  if (server === 'retry') {
+    const turn = retryPayload(params.sessionId)!;
     return { transcript, turn, speechAudioBase64: null, ms: Date.now() - started };
   }
+  if (server && server.turn) {
+    serverSessions.set(params.sessionId, server.turn);
+    return {
+      transcript: String(server.transcript ?? ''),
+      turn: server.turn,
+      speechAudioBase64: server.speechAudioBase64 ?? null,
+      ms: Date.now() - started,
+    };
+  }
+  // Sesión local (sin servidor): el motor local responde al texto que haya.
+  const turn = await sendArenaTurn({
+    sessionId: params.sessionId,
+    locale: params.locale,
+    transcript,
+    audioStatus: transcript ? 'usable' : 'unusable',
+    responseWindowMs: params.responseWindowMs,
+    voicedMs: params.voicedMs,
+  });
+  return { transcript, turn, speechAudioBase64: null, ms: Date.now() - started };
 }
 
 export async function sendArenaTurn(params: {
@@ -313,13 +415,30 @@ export async function sendArenaTurn(params: {
   responseWindowMs?: number;
   voicedMs?: number;
 }): Promise<ClientArenaTurnPayload> {
-  const { data } = await fetchWithFallback<ClientArenaTurnPayload>(
+  const server = await serverTurn<ClientArenaTurnPayload>(
+    params.sessionId,
+    params.locale,
     '/api/voice-arena/turn',
-    {
-      method: 'POST',
-      body: JSON.stringify(params),
-    },
-    (): ClientArenaTurnPayload => {
+    params,
+    TIMEOUT_TURN
+  );
+  if (server === 'retry') return retryPayload(params.sessionId)!;
+  if (server && 'sessionId' in server) {
+    serverSessions.set(params.sessionId, server);
+    return server;
+  }
+  return localArenaTurn(params);
+}
+
+function localArenaTurn(params: {
+  sessionId: string;
+  locale: SupportedLocale;
+  transcript: string;
+  audioStatus?: AudioStatus;
+  responseWindowMs?: number;
+  voicedMs?: number;
+}): ClientArenaTurnPayload {
+  const data = ((): ClientArenaTurnPayload => {
       const bundle = getSeededLessonByLocale(params.locale);
       const config = bundle.privateArenaConfig;
       let session = localFallbackSessions.get(params.sessionId);
@@ -453,8 +572,7 @@ export async function sendArenaTurn(params: {
         totalSessionVoicedMs: session.totalVoicedMs,
         isSessionClosed: session.closed,
       };
-    }
-  );
+  })();
   return data;
 }
 
@@ -559,7 +677,11 @@ export async function fetchArenaScorecard(params: {
           state: fsrs.state,
         },
       };
-    }
+    },
+    TIMEOUT_TURN,
+    // Una sesión local nunca existió en el servidor: se evalúa aquí mismo.
+    !serverSessions.has(params.sessionId)
   );
+  serverSessions.delete(params.sessionId);
   return data;
 }

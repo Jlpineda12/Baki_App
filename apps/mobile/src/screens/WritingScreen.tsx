@@ -14,7 +14,7 @@ import { useGame } from '../context/GameContext';
 import { FeedbackView } from '../components/FeedbackView';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ProgressBar, ScreenHeader, ui } from '../components/ui';
 import { getCoachFeedback } from '../services/coach';
-import { speakEnglishPhrase } from '../services/speech';
+import { sayEnglish } from '../services/neuralTts';
 import { COLORS } from '../theme/colors';
 
 export function WritingScreen({
@@ -42,7 +42,9 @@ export function WritingScreen({
         targetWords: ['in my opinion', 'however', 'for example'],
         checklist: ['Opinión clara', 'Una razón', 'Un ejemplo', 'Conclusión'],
       }
-    : WRITING_PROMPTS.find((p) => p.id === promptId) ?? WRITING_PROMPTS[1]!;
+    : WRITING_PROMPTS.find((p) => p.id === promptId) ??
+      WRITING_PROMPTS.find((p) => p.level === progress.level) ??
+      WRITING_PROMPTS[0]!;
   const [prompt, setPrompt] = useState<WritingPrompt>(initial);
   const [text, setText] = useState('');
   const [feedback, setFeedback] = useState<CoachFeedback | null>(null);
@@ -53,15 +55,22 @@ export function WritingScreen({
   const usedTargets = findTargetWordsUsed(text, prompt.targetWords);
 
   const submit = async () => {
+    if (loading || !text.trim()) return;
     setLoading(true);
-    const fb = await getCoachFeedback({
-      skill: 'writing',
-      level: prompt.level,
-      promptEn: prompt.promptEn,
-      text,
-      targetWords: prompt.targetWords,
-      minWords: prompt.minWords,
-    });
+    let fb: CoachFeedback;
+    try {
+      fb = await getCoachFeedback({
+        skill: 'writing',
+        level: prompt.level,
+        promptEn: prompt.promptEn,
+        text,
+        targetWords: prompt.targetWords,
+        minWords: prompt.minWords,
+      });
+    } catch {
+      setLoading(false);
+      return;
+    }
     setFeedback(fb);
     setLoading(false);
     if (attempt === 0) completeActivity({ kind: 'writing', title: prompt.title, score: fb.overallScore, refId: prompt.id });
@@ -130,7 +139,7 @@ export function WritingScreen({
 
       {feedback ? (
         <>
-          <FeedbackView feedback={feedback} onSpeak={(t) => speakEnglishPhrase(t, locale)} />
+          <FeedbackView feedback={feedback} onSpeak={(t) => sayEnglish(t, locale)} />
           <View style={ui.row}>
             <Button
               label="Reescribir con correcciones"

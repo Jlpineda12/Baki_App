@@ -37,7 +37,7 @@ interface AzureNBest extends AzureScores {
   Words?: AzureWord[];
 }
 
-interface AzureResponse {
+export interface AzureResponse {
   RecognitionStatus?: string;
   DisplayText?: string;
   NBest?: AzureNBest[];
@@ -49,11 +49,11 @@ function pick(o: AzureScores & { PronunciationAssessment?: AzureScores }, key: k
   return typeof v === 'number' ? v : undefined;
 }
 
-function azureLanguage(locale: string): string {
+export function azureLanguage(locale: string): string {
   return locale === 'en-GB' ? 'en-GB' : 'en-US';
 }
 
-interface ChunkResult {
+export interface ChunkResult {
   durationSec: number;
   text: string;
   confidence: number | null;
@@ -91,7 +91,14 @@ async function assessChunk(wav: Buffer, locale: string, referenceText: string, o
     }
   );
   if (!res.ok) throw new Error(`Azure Speech HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = (await res.json()) as AzureResponse;
+  return chunkFromAzureJson((await res.json()) as AzureResponse, wavDurationSec(wav), scripted, offsetMs);
+}
+
+/**
+ * Convierte la respuesta detallada de Azure (la del REST o el JSON del SDK en streaming, que tienen
+ * el mismo formato) en un trozo evaluado. `offsetMs` se suma a los tiempos de cada palabra.
+ */
+export function chunkFromAzureJson(data: AzureResponse, durationSec: number, scripted: boolean, offsetMs = 0): ChunkResult | null {
   if (data.RecognitionStatus !== 'Success') return null;
   const best = data.NBest?.[0];
   if (!best) return null;
@@ -110,7 +117,7 @@ async function assessChunk(wav: Buffer, locale: string, referenceText: string, o
   }));
 
   return {
-    durationSec: wavDurationSec(wav),
+    durationSec,
     text: best.Display ?? data.DisplayText ?? '',
     confidence: typeof best.Confidence === 'number' ? best.Confidence : null,
     pron: pick(best, 'PronScore') ?? 0,
@@ -242,43 +249,7 @@ export async function assessPronunciation(wav: Buffer, locale: string, reference
 
   if (scripted && chunks.length > 1) {
     const { results, words, said, total } = await assessScriptedInChunks(chunks, locale, referenceText);
-    if (!results.length) return { transcript: '', confidence: null, durationSec: totalSec, pronunciation: null };
-    const weight = results.reduce((a, r) => a + r.durationSec, 0) || 1;
-    const saidWords = words.filter(isSaid);
-    const accuracy = saidWords.length ? Math.round(saidWords.reduce((a, w) => a + w.accuracy, 0) / saidWords.length) : 0;
-    const fluency = Math.round(results.reduce((a, r) => a + r.fluency * r.durationSec, 0) / weight);
-    const completeness = total ? Math.round((said / total) * 100) : null;
-    const prosodyChunks = results.filter((r) => r.prosody !== null);
-    const prosody = prosodyChunks.length
-      ? Math.round(prosodyChunks.reduce((a, r) => a + r.prosody! * r.durationSec, 0) / (prosodyChunks.reduce((a, r) => a + r.durationSec, 0) || 1))
-      : null;
-    // Aproximación de la fórmula de Azure (precisión pesa más que fluidez, completitud y prosodia).
-    const parts: Array<[number, number]> = [
-      [accuracy, 0.4],
-      [fluency, 0.2],
-      [completeness ?? accuracy, 0.2],
-      ...(prosody !== null ? ([[prosody, 0.2]] as Array<[number, number]>) : []),
-    ];
-    const pronScore = Math.round(parts.reduce((a, [v, w]) => a + v * w, 0) / parts.reduce((a, [, w]) => a + w, 0));
-    const transcript = results.map((r) => r.text).join(' ').trim();
-    const confidences = results.map((r) => r.confidence).filter((c): c is number => c !== null);
-    return {
-      transcript,
-      confidence: confidences.length ? confidences.reduce((a, b) => a + b, 0) / confidences.length : null,
-      durationSec: totalSec,
-      pronunciation: {
-        provider: 'azure',
-        scripted: true,
-        referenceText: referenceText.trim(),
-        recognizedText: transcript,
-        pronScore,
-        accuracy,
-        fluency,
-        completeness,
-        prosody,
-        words,
-      },
-    };
+    return combineScriptedChunks(results, words, said, total, referenceText, totalSec);
   }
 
   const pieces = scripted ? [{ wav, startSec: 0 }] : chunks;
@@ -286,6 +257,60 @@ export async function assessPronunciation(wav: Buffer, locale: string, reference
     assessWithRetry(chunk.wav, locale, referenceText, Math.round(chunk.startSec * 1000))
   );
   const results = settled.filter((r): r is ChunkResult => !!r);
+  return combineChunks(results, totalSec, scripted, referenceText);
+}
+
+/** Lectura en varios trozos: precisión de las palabras dichas, completitud según la referencia. */
+export function combineScriptedChunks(
+  results: ChunkResult[],
+  words: PronunciationWord[],
+  said: number,
+  total: number,
+  referenceText: string,
+  totalSec: number
+): AzureAssessment {
+  if (!results.length) return { transcript: '', confidence: null, durationSec: totalSec, pronunciation: null };
+
+  const weight = results.reduce((a, r) => a + r.durationSec, 0) || 1;
+  const saidWords = words.filter(isSaid);
+  const accuracy = saidWords.length ? Math.round(saidWords.reduce((a, w) => a + w.accuracy, 0) / saidWords.length) : 0;
+  const fluency = Math.round(results.reduce((a, r) => a + r.fluency * r.durationSec, 0) / weight);
+  const completeness = total ? Math.round((said / total) * 100) : null;
+  const prosodyChunks = results.filter((r) => r.prosody !== null);
+  const prosody = prosodyChunks.length
+    ? Math.round(prosodyChunks.reduce((a, r) => a + r.prosody! * r.durationSec, 0) / (prosodyChunks.reduce((a, r) => a + r.durationSec, 0) || 1))
+    : null;
+  // Aproximación de la fórmula de Azure (precisión pesa más que fluidez, completitud y prosodia).
+  const parts: Array<[number, number]> = [
+    [accuracy, 0.4],
+    [fluency, 0.2],
+    [completeness ?? accuracy, 0.2],
+    ...(prosody !== null ? ([[prosody, 0.2]] as Array<[number, number]>) : []),
+  ];
+  const pronScore = Math.round(parts.reduce((a, [v, w]) => a + v * w, 0) / parts.reduce((a, [, w]) => a + w, 0));
+  const transcript = results.map((r) => r.text).join(' ').trim();
+  const confidences = results.map((r) => r.confidence).filter((c): c is number => c !== null);
+  return {
+    transcript,
+    confidence: confidences.length ? confidences.reduce((a, b) => a + b, 0) / confidences.length : null,
+    durationSec: totalSec,
+    pronunciation: {
+      provider: 'azure',
+      scripted: true,
+      referenceText: referenceText.trim(),
+      recognizedText: transcript,
+      pronScore,
+      accuracy,
+      fluency,
+      completeness,
+      prosody,
+      words,
+    },
+  };
+}
+
+/** Un solo trozo (lectura corta) o habla libre en varios trozos: promedios ponderados por duración. */
+export function combineChunks(results: ChunkResult[], totalSec: number, scripted: boolean, referenceText = ''): AzureAssessment {
   if (!results.length) return { transcript: '', confidence: null, durationSec: totalSec, pronunciation: null };
 
   const weight = results.reduce((a, r) => a + r.durationSec, 0) || 1;
@@ -316,4 +341,42 @@ export async function assessPronunciation(wav: Buffer, locale: string, reference
       words: results.flatMap((r) => r.words),
     },
   };
+}
+
+/**
+ * Lectura en streaming con varias frases: Azure evalúa cada frase contra TODA la referencia, así que
+ * cada una marca como omitidas las palabras de las otras. Se juntan las palabras dichas y se alinean
+ * con la referencia (subsecuencia común más larga) para saber qué se omitió o se agregó.
+ */
+export function alignToReference(recognized: PronunciationWord[], referenceText: string): { words: PronunciationWord[]; said: number; total: number } {
+  const reference = referenceText.trim().split(/\s+/).filter(Boolean);
+  const heard = recognized.filter((w) => w.errorType !== 'Omission');
+  const R = reference.map(norm);
+  const H = heard.map((w) => norm(w.word));
+  const n = R.length;
+  const m = H.length;
+  const lcs = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i]![j] = R[i] && R[i] === H[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+    }
+  }
+  const words: PronunciationWord[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && R[i] && R[i] === H[j]) {
+      const w = heard[j]!;
+      words.push({ ...w, errorType: w.errorType === 'Insertion' ? 'None' : w.errorType });
+      i++;
+      j++;
+    } else if (j >= m || (i < n && lcs[i + 1]![j]! >= lcs[i]![j + 1]!)) {
+      words.push({ word: reference[i]!, accuracy: 0, errorType: 'Omission', phonemes: [] });
+      i++;
+    } else {
+      words.push({ ...heard[j]!, errorType: 'Insertion' });
+      j++;
+    }
+  }
+  return { words, said: words.filter(isSaid).length, total: reference.length };
 }

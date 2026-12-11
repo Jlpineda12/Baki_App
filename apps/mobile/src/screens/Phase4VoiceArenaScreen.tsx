@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
 import type { AudioStatus, ClientArenaTurnPayload } from '@lingopulse/shared';
@@ -12,7 +12,7 @@ import {
   startArenaSession,
 } from '../services/api';
 import { encodeAudio } from '../services/transcribe';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon } from '../components/FlatIcons';
 import { COLORS } from '../theme/colors';
 import { useSpeechCapture } from '../hooks/useSpeechCapture';
 
@@ -48,6 +48,7 @@ export function Phase4VoiceArenaScreen() {
   const [showSim, setShowSim] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [lastReplyMs, setLastReplyMs] = useState<number | null>(null);
+  const [finishing, setFinishing] = useState(false);
   const isRecording = capture.state === 'recording';
 
   /** Un turno completo en un solo viaje: transcripción + respuesta + voz neuronal de la mascota. */
@@ -64,12 +65,20 @@ export function Phase4VoiceArenaScreen() {
     setThinking(true);
     // Mientras piensa, la mascota murmura: la espera se siente como parte de la charla.
     babbleWithPip('hmm, hm hm?');
-    const r = await sendArenaVoiceTurn({
-      sessionId: sessionState.sessionId,
-      locale,
-      ...input,
-      voice: { pitch: game?.pet.voicePitch, rate: game?.pet.voiceRate },
-    });
+    let r: Awaited<ReturnType<typeof sendArenaVoiceTurn>>;
+    try {
+      r = await sendArenaVoiceTurn({
+        sessionId: sessionState.sessionId,
+        locale,
+        ...input,
+        voice: { pitch: game?.pet.voicePitch, rate: game?.pet.voiceRate },
+      });
+    } catch {
+      setThinking(false);
+      setMessages((prev) => prev.filter((m) => m.id !== learnerId));
+      setPipMessage('Se cortó la conexión un momento. Vuelve a intentarlo.');
+      return;
+    }
     setThinking(false);
     setLastReplyMs(r.ms);
     setMessages((prev) => [
@@ -88,23 +97,44 @@ export function Phase4VoiceArenaScreen() {
   };
 
   const handleMic = async () => {
-    if (isRecording) {
-      const res = await capture.stop();
-      const timing = { responseWindowMs: res.metrics.durationMs, voicedMs: res.metrics.voicedMs };
-      if (res.transcript) {
-        // Web: el navegador ya transcribió en vivo, se envía el texto al instante.
-        await runVoiceTurn({ transcript: res.transcript, ...timing });
-      } else if (res.source) {
-        const audio = await encodeAudio(res.source).catch(() => null);
-        await runVoiceTurn({ audio, ...timing });
+    if (thinking || capture.state === 'processing') return;
+    try {
+      if (isRecording) {
+        const res = await capture.stop();
+        const timing = { responseWindowMs: res.metrics.durationMs, voicedMs: res.metrics.voicedMs };
+        if (res.transcript) {
+          // Web: el navegador ya transcribió en vivo, se envía el texto al instante.
+          await runVoiceTurn({ transcript: res.transcript, ...timing });
+        } else if (res.source) {
+          const audio = await encodeAudio(res.source).catch(() => null);
+          await runVoiceTurn({ audio, ...timing });
+        } else {
+          setPipMessage('No escuché nada. Acércate al micrófono e inténtalo otra vez.');
+        }
+      } else {
+        await capture.start();
       }
-    } else {
-      await capture.start();
+    } catch {
+      setThinking(false);
     }
   };
 
+  const mountedRef = useRef(true);
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    []
+  );
+
   const initArena = async () => {
-    const startPayload = await startArenaSession(locale);
+    let startPayload: ClientArenaTurnPayload;
+    try {
+      startPayload = await startArenaSession(locale);
+    } catch {
+      return;
+    }
+    if (!mountedRef.current) return;
     setSessionState(startPayload);
     setMessages([
       {
@@ -121,7 +151,8 @@ export function Phase4VoiceArenaScreen() {
   };
 
   useEffect(() => {
-    initArena();
+    void initArena();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale]);
 
   const handleSendTurn = async (
@@ -149,12 +180,17 @@ export function Phase4VoiceArenaScreen() {
     ]);
     setSpokenDraft('');
 
-    const turnRes = await sendArenaTurn({
-      sessionId: sessionState.sessionId,
-      locale,
-      transcript: textToSend,
-      audioStatus,
-    });
+    let turnRes: ClientArenaTurnPayload;
+    try {
+      turnRes = await sendArenaTurn({
+        sessionId: sessionState.sessionId,
+        locale,
+        transcript: textToSend,
+        audioStatus,
+      });
+    } catch {
+      return;
+    }
 
     setSessionState(turnRes);
     if (turnRes.creditedFuelMsThisTurn > 0) {
@@ -176,11 +212,20 @@ export function Phase4VoiceArenaScreen() {
   };
 
   const handleFinishAndEvaluate = async () => {
-    if (!sessionState) return;
-    const scorecard = await fetchArenaScorecard({
-      sessionId: sessionState.sessionId,
-      locale,
-    });
+    if (!sessionState || finishing) return;
+    setFinishing(true);
+    let scorecard: Awaited<ReturnType<typeof fetchArenaScorecard>>;
+    try {
+      scorecard = await fetchArenaScorecard({
+        sessionId: sessionState.sessionId,
+        locale,
+      });
+    } catch {
+      setFinishing(false);
+      setPipMessage('No pude calcular tu Scorecard. Inténtalo de nuevo.');
+      return;
+    }
+    setFinishing(false);
     setLastScorecard(scorecard);
     markPhaseCompleted('voice');
     setActiveStep('scorecard');
@@ -276,7 +321,7 @@ export function Phase4VoiceArenaScreen() {
         {thinking ? (
           <Text style={{ fontSize: 13, color: COLORS.inkMuted, fontStyle: 'italic' }}>{game?.pet.name ?? 'Pip'} está pensando…</Text>
         ) : lastReplyMs !== null ? (
-          <Text style={{ fontSize: 12, color: COLORS.inkMuted }}>⚡ Respuesta en {(lastReplyMs / 1000).toFixed(1)} s</Text>
+          <Text style={{ fontSize: 12, color: COLORS.inkMuted }}>Respuesta en {(lastReplyMs / 1000).toFixed(1)} s</Text>
         ) : null}
 
         {/* Controles de Hablar / Enviar si la sesión sigue abierta */}
@@ -311,7 +356,7 @@ export function Phase4VoiceArenaScreen() {
                   !capture.support.recording && { opacity: 0.4 },
                 ]}
               >
-                <Ionicons name={isRecording ? 'stop' : 'mic'} size={22} color="#FFFFFF" />
+                <FlatIcon name={isRecording ? 'stop' : 'mic'} size={22} color="#FFFFFF" />
               </Pressable>
             </View>
             {capture.error ? (

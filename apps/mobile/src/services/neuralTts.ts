@@ -5,6 +5,8 @@ import type { SupportedLocale } from '@lingopulse/shared';
 import { apiHeaders, getApiBaseUrl } from './config';
 import { initAppAudio } from './sfx';
 import { speakEnglishPhrase, stopSpeaking } from './speech';
+import { isServerReachable, markServerDown } from './serverStatus';
+import { getVoicePrefs } from './voicePrefs';
 
 /**
  * Voz neuronal expresiva (Azure, SSML con estilo `cheerful`) para la mascota y la
@@ -16,24 +18,34 @@ export interface NeuralSpeakOptions {
   pitch?: number;
   rate?: number;
   style?: 'cheerful' | 'friendly' | 'excited' | 'hopeful' | 'calm';
+  deviceRate?: number;
   onStart?: () => void;
   onDone?: () => void;
 }
 
+let ttsStatus: { enabled: boolean; until: number } | null = null;
 let statusPromise: Promise<boolean> | null = null;
 
-/** ¿El servidor tiene voz neuronal? (se pregunta una vez por sesión). */
 export function neuralTtsAvailable(): Promise<boolean> {
+  if (getVoicePrefs().voice === 'device') return Promise.resolve(false);
+  if (ttsStatus && Date.now() < ttsStatus.until) {
+    return ttsStatus.enabled ? isServerReachable() : Promise.resolve(false);
+  }
   statusPromise ??= (async () => {
     try {
+      if (!(await isServerReachable())) return false;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 2500);
       const res = await fetch(`${getApiBaseUrl()}/api/tts/status`, { headers: apiHeaders(), signal: controller.signal });
       clearTimeout(timer);
-      if (!res.ok) return false;
-      return Boolean(((await res.json()) as { enabled?: boolean }).enabled);
+      const enabled = res.ok && Boolean(((await res.json()) as { enabled?: boolean }).enabled);
+      ttsStatus = { enabled, until: Date.now() + 5 * 60_000 };
+      return enabled;
     } catch {
+      markServerDown();
       return false;
+    } finally {
+      statusPromise = null;
     }
   })();
   return statusPromise;
@@ -43,14 +55,18 @@ let webAudio: HTMLAudioElement | null = null;
 let player: AudioPlayer | null = null;
 let slot = 0;
 let generation = 0;
-/** Frases ya sintetizadas (URL local) para repetirlas sin volver a pedirlas. */
 const cache = new Map<string, string>();
 
 export function stopNeural() {
   generation++;
-  webAudio?.pause();
+  const el = webAudio;
   webAudio = null;
-  player?.pause();
+  try {
+    el?.pause();
+    player?.pause();
+  } catch {
+    // El reproductor ya estaba liberado.
+  }
   stopSpeaking();
 }
 
@@ -61,40 +77,68 @@ function base64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-/** Guarda el MP3 y devuelve una URL reproducible (blob en web, archivo en el teléfono). */
+const SLOTS = 24;
+const MAX_CACHE = SLOTS - 4;
+
+function forgetUrl(url: string) {
+  for (const [key, value] of cache) {
+    if (value !== url) continue;
+    cache.delete(key);
+    if (Platform.OS === 'web') URL.revokeObjectURL(value);
+  }
+}
+
 function storeMp3(bytes: Uint8Array): string {
   if (Platform.OS === 'web') return URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'audio/mpeg' }));
-  slot = (slot + 1) % 24;
-  const file = new File(Paths.cache, `lingopulse-voice-${slot}.mp3`);
+  slot = (slot + 1) % SLOTS;
+  const file = new File(Paths.cache, `baki-voice-${slot}.mp3`);
+  forgetUrl(file.uri);
   file.create({ overwrite: true });
   file.write(bytes);
   return file.uri;
 }
 
-async function playUrl(url: string, opts: NeuralSpeakOptions, gen: number) {
-  if (gen !== generation) return;
-  opts.onStart?.();
-  if (Platform.OS === 'web') {
-    const el = new (window as unknown as { Audio: typeof Audio }).Audio(url);
-    webAudio = el;
-    el.onended = () => opts.onDone?.();
-    el.onerror = () => opts.onDone?.();
-    await el.play().catch(() => opts.onDone?.());
-    return;
-  }
-  await initAppAudio();
-  player?.release();
-  player = createAudioPlayer({ uri: url }, { keepAudioSessionActive: true });
-  const sub = player.addListener('playbackStatusUpdate', (st) => {
-    if (st.didJustFinish) {
-      sub.remove();
-      opts.onDone?.();
-    }
-  });
-  player.play();
+function once(fn?: () => void) {
+  let called = false;
+  return () => {
+    if (called) return;
+    called = true;
+    fn?.();
+  };
 }
 
-/** Reproduce el audio que ya viene sintetizado en la respuesta del servidor. */
+async function playUrl(url: string, opts: NeuralSpeakOptions, gen: number) {
+  if (gen !== generation) return;
+  const done = once(opts.onDone);
+  opts.onStart?.();
+  try {
+    if (Platform.OS === 'web') {
+      const el = new (window as unknown as { Audio: typeof Audio }).Audio(url);
+      webAudio = el;
+      el.onended = done;
+      el.onerror = done;
+      el.onpause = () => {
+        if (webAudio !== el) done();
+      };
+      await el.play().catch(done);
+      return;
+    }
+    await initAppAudio();
+    if (gen !== generation) return done();
+    player?.release();
+    player = createAudioPlayer({ uri: url }, { keepAudioSessionActive: true });
+    const sub = player.addListener('playbackStatusUpdate', (st) => {
+      if (st.didJustFinish) {
+        sub.remove();
+        done();
+      }
+    });
+    player.play();
+  } catch {
+    done();
+  }
+}
+
 export function playSpeechBase64(b64: string, opts: NeuralSpeakOptions = {}) {
   stopNeural();
   const gen = generation;
@@ -105,11 +149,11 @@ export function playSpeechBase64(b64: string, opts: NeuralSpeakOptions = {}) {
   }
 }
 
-/** Habla en inglés con la voz neuronal alegre (o la del dispositivo si no está disponible). */
 export async function speakNeural(text: string, locale: SupportedLocale, opts: NeuralSpeakOptions = {}) {
   stopNeural();
   const gen = generation;
-  const fallback = () => speakEnglishPhrase(text, locale, { pitch: opts.pitch, rate: opts.rate, onStart: opts.onStart, onDone: opts.onDone });
+  const fallback = () =>
+    speakEnglishPhrase(text, locale, { pitch: opts.pitch, rate: opts.deviceRate ?? opts.rate, onStart: opts.onStart, onDone: opts.onDone });
   if (!text.trim()) return;
   const key = `${locale}|${opts.style ?? 'cheerful'}|${opts.pitch ?? 1}|${opts.rate ?? 1}|${text}`;
   const cached = cache.get(key);
@@ -117,7 +161,7 @@ export async function speakNeural(text: string, locale: SupportedLocale, opts: N
   if (!(await neuralTtsAvailable())) return fallback();
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
+    const timer = setTimeout(() => controller.abort(), 4000);
     const res = await fetch(`${getApiBaseUrl()}/api/tts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...apiHeaders() },
@@ -127,12 +171,33 @@ export async function speakNeural(text: string, locale: SupportedLocale, opts: N
     clearTimeout(timer);
     if (!res.ok) return fallback();
     const url = storeMp3(new Uint8Array(await res.arrayBuffer()));
-    if (cache.size > 60) cache.delete(cache.keys().next().value!);
+    if (cache.size >= MAX_CACHE) forgetUrl(cache.values().next().value!);
     cache.set(key, url);
     if (gen !== generation) return;
     return playUrl(url, opts, gen);
   } catch {
+    markServerDown();
     if (gen === generation) fallback();
   }
 }
 
+export function sayEnglish(
+  text: string,
+  locale: SupportedLocale,
+  opts: { slow?: boolean; onStart?: () => void; onDone?: () => void } = {}
+) {
+  const base = opts.slow ? 0.72 : 1;
+  if (getVoicePrefs().voice === 'device') {
+    stopNeural();
+    speakEnglishPhrase(text, locale, { rate: opts.slow ? 0.7 : 0.95, onStart: opts.onStart, onDone: opts.onDone });
+    return;
+  }
+  void speakNeural(text, locale, {
+    style: 'friendly',
+    pitch: 1,
+    rate: Math.max(0.5, Math.min(1.5, base * getVoicePrefs().speed)),
+    deviceRate: opts.slow ? 0.7 : 0.95,
+    onStart: opts.onStart,
+    onDone: opts.onDone,
+  });
+}

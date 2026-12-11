@@ -1,0 +1,538 @@
+/**
+ * Familia Baki — 10 siluetas flat monocromáticas 100% originales (cero sombras, cero degradados)
+ * inspiradas en pastelería, panadería y café:
+ * Ponqué (Chocoramo), Empanada, Arepa, Cupcake, Pandebono, Croissant, Torta, Dona, Tinto y Galleta.
+ *
+ * Cada silueta se distingue en 0.2s por su forma + detalles planos cuidadosamente auditados
+ * (repulgue de empanada, mantequilla de arepa, hueco real de dona + chispas, vapor vivo en tinto,
+ * mordida en galleta, pliegues de croissant y capacillo de cupcake).
+ */
+
+export type BakiShapeId =
+  | 'chocoramo'
+  | 'empanada'
+  | 'arepa'
+  | 'cupcake'
+  | 'pandebono'
+  | 'croissant'
+  | 'torta'
+  | 'dona'
+  | 'tinto'
+  | 'galleta';
+
+export type BakiEyeId = 'pill' | 'round' | 'happy' | 'wink' | 'visor' | 'zen';
+
+export type BakiAccessoryId =
+  | 'candle'
+  | 'cherry'
+  | 'glasses'
+  | 'headphones'
+  | 'halo'
+  | 'crown'
+  | 'none';
+
+export interface BakiAccentPiece {
+  /** Path SVG en viewBox 0 0 120 120. */
+  d: string;
+  /** Color plano del detalle ('tone' | 'eye' | 'highlight' o hex explícito como mantequilla/chispas). */
+  color: 'tone' | 'eye' | 'fill' | string;
+  /** Si true, se dibuja dentro del clip del cuerpo. */
+  clipped?: boolean;
+  /** Opacidad opcional (por defecto 1). */
+  opacity?: number;
+}
+
+export interface BakiShapeDef {
+  id: BakiShapeId;
+  /** Nombre amigable del estilo. */
+  label: string;
+  /** Nombre sugerido para el compañero. */
+  defaultName: string;
+  /** Color flat inicial. */
+  defaultColor: string;
+  /** Accesorio inicial sugerido. */
+  defaultAccessory: BakiAccessoryId;
+  /** Path SVG principal del cuerpo en viewBox 0 0 120 120 (admite huecos reales con fillRule="evenodd"). */
+  path: string;
+  /** Usa evenodd cuando la silueta tiene hueco real (ej. Dona). */
+  evenOdd?: boolean;
+  /** Trazo principal recortado dentro del cuerpo en `palette.tone` (glaseado, pliegues, repulgue, capacillo…). */
+  glazePath?: string;
+  /** Detalles planos adicionales que hacen inconfundible cada silueta (chispas, mantequilla, chispitas de galleta…). */
+  details?: readonly BakiAccentPiece[];
+  /** Trazo opcional fuera del clip en `palette.fill` o `palette.tone` (ej. asa de taza de Tinto). */
+  extraPath?: string;
+  /** Si true, `extraPath` se dibuja como trazo (`stroke`) en vez de relleno (`fill`). */
+  extraStroke?: boolean;
+  /** Si true, renderiza vapor vivo animado flotando encima (Tinto). */
+  hasSteam?: boolean;
+  /** Posición óptica del centro de los ojos. */
+  eyeX: number;
+  eyeY: number;
+  /** Escala opcional de ojos (por defecto 1). */
+  eyeScale?: number;
+  /** Inclinación sutil de personalidad en grados. */
+  tilt: number;
+  /** Altura Y superior donde descansan accesorios (velita, cereza, corona, halo). */
+  topY: number;
+}
+
+export interface BakiColorDef {
+  id: string;
+  label: string;
+  /** Color flat puro del cuerpo. */
+  fill: string;
+  /** Variación tonal monocromática limpia para cobertura y detalles de pastelería. */
+  tone: string;
+  /** Color de ojos de alto contraste. */
+  eye: string;
+  /** Acento luminoso del visor bot. */
+  visorGlow: string;
+  /** true si el color es muy claro (como Tiza). */
+  light?: boolean;
+}
+
+export const BAKI_COLORS: readonly BakiColorDef[] = [
+  { id: 'obsidian', label: 'Obsidian', fill: '#181920', tone: '#2E3142', eye: '#FFFFFF', visorGlow: '#7CEBFF' },
+  { id: 'cocoa', label: 'Cocoa', fill: '#523222', tone: '#3B2216', eye: '#FFF8EE', visorGlow: '#FFD479' },
+  { id: 'orange', label: 'Mandarina', fill: '#F25C19', tone: '#CF460A', eye: '#FFFFFF', visorGlow: '#FFF1B8' },
+  { id: 'amber', label: 'Ámbar', fill: '#F2A318', tone: '#D18106', eye: '#FFFFFF', visorGlow: '#FFF7CC' },
+  { id: 'mint', label: 'Menta', fill: '#0DB39E', tone: '#088F7D', eye: '#FFFFFF', visorGlow: '#C2FFF5' },
+  { id: 'violet', label: 'Violeta', fill: '#6D4AFF', tone: '#5232DB', eye: '#FFFFFF', visorGlow: '#E2DAFF' },
+  { id: 'pink', label: 'Rosa', fill: '#EE428A', tone: '#C9276C', eye: '#FFFFFF', visorGlow: '#FFD6EA' },
+  { id: 'cobalt', label: 'Cobalto', fill: '#1B6EF3', tone: '#1051C2', eye: '#FFFFFF', visorGlow: '#C7E8FF' },
+  { id: 'sage', label: 'Salvia', fill: '#22A366', tone: '#17804D', eye: '#FFFFFF', visorGlow: '#C8FFE5' },
+  { id: 'chalk', label: 'Tiza', fill: '#ECE8DF', tone: '#D4CEC0', eye: '#181920', visorGlow: '#6D4AFF', light: true },
+] as const;
+
+export const BAKI_SHAPES: readonly BakiShapeDef[] = [
+  {
+    id: 'chocoramo',
+    label: 'Ponqué',
+    defaultName: 'Baki',
+    defaultColor: '#181920',
+    defaultAccessory: 'candle',
+    // Cuadrado gordito acolchado de ponqué con cobertura ondulada limpia y suave
+    path: 'M 24 44 C 24 27 33 23 60 23 C 87 23 96 27 96 44 L 97 76 C 97 93 88 99 60 99 C 32 99 23 93 23 76 Z',
+    glazePath:
+      'M 20 20 H 100 V 44 C 95 51 89 51 85 45 C 81 39 76 40 73 48 C 70 55 63 55 60 47 C 57 40 51 40 47 47 C 43 53 35 53 31 46 C 28 40 24 42 20 46 Z',
+    eyeX: 60,
+    eyeY: 68,
+    tilt: -3,
+    topY: 23,
+  },
+  {
+    id: 'empanada',
+    label: 'Empanada',
+    defaultName: 'Empi',
+    defaultColor: '#F2A318',
+    defaultAccessory: 'none',
+    // Media luna gordita con repulgue festoneado ancho y limpio: el tono solo marca el borde trenzado exterior
+    path: 'M 12 79 C 12 67 17 57 22 51 C 23 41 31 33 39 34 C 44 26 53 23 60 25 C 67 23 76 26 81 34 C 89 33 97 41 98 51 C 103 57 108 67 108 79 C 108 92 89 98 60 98 C 31 98 12 92 12 79 Z',
+    glazePath:
+      // Solo la orilla del repulgue en el borde superior (delgada y limpia, dejando la cara amplia y despejada)
+      'M 12 66 C 17 42 35 23 60 23 C 85 23 103 42 108 66 C 102 51 85 37 60 37 C 35 37 18 51 12 66 Z',
+    details: [
+      // Bolitas/muescas suaves siguiendo cada onda del repulgue
+      { d: 'M 30 43 A 2.6 2.6 0 1 0 35.2 43 A 2.6 2.6 0 1 0 30 43 Z', color: 'fill', clipped: true, opacity: 0.65 },
+      { d: 'M 43 34 A 2.6 2.6 0 1 0 48.2 34 A 2.6 2.6 0 1 0 43 34 Z', color: 'fill', clipped: true, opacity: 0.65 },
+      { d: 'M 57.4 30 A 2.6 2.6 0 1 0 62.6 30 A 2.6 2.6 0 1 0 57.4 30 Z', color: 'fill', clipped: true, opacity: 0.65 },
+      { d: 'M 71.8 34 A 2.6 2.6 0 1 0 77 34 A 2.6 2.6 0 1 0 71.8 34 Z', color: 'fill', clipped: true, opacity: 0.65 },
+      { d: 'M 84.8 43 A 2.6 2.6 0 1 0 90 43 A 2.6 2.6 0 1 0 84.8 43 Z', color: 'fill', clipped: true, opacity: 0.65 },
+    ],
+    eyeX: 60,
+    eyeY: 72,
+    tilt: -3,
+    topY: 24,
+  },
+  {
+    id: 'arepa',
+    label: 'Arepa',
+    defaultName: 'Arepi',
+    defaultColor: '#F25C19',
+    defaultAccessory: 'none',
+    // Disco gordito artesanal de maíz asado con tostaditas redondas suaves y cuadrito icónico de mantequilla arriba
+    path: 'M 60 32 C 89 32 106 45 106 66 C 106 87 89 99 60 99 C 31 99 14 87 14 66 C 14 45 31 32 60 32 Z',
+    details: [
+      // Tostaditas suaves y orgánicas de plancha (ubicadas con equilibrio en los bordes, nunca como cejas)
+      { d: 'M 25 54 A 5 3.6 -22 1 0 34 50 A 5 3.6 -22 1 0 25 54 Z', color: 'tone', clipped: true, opacity: 0.72 },
+      { d: 'M 84 48 A 5.5 3.8 24 1 0 94 53 A 5.5 3.8 24 1 0 84 48 Z', color: 'tone', clipped: true, opacity: 0.72 },
+      { d: 'M 80 82 A 6 3.6 -14 1 0 91 80 A 6 3.6 -14 1 0 80 82 Z', color: 'tone', clipped: true, opacity: 0.65 },
+      { d: 'M 29 81 A 4.5 3 16 1 0 37 83 A 4.5 3 16 1 0 29 81 Z', color: 'tone', clipped: true, opacity: 0.6 },
+      // Cuadrito icónico de mantequilla dorada derritiéndose suavemente en la corona (inconfundible!)
+      {
+        d: 'M 46 31 C 46 27 49 25 53 25 L 68 25 C 72 25 74 27 74 31 L 73 38 C 72 41 68 42 63 40 C 59 38.5 55 41 50 40 C 47 39.5 46 36 46 31 Z',
+        color: '#FFE066',
+        clipped: false,
+      },
+    ],
+    eyeX: 60,
+    eyeY: 67,
+    tilt: 2,
+    topY: 25,
+  },
+  {
+    id: 'cupcake',
+    label: 'Cupcake',
+    defaultName: 'Cupi',
+    defaultColor: '#EE428A',
+    defaultAccessory: 'cherry',
+    // Domo de crema con copetico suave arriba + capacillo trapecio con 3 pliegues limpios
+    path: 'M 31 61 C 21 61 18 51 25 44 C 28 33 41 26 57 25 C 62 21 68 21 69 26 C 83 28 93 35 95 44 C 102 51 99 61 89 61 L 84 92 C 83 97 77 99 60 99 C 43 99 37 97 36 92 Z',
+    glazePath: 'M 29 61 H 91 L 86 100 H 34 Z',
+    details: [
+      // 3 pliegues limpios en el capacillo (color cuerpo más claro sobre la base tonal)
+      { d: 'M 44 67 C 44 65.5 47 65.5 47 67 L 48.5 92 C 48.5 93.5 45.5 93.5 45.5 92 Z', color: 'fill', clipped: true, opacity: 0.42 },
+      { d: 'M 58.5 67 C 58.5 65.5 61.5 65.5 61.5 67 L 61.5 92 C 61.5 93.5 58.5 93.5 58.5 92 Z', color: 'fill', clipped: true, opacity: 0.42 },
+      { d: 'M 73 67 C 73 65.5 76 65.5 76 67 L 74.5 92 C 74.5 93.5 71.5 93.5 71.5 92 Z', color: 'fill', clipped: true, opacity: 0.42 },
+    ],
+    eyeX: 60,
+    eyeY: 47,
+    tilt: -2,
+    topY: 22,
+  },
+  {
+    id: 'pandebono',
+    label: 'Pandebono',
+    defaultName: 'Bono',
+    defaultColor: '#0DB39E',
+    defaultAccessory: 'none',
+    // Panecillo artesanal de queso horneado: base ancha y mullida de panadería + 3 cortes diagonales clásicos en el lomo
+    path: 'M 16 74 C 16 48 33 32 60 32 C 87 32 104 48 104 74 C 104 90 89 98 60 98 C 31 98 16 90 16 74 Z',
+    glazePath:
+      // Base dorada inferior tipo pan recién horneado
+      'M 14 82 C 30 87 90 87 106 82 V 100 H 14 Z',
+    details: [
+      // 3 cortes diagonales icónicos de panadería artesanal en la corona (inconfundible!)
+      {
+        d: 'M 36 40 C 39 36 45 35 48 38 C 46 42 40 44 36 44 C 34.5 43.5 34.5 41.5 36 40 Z',
+        color: 'tone',
+        clipped: true,
+      },
+      {
+        d: 'M 54 36 C 58 33 64 33 67 36 C 65 40 59 42 54 41 C 52.5 40 52.5 37.5 54 36 Z',
+        color: 'tone',
+        clipped: true,
+      },
+      {
+        d: 'M 73 39 C 77 37 83 39 85 43 C 82 46 76 46 73 44 C 71.5 43 71.5 40.5 73 39 Z',
+        color: 'tone',
+        clipped: true,
+      },
+    ],
+    eyeX: 60,
+    eyeY: 67,
+    tilt: 2,
+    topY: 32,
+  },
+  {
+    id: 'croissant',
+    label: 'Croissant',
+    defaultName: 'Croi',
+    defaultColor: '#6D4AFF',
+    defaultAccessory: 'none',
+    // Media luna icónica de croissant con panza central gordita, puntas curvas y 2 pliegues curvos orgánicos
+    path: 'M 14 82 C 11 67 20 43 37 32 C 45 26 53 24 60 24 C 67 24 75 26 83 32 C 100 43 109 67 106 82 C 104 92 94 94 86 87 C 81 82 74 79 60 79 C 46 79 39 82 34 87 C 26 94 16 92 14 82 Z',
+    glazePath:
+      // Pliegues curvos que abrazan la pancita central del croissant (orgánicos, no rectos!)
+      'M 38 27 C 44 43 45 64 41 85 L 33 87 C 37 66 36 46 31 31 Z M 82 27 L 89 31 C 84 46 83 66 87 87 L 79 85 C 75 64 76 43 82 27 Z',
+    details: [
+      // Segundo pliegue sutil hacia las puntas para silueta 100% hojaldrada
+      { d: 'M 22 50 C 26 59 27 72 24 85 L 18 83 C 21 71 20 60 17 53 Z', color: 'tone', clipped: true, opacity: 0.55 },
+      { d: 'M 98 50 L 103 53 C 100 60 99 71 102 83 L 96 85 C 93 72 94 59 98 50 Z', color: 'tone', clipped: true, opacity: 0.55 },
+    ],
+    eyeX: 60,
+    eyeY: 54,
+    tilt: 0,
+    topY: 24,
+  },
+  {
+    id: 'torta',
+    label: 'Torta',
+    defaultName: 'Tori',
+    defaultColor: '#1B6EF3',
+    defaultAccessory: 'candle',
+    // Tajada icónica de pastel con crema ondulada arriba y 1 capa limpia de relleno abajo
+    path: 'M 22 54 C 22 46 31 39 65 25 C 82 18 97 26 97 41 L 97 82 C 97 93 89 98 75 98 L 35 98 C 25 98 22 92 22 83 Z',
+    glazePath:
+      'M 20 43 C 34 37 56 27 75 20 H 99 V 40 C 90 45 78 46 70 43 C 62 40 53 47 44 49 C 35 51 27 52 20 53 Z M 20 79 H 99 V 87 H 20 Z',
+    eyeX: 62,
+    eyeY: 62,
+    tilt: -2,
+    topY: 23,
+  },
+  {
+    id: 'dona',
+    label: 'Dona',
+    defaultName: 'Doni',
+    defaultColor: '#523222',
+    defaultAccessory: 'none',
+    // DONA 3/4 PLANA ICÓNICA: dona gordita ligeramente reclinada con el hueco REAL en el arco superior
+    // (así los ojos viven abajo sobre el glaseado con chispas — CERO ilusión de boca sorprendida!)
+    evenOdd: true,
+    path:
+      'M 60 24 C 91 24 108 42 108 65 C 108 87 90 100 60 100 C 30 100 12 87 12 65 C 12 42 29 24 60 24 Z ' +
+      'M 60 36 C 48 36 42 40.5 42 45 C 42 49.5 48 53 60 53 C 72 53 78 49.5 78 45 C 78 40.5 72 36 60 36 Z',
+    glazePath:
+      // Cobertura ondulada gruesa cubriendo la dona hasta la barriguita inferior (deja ver masa abajo)
+      'M 10 22 H 110 V 74 C 104 82 95 81 90 74 C 85 68 78 69 74 77 C 70 84 63 84 59 76 C 55 69 47 69 43 77 C 38 84 29 83 25 75 C 21 69 15 71 10 75 Z',
+    details: [
+      // Chispas planas coloridas repartidas con ritmo sobre el glaseado (inconfundible dona!)
+      { d: 'M 25 46 L 31 41 C 32.3 39.9 34.4 42.1 33.1 43.2 L 27.1 48.2 C 25.8 49.3 23.7 47.1 25 46 Z', color: '#FFCA3A', clipped: true },
+      { d: 'M 87 40 L 94 44 C 95.4 44.8 93.9 47.5 92.5 46.7 L 85.5 42.7 C 84.1 41.9 85.6 39.2 87 40 Z', color: '#FF7AA8', clipped: true },
+      { d: 'M 23 62 L 30 64 C 31.6 64.5 30.7 67.4 29.1 66.9 L 22.1 64.9 C 20.5 64.4 21.4 61.5 23 62 Z', color: '#7CEBFF', clipped: true },
+      { d: 'M 89 60 L 96 58 C 97.6 57.5 98.5 60.4 96.9 60.9 L 89.9 62.9 C 88.3 63.4 87.4 60.5 89 60 Z', color: '#8BF0B6', clipped: true },
+      { d: 'M 57 27 L 64 27 C 65.6 27 65.6 30 64 30 L 57 30 C 55.4 30 55.4 27 57 27 Z', color: '#FF7A3D', clipped: true },
+    ],
+    eyeX: 60,
+    eyeY: 67,
+    eyeScale: 0.88,
+    tilt: -3,
+    topY: 24,
+  },
+  {
+    id: 'tinto',
+    label: 'Tinto',
+    defaultName: 'Tinto',
+    defaultColor: '#181920',
+    defaultAccessory: 'none',
+    // Pocillo gordito minimalista con borde suave de espuma/crema de café, asa curva y VAPOR VIVO ANIMADO
+    path: 'M 21 43 C 21 36 27 33 54 33 C 81 33 87 36 87 43 L 85 78 C 84 92 73 99 54 99 C 35 99 24 92 23 78 Z',
+    glazePath: 'M 19 33 H 89 V 45 C 76 48 32 48 19 45 Z',
+    extraPath: 'M 85 49 C 102 49 106 59 103 71 C 100.5 80 92 84 82 82',
+    extraStroke: true,
+    hasSteam: true,
+    details: [
+      // Pequeño platillo base minimalista que ancla el pocillo con encanto
+      { d: 'M 29 97 H 79 C 82 97 82 101 79 101 H 29 C 26 101 26 97 29 97 Z', color: 'tone', clipped: false, opacity: 0.55 },
+    ],
+    eyeX: 54,
+    eyeY: 68,
+    tilt: -2,
+    topY: 33,
+  },
+  {
+    id: 'galleta',
+    label: 'Galleta',
+    defaultName: 'Gali',
+    defaultColor: '#22A366',
+    defaultAccessory: 'none',
+    // GALLETA REDISEÑADA: galleta gordita icónica con MORDIDA divertida arriba a la derecha + chispas planas!
+    path:
+      'M 60 22 C 67 22 73 23.5 78 26.5 C 75.5 31 77.5 36.5 82.5 38 C 86.5 39.2 90 38 92.5 36 C 98 43 101 51.5 101 61 C 101 84 84 99 60 99 C 36 99 19 84 19 61 C 19 38 36 22 60 22 Z',
+    details: [
+      // Chispas planas gorditas colocadas con equilibrio lejos de los ojos
+      { d: 'M 33 41 A 5.5 5.5 0 1 0 44 41 A 5.5 5.5 0 1 0 33 41 Z', color: 'tone', clipped: true },
+      { d: 'M 56 32 A 4 4 0 1 0 64 32 A 4 4 0 1 0 56 32 Z', color: 'tone', clipped: true },
+      { d: 'M 28 73 A 5 5 0 1 0 38 73 A 5 5 0 1 0 28 73 Z', color: 'tone', clipped: true },
+      { d: 'M 79 75 A 5.5 5.5 0 1 0 90 75 A 5.5 5.5 0 1 0 79 75 Z', color: 'tone', clipped: true },
+      { d: 'M 55 84 A 4.2 4.2 0 1 0 63.4 84 A 4.2 4.2 0 1 0 55 84 Z', color: 'tone', clipped: true },
+      // Pequeña migaja flotando cerca de la mordida (detalle memorable!)
+      { d: 'M 94 25 A 2.6 2.6 0 1 0 99.2 25 A 2.6 2.6 0 1 0 94 25 Z', color: 'fill', clipped: false },
+      { d: 'M 101 31 A 1.7 1.7 0 1 0 104.4 31 A 1.7 1.7 0 1 0 101 31 Z', color: 'fill', clipped: false, opacity: 0.7 },
+    ],
+    eyeX: 58,
+    eyeY: 60,
+    tilt: 3,
+    topY: 22,
+  },
+] as const;
+
+export interface BakiOriginShapeDef {
+  /** Nombre corto de la etapa 1 (origen/ingrediente). */
+  stage1Label: string;
+  /** Path SVG 100% flat del cuerpo pequeño en viewBox 0 0 120 120. */
+  path: string;
+  /** Detalle tonal principal recortado dentro del cuerpo (ej. hendidura de grano de café, brillo de crema…). */
+  glazePath?: string;
+  /** Detalles planos opcionales (chispitas de bolita de dona, hoyitos de quesito, puntico de maíz…). */
+  details?: readonly BakiAccentPiece[];
+  /** Posición óptica del centro de los ojos. */
+  eyeX: number;
+  eyeY: number;
+  eyeScale?: number;
+  tilt: number;
+  topY: number;
+}
+
+/**
+ * Etapa 1 (origen tierno) de cada uno de los 10 Baki — 100% flat, sin trazos, misma identidad y ojos Baki:
+ * Tinto nace como un Grano de café, Arepa como un granito de Maíz, Dona como una Bolita de dona,
+ * Pandebono como un Quesito, Ponqué como un Cacao, Cupcake como un Merenguito de crema,
+ * Galleta como una Chispita de masa, Croissant como un grano de Trigo, Torta como un Bizcochito
+ * y Empanada como una Bolita de masa.
+ */
+export const BAKI_ORIGIN_SHAPES: Record<BakiShapeId, BakiOriginShapeDef> = {
+  tinto: {
+    stage1Label: 'Grano',
+    // Grano de café gordito y tierno con su hendidura curva icónica en tono (se transforma luego en pocillo de Tinto!)
+    path: 'M 60 22 C 84 22 96 40 96 62 C 96 84 84 100 60 100 C 36 100 24 84 24 62 C 24 40 36 22 60 22 Z',
+    details: [
+      // Hendidura orgánica en S suave arriba y abajo, dejando el centro despejado para los ojos icónicos
+      { d: 'M 57 22 C 61 30 62 37 59 44 C 57 46 54 45 55 41 C 57 36 56 30 53 23 Z', color: 'tone', clipped: true },
+      { d: 'M 61 78 C 63 85 62 92 58 100 L 53 99 C 57 92 58 86 56 80 C 56 77 60 76 61 78 Z', color: 'tone', clipped: true },
+    ],
+    eyeX: 60,
+    eyeY: 61,
+    eyeScale: 1.05,
+    tilt: -8,
+    topY: 22,
+  },
+  chocoramo: {
+    stage1Label: 'Cacao',
+    // Fruto/bombón gordito de cacao con franja superior tonal (se transforma luego en Ponqué!)
+    path: 'M 60 24 C 82 24 95 39 95 62 C 95 84 82 98 60 98 C 38 98 25 84 25 62 C 25 39 38 24 60 24 Z',
+    glazePath: 'M 22 22 H 98 V 42 C 82 47 38 47 22 42 Z',
+    details: [
+      { d: 'M 57.5 24 H 62.5 V 38 C 62.5 40 57.5 40 57.5 38 Z', color: 'fill', clipped: true, opacity: 0.35 },
+    ],
+    eyeX: 60,
+    eyeY: 65,
+    eyeScale: 1.05,
+    tilt: -4,
+    topY: 24,
+  },
+  empanada: {
+    stage1Label: 'Masa',
+    // Bolita gordita de masa de maíz lista para doblarse (se transforma luego en Empanada!)
+    path: 'M 60 28 C 85 28 99 42 99 64 C 99 86 85 98 60 98 C 35 98 21 86 21 64 C 21 42 35 28 60 28 Z',
+    glazePath: 'M 20 81 C 38 87 82 87 100 81 V 100 H 20 Z',
+    details: [
+      { d: 'M 33 41 A 4.2 4.2 0 1 0 41.4 41 A 4.2 4.2 0 1 0 33 41 Z', color: 'tone', clipped: true, opacity: 0.7 },
+      { d: 'M 79 42 A 3.6 3.6 0 1 0 86.2 42 A 3.6 3.6 0 1 0 79 42 Z', color: 'tone', clipped: true, opacity: 0.6 },
+    ],
+    eyeX: 60,
+    eyeY: 63,
+    eyeScale: 1.06,
+    tilt: -3,
+    topY: 28,
+  },
+  arepa: {
+    stage1Label: 'Maíz',
+    // Granito gordito y tierno de maíz con su base estrecha icónica (se transforma luego en Arepa!)
+    path: 'M 60 24 C 84 24 96 36 94 58 C 92 78 78 98 60 98 C 42 98 28 78 26 58 C 24 36 36 24 60 24 Z',
+    glazePath: 'M 34 80 C 44 76 76 76 86 80 L 74 100 H 46 Z',
+    details: [
+      { d: 'M 52 86 C 55 83 65 83 68 86 C 67 93 64 97 60 97 C 56 97 53 93 52 86 Z', color: '#FFE066', clipped: true, opacity: 0.85 },
+    ],
+    eyeX: 60,
+    eyeY: 56,
+    eyeScale: 1.06,
+    tilt: 4,
+    topY: 24,
+  },
+  cupcake: {
+    stage1Label: 'Crema',
+    // Copito tierno de crema/merengue con puntica rizada arriba (se transforma luego en Cupcake!)
+    path: 'M 60 20 C 66 20 69 26 67 31 C 83 35 96 51 96 71 C 96 89 83 98 60 98 C 37 98 24 89 24 71 C 24 51 37 35 53 31 C 54 24 56 20 60 20 Z',
+    glazePath: 'M 22 76 C 36 83 84 83 98 76 V 100 H 22 Z',
+    eyeX: 60,
+    eyeY: 63,
+    eyeScale: 1.06,
+    tilt: -3,
+    topY: 20,
+  },
+  pandebono: {
+    stage1Label: 'Quesito',
+    // Cubito gordito y suave de queso fresco (se transforma luego en Pandebono!)
+    path: 'M 34 28 H 86 C 94 28 96 32 96 42 V 82 C 96 92 92 96 84 96 H 36 C 28 96 24 92 24 82 V 42 C 24 32 26 28 34 28 Z',
+    details: [
+      { d: 'M 34 40 A 4.8 4.8 0 1 0 43.6 40 A 4.8 4.8 0 1 0 34 40 Z', color: 'tone', clipped: true, opacity: 0.75 },
+      { d: 'M 77 42 A 3.8 3.8 0 1 0 84.6 42 A 3.8 3.8 0 1 0 77 42 Z', color: 'tone', clipped: true, opacity: 0.7 },
+      { d: 'M 76 82 A 4.5 4.5 0 1 0 85 82 A 4.5 4.5 0 1 0 76 82 Z', color: 'tone', clipped: true, opacity: 0.65 },
+    ],
+    eyeX: 60,
+    eyeY: 63,
+    eyeScale: 1.05,
+    tilt: 3,
+    topY: 28,
+  },
+  croissant: {
+    stage1Label: 'Trigo',
+    // Granito tierno de trigo/hojaldre con pliegue suave arriba (se transforma luego en Croissant!)
+    path: 'M 60 22 C 80 24 93 42 93 64 C 93 84 79 98 60 98 C 41 98 27 84 27 64 C 27 42 40 24 60 22 Z',
+    glazePath: 'M 25 46 C 40 38 80 38 95 46 L 92 34 C 76 26 44 26 28 34 Z',
+    eyeX: 60,
+    eyeY: 64,
+    eyeScale: 1.05,
+    tilt: -7,
+    topY: 22,
+  },
+  torta: {
+    stage1Label: 'Bizcocho',
+    // Petit-four / bizcochito cúbico tierno con capa de crema arriba (se transforma luego en Torta!)
+    path: 'M 30 34 C 30 27 36 25 60 25 C 84 25 90 27 90 34 L 91 84 C 91 93 85 97 60 97 C 35 97 29 93 29 84 Z',
+    glazePath: 'M 26 23 H 94 V 42 C 82 47 72 41 60 45 C 48 49 38 42 26 45 Z M 26 80 H 94 V 87 H 26 Z',
+    eyeX: 60,
+    eyeY: 63,
+    eyeScale: 1.04,
+    tilt: -2,
+    topY: 25,
+  },
+  dona: {
+    stage1Label: 'Bolita',
+    // Bolita de dona gordita (donut hole) sin hueco todavía, con 3 chispitas alegres (se transforma luego en Dona!)
+    path: 'M 60 25 C 84 25 97 40 97 62 C 97 84 84 98 60 98 C 36 98 23 84 23 62 C 23 40 36 25 60 25 Z',
+    glazePath: 'M 21 23 H 99 V 50 C 88 55 77 48 66 53 C 54 58 43 49 33 54 C 27 56 23 54 21 52 Z',
+    details: [
+      { d: 'M 36 37 L 43 34 C 44.5 33.4 45.6 36.1 44.1 36.7 L 37.1 39.7 C 35.6 40.3 34.5 37.6 36 37 Z', color: '#FFCA3A', clipped: true },
+      { d: 'M 75 35 L 82 39 C 83.4 39.8 81.9 42.4 80.5 41.6 L 73.5 37.6 C 72.1 36.8 73.6 34.2 75 35 Z', color: '#FF7AA8', clipped: true },
+      { d: 'M 56 31 L 63 31 C 64.6 31 64.6 34 63 34 L 56 34 C 54.4 34 54.4 31 56 31 Z', color: '#7CEBFF', clipped: true },
+    ],
+    eyeX: 60,
+    eyeY: 68,
+    eyeScale: 1.04,
+    tilt: -3,
+    topY: 25,
+  },
+  galleta: {
+    stage1Label: 'Chispita',
+    // Gota/chispita tierna de masa de galleta con 2 chispas (se transforma luego en Galleta con mordida!)
+    path: 'M 60 21 C 66 28 94 48 94 69 C 94 87 80 98 60 98 C 40 98 26 87 26 69 C 26 48 54 28 60 21 Z',
+    details: [
+      { d: 'M 37 76 A 4.4 4.4 0 1 0 45.8 76 A 4.4 4.4 0 1 0 37 76 Z', color: 'tone', clipped: true },
+      { d: 'M 76 74 A 4.8 4.8 0 1 0 85.6 74 A 4.8 4.8 0 1 0 76 74 Z', color: 'tone', clipped: true },
+    ],
+    eyeX: 60,
+    eyeY: 64,
+    eyeScale: 1.04,
+    tilt: 3,
+    topY: 21,
+  },
+};
+
+export function resolveBakiOriginShape(id?: string): BakiOriginShapeDef {
+  const shape = resolveBakiShape(id);
+  return BAKI_ORIGIN_SHAPES[shape.id];
+}
+
+export function resolveBakiShape(id?: string): BakiShapeDef {
+  if (!id) return BAKI_SHAPES[0]!;
+  if (id === 'bunuelo') return BAKI_SHAPES.find((s) => s.id === 'dona')!;
+  if (id === 'almojabana') return BAKI_SHAPES.find((s) => s.id === 'cupcake')!;
+  if (id === 'oblea') return BAKI_SHAPES.find((s) => s.id === 'galleta')!;
+  if (id === 'palito') return BAKI_SHAPES.find((s) => s.id === 'torta')!;
+  return BAKI_SHAPES.find((s) => s.id === id) ?? BAKI_SHAPES[0]!;
+}
+
+export function resolveBakiColor(hexOrId?: string): BakiColorDef {
+  if (!hexOrId) return BAKI_COLORS[0]!;
+  const q = hexOrId.trim().toLowerCase();
+  const byId = BAKI_COLORS.find((c) => c.id === q);
+  if (byId) return byId;
+  const byHex = BAKI_COLORS.find((c) => c.fill.toLowerCase() === q || c.tone.toLowerCase() === q);
+  if (byHex) return byHex;
+  if (q === '#20222d' || q === '#232536') return BAKI_COLORS[0]!;
+  if (q === '#4a3429' || q === '#563221' || q === '#5b3624' || q === '#4e3122') return BAKI_COLORS[1]!;
+  if (q === '#f09a14') return BAKI_COLORS[3]!;
+  if (q === '#7559ff') return BAKI_COLORS[5]!;
+  if (q === '#f2efe9' || q === '#eae6dd') return BAKI_COLORS[9]!;
+  return {
+    id: 'custom',
+    label: 'Tuyo',
+    fill: hexOrId,
+    tone: hexOrId,
+    eye: '#FFFFFF',
+    visorGlow: '#7CEBFF',
+  };
+}

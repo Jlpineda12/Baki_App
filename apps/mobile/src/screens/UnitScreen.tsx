@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import {
   buildUnitQuiz,
   getUnit,
@@ -22,20 +22,22 @@ import { Text } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
 import { useGame, type UnitQuizResult } from '../context/GameContext';
 import { OptionButton } from '../components/MultipleChoice';
-import { PressableScale, Reveal } from '../components/motion';
+import { QuizRunner, type QuizItem } from '../components/QuizRunner';
+import { AnimatedBar, PressableScale, Reveal } from '../components/motion';
 import { RecorderPanel, type RecorderOutput } from '../components/RecorderPanel';
 import { Badge, Body, Button, Card, Eyebrow, Muted, ProgressBar, ScreenHeader, Title, ui } from '../components/ui';
 import { playSfx } from '../services/sfx';
-import { Pet3D } from '../components/Pet3D';
+import { BakiBuddy } from '../components/BakiBuddy';
 import { SCENE_META, unitSceneTheme } from '../game/unitScenes';
-import { speakEnglishPhrase, speakSequence, stopSpeaking } from '../services/speech';
-import { THEME, TYPE } from '../theme/colors';
+import { speakSequence, stopSpeaking } from '../services/speech';
+import { sayEnglish } from '../services/neuralTts';
+import { FONTS, PASTEL, RADIUS, THEME, TYPE } from '../theme/colors';
 import { ListeningScreen } from './ListeningScreen';
 import { ReadingScreen } from './ReadingScreen';
 import { SpeakingScreen } from './SpeakingScreen';
 import { WritingScreen } from './WritingScreen';
 
-const STEP_META: Record<UnitStep, { label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = {
+const STEP_META: Record<UnitStep, { label: string; icon: string; color: string }> = {
   vocab: { label: 'Vocabulario', icon: 'book', color: '#007AFF' },
   grammar: { label: 'Gramática', icon: 'construct', color: '#7B5CFF' },
   functions: { label: 'Situaciones', icon: 'chatbubbles', color: '#0EA5A0' },
@@ -56,8 +58,8 @@ function nextStepOf(step: UnitStep): UnitStep | null {
 function Speaker({ text }: { text: string }) {
   const { locale } = useAppState();
   return (
-    <PressableScale onPress={() => speakEnglishPhrase(text, locale)} hapticKind="light" style={styles.speaker}>
-      <Ionicons name="volume-high" size={16} color={THEME.blue} />
+    <PressableScale onPress={() => sayEnglish(text, locale)} hapticKind="light" style={styles.speaker}>
+      <FlatIcon name="volume" size={16} color={THEME.violet} />
     </PressableScale>
   );
 }
@@ -90,71 +92,112 @@ function Question({
           onPress={() => onPick(i)}
         />
       ))}
-      {answered && q.why ? <Muted>💡 {q.why}</Muted> : null}
+      {answered && q.why ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <FlatIcon name="bulb" size={15} color={THEME.goldBright} />
+          <Muted style={{ flex: 1 }}>{q.why}</Muted>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 /* ------------------------------ Vocabulario ------------------------------ */
 
-function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
+/** Tarjetas de vocabulario de una en una: palabra, sonido, significado y ejemplo, sin scroll infinito. */
+function WordCards({ unit, onSeenAll }: { unit: Unit; onSeenAll: () => void }) {
   const showEs = spanishSupport(unit);
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [i, setI] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [seenAll, setSeenAll] = useState(false);
+  const total = unit.vocab.length;
+  const v = unit.vocab[Math.min(i, total - 1)];
+  if (!v) return null;
+  const go = (n: number) => {
+    const target = Math.max(0, Math.min(total - 1, n));
+    setI(target);
+    setRevealed(false);
+    if (target === total - 1 && !seenAll) {
+      setSeenAll(true);
+      onSeenAll();
+    }
+  };
+  return (
+    <View style={{ gap: 12 }}>
+      {/* Flashcard visual limpia de vocabulario */}
+      <View style={styles.flashcard}>
+        <View style={ui.rowBetween}>
+          <Badge label={`Palabra ${i + 1} de ${total}`} color="#1B6EF3" bg="#FFFFFF" icon="book" />
+          <Text style={styles.meta}>{showEs ? 'Escucha y repite' : 'Listen and repeat'}</Text>
+        </View>
+        <ProgressBar value={(i + 1) / total} color="#1B6EF3" height={7} />
+
+        <View style={styles.wordCenter}>
+          <Text style={styles.termBig}>{v.term}</Text>
+          <View style={styles.posRow}>
+            <View style={styles.posChip}>
+              <Text style={styles.posChipText}>{v.pos}</Text>
+            </View>
+            {v.ipa ? <Text style={styles.ipaText}>{v.ipa}</Text> : null}
+            <Speaker text={v.term} />
+          </View>
+        </View>
+
+        <View style={styles.defCard}>
+          <Text style={styles.defText}>{v.def}</Text>
+          {showEs || revealed ? (
+            <View style={styles.esPill}>
+              <Text style={styles.esPillLabel}>Significado</Text>
+              <Text style={styles.esPillValue}>{v.es}</Text>
+            </View>
+          ) : (
+            <Pressable onPress={() => setRevealed(true)} style={styles.revealBtn}>
+              <FlatIcon name="eye" size={14} color="#6D4AFF" />
+              <Text style={styles.link}>Ver significado en español</Text>
+            </Pressable>
+          )}
+        </View>
+
+        <View style={styles.exampleBubble}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.exampleLabel}>En una frase</Text>
+            <Text style={styles.exampleText}>“{v.ex}”</Text>
+          </View>
+          <Speaker text={v.ex} />
+        </View>
+
+        <View style={ui.row}>
+          <Button label="Anterior" icon="chevron-back" small variant="secondary" disabled={i === 0} onPress={() => go(i - 1)} />
+          <View style={{ flex: 1 }}>
+            <Button
+              label={i === total - 1 ? 'Practicar' : 'Siguiente'}
+              icon={i === total - 1 ? 'flash' : 'chevron-forward'}
+              small
+              onPress={() => (i === total - 1 ? onSeenAll() : go(i + 1))}
+            />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
   // Una pregunta de significado por palabra, de 4 palabras distintas.
   const check = useMemo(
     () => seededShuffle(unitQuestionBank(unit).filter((q) => /^(¿Qué significa|Which word matches)/.test(q.q)), unit.id).slice(0, 4),
     [unit]
   );
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const allAnswered = Object.keys(answers).length === check.length;
+  const [reviewOpen, setReviewOpen] = useState(done);
+  const [finished, setFinished] = useState(false);
   return (
     <View style={{ gap: 12 }}>
-      <Card tone="blue">
-        <Eyebrow icon="school" color={THEME.blue}>Teoría · paso 1</Eyebrow>
-        <Body>
-          {showEs
-            ? 'Lee cada palabra, escúchala y repítela en voz alta. Fíjate en el ejemplo: así se usa de verdad.'
-            : 'Read each word, listen to it and repeat it out loud. Pay attention to the example sentence.'}
-        </Body>
-      </Card>
-      {unit.vocab.map((v, i) => (
-        <Reveal key={v.term} index={Math.min(i, 8)}>
-          <Card style={{ gap: 6 }}>
-            <View style={ui.rowBetween}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.term}>{v.term}</Text>
-                <Text style={styles.meta}>
-                  {v.pos}
-                  {v.ipa ? `  ·  ${v.ipa}` : ''}
-                </Text>
-              </View>
-              <Speaker text={v.term} />
-            </View>
-            {showEs || revealed[v.term] ? (
-              <Text style={styles.es}>🇪🇸 {v.es}</Text>
-            ) : (
-              <Pressable onPress={() => setRevealed((r) => ({ ...r, [v.term]: true }))}>
-                <Text style={styles.link}>Ver traducción</Text>
-              </Pressable>
-            )}
-            <Body>{v.def}</Body>
-            <View style={styles.example}>
-              <Text style={styles.exampleText}>“{v.ex}”</Text>
-              <Speaker text={v.ex} />
-            </View>
-          </Card>
-        </Reveal>
-      ))}
-      <Card style={{ gap: 14 }}>
-        <Eyebrow icon="flash">Repaso rápido</Eyebrow>
-        {check.map((q, i) => (
-          <Question key={q.q} q={q} index={i} picked={answers[i]} onPick={(opt) => setAnswers((a) => ({ ...a, [i]: opt }))} />
-        ))}
-      </Card>
+      <WordCards unit={unit} onSeenAll={() => setReviewOpen(true)} />
+      {reviewOpen ? <QuizRunner title="Repaso rápido" items={check} onComplete={() => setFinished(true)} /> : null}
       <Button
-        label={done ? 'Ir a la gramática' : 'Ya lo entendí → Gramática'}
+        label={done ? 'Ir a la gramática' : 'Continuar → Gramática'}
         icon="arrow-forward"
-        disabled={!allAnswered && !done}
+        disabled={!finished && !done}
         onPress={onDone}
       />
     </View>
@@ -163,76 +206,117 @@ function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; don
 
 /* ------------------------------- Gramática ------------------------------- */
 
-function GrammarStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
-  const g = unit.grammar;
-  const items = g.practice.slice(0, 4);
-  const [picked, setPicked] = useState<Record<number, string>>({});
-  const allAnswered = Object.keys(picked).length === items.length;
-  const correct = items.filter((it, i) => picked[i] === it.a).length;
+/** Divide una fórmula gramatical en fichas visuales por bloques (`+`, `→`, `=`, `/`). */
+function FormulaBlocks({ row }: { row: string }) {
+  const parts = row.split(/(\s+\+\s+|\s+→\s+|\s+=\s+)/).filter(Boolean);
+  const BLOCK_TONES = [PASTEL.violet, PASTEL.mint, PASTEL.peach, PASTEL.sky, PASTEL.butter];
+  let chipIdx = 0;
+
   return (
-    <View style={{ gap: 12 }}>
-      <Card tone="purple" style={{ gap: 8 }}>
-        <Eyebrow icon="school" color={THEME.violet}>Teoría · paso 2</Eyebrow>
-        <Title>{g.title}</Title>
-        {g.explain.map((p, i) => (
-          <Body key={i}>{p}</Body>
-        ))}
-      </Card>
-      <Card style={{ gap: 6 }}>
-        <Eyebrow icon="grid">Forma</Eyebrow>
-        {g.form.map((row) => (
-          <View key={row} style={styles.formRow}>
-            <Text style={styles.formText}>{row}</Text>
-          </View>
-        ))}
-      </Card>
-      <Card style={{ gap: 8 }}>
-        <Eyebrow icon="chatbubbles">Ejemplos</Eyebrow>
-        {g.examples.map((ex) => (
-          <View key={ex} style={styles.example}>
-            <Text style={styles.exampleText}>{ex}</Text>
-            <Speaker text={ex} />
-          </View>
-        ))}
-      </Card>
-      {g.watchOut ? (
-        <Card tone="coral" style={{ gap: 6 }}>
-          <Eyebrow icon="warning" color={THEME.red}>Ojo con este error</Eyebrow>
-          <Body>{g.watchOut}</Body>
-        </Card>
-      ) : null}
-      <Card style={{ gap: 14 }}>
-        <Eyebrow icon="pencil">Práctica guiada</Eyebrow>
-        {items.map((it, i) => {
-          const answered = picked[i] !== undefined;
+    <View style={styles.formulaWrap}>
+      {parts.map((part, i) => {
+        const trimmed = part.trim();
+        const isOp = trimmed === '+' || trimmed === '→' || trimmed === '=';
+        if (isOp) {
           return (
-            <View key={it.q} style={{ gap: 8 }}>
-              <Text style={styles.q}>
-                <Text style={{ color: THEME.ink3 }}>{i + 1}  </Text>
-                {it.q}
-              </Text>
-              <View style={ui.rowWrap}>
-                {it.opts.map((opt) => (
-                  <View key={opt} style={{ minWidth: 92, flexGrow: 1 }}>
-                    <OptionButton
-                      label={opt}
-                      disabled={answered}
-                      state={!answered ? 'idle' : opt === it.a ? (picked[i] === opt ? 'right' : 'reveal') : picked[i] === opt ? 'wrong' : 'idle'}
-                      onPress={() => setPicked((p) => ({ ...p, [i]: opt }))}
-                    />
-                  </View>
-                ))}
-              </View>
-              {answered && it.why ? <Muted>💡 {it.why}</Muted> : null}
+            <View key={i} style={styles.formulaOp}>
+              <Text style={styles.formulaOpText}>{trimmed}</Text>
             </View>
           );
-        })}
-        {allAnswered ? <Badge label={`${correct}/${items.length} correctas`} icon="checkmark-done" color={THEME.green} bg="#EDFAF3" /> : null}
-      </Card>
+        }
+        const bg = BLOCK_TONES[chipIdx++ % BLOCK_TONES.length]!;
+        return (
+          <View key={i} style={[styles.formulaChip, { backgroundColor: bg }]}>
+            <Text style={styles.formulaChipText}>{trimmed}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function GrammarStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
+  const g = unit.grammar;
+  const items = useMemo<QuizItem[]>(
+    () =>
+      g.practice.slice(0, 4).map((it) => ({
+        q: it.q,
+        opts: it.opts,
+        a: Math.max(0, it.opts.indexOf(it.a)),
+        why: it.why,
+      })),
+    [g]
+  );
+  const [finished, setFinished] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  return (
+    <View style={{ gap: 14 }}>
+      {/* Bloque visual didáctico de la regla */}
+      <View style={styles.grammarHero}>
+        <Text style={styles.grammarTitle}>{g.title}</Text>
+        <Text style={styles.grammarExplain}>{g.explain[0]}</Text>
+
+        {/* Fichas visuales de estructura (cómo se arma la frase) */}
+        <View style={styles.formulaCard}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <FlatIcon name="sparkle" size={14} color="#6D4AFF" />
+            <Text style={styles.formulaTitle}>Cómo se arma</Text>
+          </View>
+          <View style={{ gap: 8 }}>
+            {g.form.map((row) => (
+              <FormulaBlocks key={row} row={row} />
+            ))}
+          </View>
+        </View>
+
+        {/* Ejemplos vivos tocables */}
+        <View style={{ gap: 8 }}>
+          <Text style={styles.formulaTitle}>Escúchalo en acción</Text>
+          {g.examples.slice(0, showMore ? undefined : 3).map((ex) => (
+            <View key={ex} style={styles.grammarExampleRow}>
+              <View style={styles.grammarAccentBar} />
+              <Text style={styles.exampleText}>{ex}</Text>
+              <Speaker text={ex} />
+            </View>
+          ))}
+        </View>
+
+        {/* Tip visual "Ojo con esto" siempre claro y escaneable */}
+        {g.watchOut ? (
+          <View style={styles.watchOut}>
+            <View style={styles.watchOutIcon}>
+              <FlatIcon name="alert" size={16} color={THEME.red} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.watchOutTitle}>Ojo con esto</Text>
+              <Text style={styles.watchOutText}>{g.watchOut}</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {showMore ? (
+          <View style={{ gap: 8 }}>
+            {g.explain.slice(1).map((p, i) => (
+              <View key={i} style={styles.extraNoteBox}>
+                <FlatIcon name="bulb" size={15} color={THEME.goldBright} />
+                <Text style={[TYPE.callout, { flex: 1 }]}>{p}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {g.explain.length > 1 || g.examples.length > 3 ? (
+          <Pressable onPress={() => setShowMore((m) => !m)} style={{ alignSelf: 'flex-start' }}>
+            <Text style={styles.link}>{showMore ? 'Ver menos detalles' : 'Ver explicación completa'}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <QuizRunner title="Practica la regla" icon="pencil" color="#6D4AFF" items={items} compactOptions onComplete={() => setFinished(true)} />
       <Button
         label={done ? 'Ir a las situaciones' : 'Continuar → Situaciones'}
         icon="arrow-forward"
-        disabled={!allAnswered && !done}
+        disabled={!finished && !done}
         onPress={onDone}
       />
     </View>
@@ -246,7 +330,6 @@ function LessonCard({ unit, lesson, onAnswered }: { unit: Unit; lesson: UnitLess
   const profile = LISTENING_PROFILES[unit.level];
   const [playing, setPlaying] = useState(false);
   const [showScript, setShowScript] = useState(profile.transcript === 'always');
-  const [answers, setAnswers] = useState<Record<number, number>>({});
   const [said, setSaid] = useState<RecorderOutput | null>(null);
   const speakers = useMemo(() => [...new Set(lesson.dialogue.map(([who]) => who))], [lesson]);
 
@@ -288,7 +371,12 @@ function LessonCard({ unit, lesson, onAnswered }: { unit: Unit; lesson: UnitLess
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.phraseEn}>{ph.en}</Text>
               <Text style={styles.phraseEs}>{ph.es}</Text>
-              {ph.note ? <Muted>💡 {ph.note}</Muted> : null}
+              {ph.note ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <FlatIcon name="bulb" size={14} color={THEME.goldBright} />
+          <Muted style={{ flex: 1 }}>{ph.note}</Muted>
+        </View>
+      ) : null}
             </View>
             <Speaker text={ph.en} />
           </View>
@@ -312,22 +400,7 @@ function LessonCard({ unit, lesson, onAnswered }: { unit: Unit; lesson: UnitLess
         )}
       </Card>
 
-      <Card style={{ gap: 14 }}>
-        <Eyebrow icon="checkmark-circle">¿Qué dirías?</Eyebrow>
-        {lesson.practice.map((q, i) => (
-          <Question
-            key={q.q}
-            q={q}
-            index={i}
-            picked={answers[i]}
-            onPick={(opt) => {
-              const next = { ...answers, [i]: opt };
-              setAnswers(next);
-              if (Object.keys(next).length === lesson.practice.length) onAnswered();
-            }}
-          />
-        ))}
-      </Card>
+      <QuizRunner title="¿Qué dirías?" icon="checkmark-circle" color="#0EA5A0" items={lesson.practice} onComplete={() => onAnswered()} />
 
       <Card tone="coral" style={{ gap: 8 }}>
         <Eyebrow icon="mic" color={THEME.red}>Ahora tú</Eyebrow>
@@ -364,7 +437,7 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
               style={[styles.railItem, i === idx && { borderColor: '#0EA5A0', backgroundColor: '#FFFFFF' }]}
             >
               <View style={[styles.railIcon, { backgroundColor: answered[i] ? THEME.green : '#0EA5A0' }]}>
-                {answered[i] ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : <Text style={styles.railNum}>{i + 1}</Text>}
+                {answered[i] ? <FlatIcon name="check" size={14} color="#FFFFFF" /> : <Text style={styles.railNum}>{i + 1}</Text>}
               </View>
               <Text style={[styles.railLabel, i === idx && { color: THEME.ink }]} numberOfLines={1}>
                 {l.titleEs}
@@ -417,7 +490,7 @@ function SkillStep({
           <Badge label={LISTENING_PROFILES[unit.level].labelEs} icon="speedometer-outline" color={THEME.violet} bg="#F3EEFF" />
         ) : null}
         {step === 'speaking' || step === 'writing' ? (
-          <Muted>Usa el vocabulario, la gramática y las expresiones de la isla. Este paso da la 3.ª estrella ⭐</Muted>
+          <Muted>Usa el vocabulario, la gramática y las expresiones de la isla para ganar la 3.ª estrella.</Muted>
         ) : null}
       </Card>
       {step === 'reading' ? <ReadingScreen passageId={id} embedded /> : null}
@@ -443,9 +516,10 @@ function QuizStep({ unit }: { unit: Unit }) {
   const [picked, setPicked] = useState<number | undefined>(undefined);
   const [correct, setCorrect] = useState(0);
   const [result, setResult] = useState<(UnitQuizResult & { score: number }) | null>(null);
-  const q = quiz[idx]!;
+  const q = quiz[Math.min(idx, quiz.length - 1)];
 
   const next = () => {
+    if (!q) return;
     const nowCorrect = correct + (picked === q.a ? 1 : 0);
     if (idx + 1 < quiz.length) {
       setCorrect(nowCorrect);
@@ -464,12 +538,14 @@ function QuizStep({ unit }: { unit: Unit }) {
     const nextUnit = unitsForLevel(unit.level).find((u) => u.n === unit.n + 1);
     return (
       <Card tone={result.passed ? 'gold' : 'coral'} style={{ gap: 12, alignItems: 'center' }}>
-        <Text style={{ fontSize: 44 }}>{result.passed ? '🏝️' : '🌊'}</Text>
+        <View style={{ width: 64, height: 64, borderRadius: 24, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+          <FlatIcon name={result.passed ? 'island' : 'compass'} size={34} color={result.passed ? THEME.green : THEME.red} />
+        </View>
         <Title>{result.passed ? (result.conquered ? '¡Isla conquistada!' : '¡Quiz aprobado!') : 'Casi lo logras'}</Title>
         <Text style={styles.bigScore}>{result.score}%</Text>
         <View style={ui.row}>
           {[1, 2, 3].map((s) => (
-            <Ionicons key={s} name={s <= result.stars ? 'star' : 'star-outline'} size={34} color={THEME.gold} />
+            <FlatIcon key={s} name="star" size={32} color={s <= result.stars ? THEME.goldBright : THEME.border} />
           ))}
         </View>
         {result.bonusCoins ? <Badge label={`+${result.bonusCoins} monedas de bonificación`} icon="cash" color={THEME.gold} bg="#FFFFFF" /> : null}
@@ -482,7 +558,7 @@ function QuizStep({ unit }: { unit: Unit }) {
         </Muted>
         {result.passed && nextUnit ? (
           <View style={styles.tomorrow}>
-            <Ionicons name="moon" size={18} color={THEME.violet} />
+            <FlatIcon name="moon" size={18} color={THEME.violet} />
             <Text style={[TYPE.callout, { flex: 1 }]}>
               Mañana se abre la isla {nextUnit.n}: “{nextUnit.title}”. Una isla por día para que lo aprendido se quede contigo.
             </Text>
@@ -507,6 +583,8 @@ function QuizStep({ unit }: { unit: Unit }) {
     );
   }
 
+  if (!q) return <Muted>Este quiz aún no tiene preguntas.</Muted>;
+
   return (
     <Card style={{ gap: 14 }}>
       <View style={ui.rowBetween}>
@@ -515,7 +593,7 @@ function QuizStep({ unit }: { unit: Unit }) {
         </Eyebrow>
         <Text style={styles.meta}>Aprobado con {QUIZ_PASS}%</Text>
       </View>
-      <ProgressBar value={idx / quiz.length} color={THEME.gold} />
+      <ProgressBar value={idx / quiz.length} color={THEME.goldBright} />
       <Question key={`${attempt}-${idx}`} q={q} picked={picked} onPick={setPicked} />
       <Button label={idx + 1 < quiz.length ? 'Siguiente' : 'Ver resultado'} icon="arrow-forward" disabled={picked === undefined} onPress={next} />
     </Card>
@@ -550,31 +628,65 @@ export function UnitScreen({ unitId }: { unitId: string }) {
     setStep(nextStep);
   };
 
+  const stepIdx = Math.max(0, UNIT_STEPS.indexOf(step));
+  const stepProgress = (stepIdx + (done.includes(step) ? 1 : 0.35)) / UNIT_STEPS.length;
+
   return (
     <View style={ui.screen}>
-      <ScreenHeader
-        title={`${unit.emoji} ${unit.title}`}
-        subtitle={`Isla ${unit.n} · ${unit.level} · ${unit.titleEs}`}
-        onBack={goBack}
-        icon="map"
-        gradient="lesson"
-      />
+      {/* Cabecera de enfoque a pantalla completa estilo Duolingo (Cerrar + Barra de progreso + Paso) */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <PressableScale
+          onPress={goBack}
+          accessibilityLabel="Salir de la isla"
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: THEME.surface,
+            borderWidth: 1,
+            borderColor: THEME.hairline,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <FlatIcon name="close" size={18} color={THEME.ink} />
+        </PressableScale>
+        <View style={{ flex: 1 }}>
+          <AnimatedBar value={stepProgress} colors={['#22B07D', '#22B07D']} height={11} track="#E7E5EE" />
+        </View>
+        <Text style={{ fontSize: 13, fontWeight: '800', color: THEME.ink2 }}>
+          {stepIdx + 1}/{UNIT_STEPS.length}
+        </Text>
+      </View>
 
-      {/* La isla temática en 3D con la mascota actuando el tema */}
-      <View style={styles.islandStage}>
-        <Pet3D
+      {/* Cabecera flat con Baki acompañando la unidad (cero 3D, cero emojis) */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 14,
+          backgroundColor: '#EFE8FF',
+          borderRadius: 26,
+          padding: 16,
+        }}
+      >
+        <BakiBuddy
           config={pet}
           mood={sceneMeta.action === 'eat' ? 'eating' : sceneMeta.action === 'hug' ? 'love' : 'happy'}
           stage={petStage.stage}
-          growth={petStage.progress}
-          size={300}
-          aspectRatio={0.62}
-          scenario={{ theme: sceneTheme, action: sceneMeta.action, npc: sceneMeta.npc }}
+          state="idle"
+          size={84}
+          showVoiceDots={false}
           onTap={petThePet}
-          backgroundColor="#DDF3FF"
         />
-        <View style={styles.islandBubble}>
-          <Text style={styles.islandBubbleText}>{sceneMeta.bubbleEn}</Text>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={TYPE.title2}>{unit.title}</Text>
+          <Text style={TYPE.footnote}>
+            Isla {unit.n} · {unit.level} · {unit.titleEs}
+          </Text>
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, alignSelf: 'flex-start', marginTop: 2 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: THEME.ink }}>{sceneMeta.bubbleEn}</Text>
+          </View>
         </View>
       </View>
 
@@ -583,13 +695,13 @@ export function UnitScreen({ unitId }: { unitId: string }) {
           <Eyebrow icon="flag">En esta isla aprenderás a…</Eyebrow>
           <View style={ui.row}>
             {[1, 2, 3].map((s) => (
-              <Ionicons key={s} name={s <= stars ? 'star' : 'star-outline'} size={18} color={THEME.gold} />
+              <FlatIcon key={s} name="star" size={18} color={s <= stars ? THEME.goldBright : THEME.border} />
             ))}
           </View>
         </View>
         {unit.goals.map((g) => (
           <View key={g} style={styles.goalRow}>
-            <Ionicons name="checkmark-circle" size={16} color={THEME.green} />
+            <FlatIcon name="check-circle" size={16} color={THEME.green} />
             <Text style={[TYPE.callout, { flex: 1 }]}>{g}</Text>
           </View>
         ))}
@@ -620,7 +732,7 @@ export function UnitScreen({ unitId }: { unitId: string }) {
               ]}
             >
               <View style={[styles.railIcon, { backgroundColor: isDone ? THEME.green : unlocked ? STEP_META[s].color : THEME.ink3 }]}>
-                <Ionicons name={isDone ? 'checkmark' : unlocked ? STEP_META[s].icon : 'lock-closed'} size={14} color="#FFFFFF" />
+                <FlatIcon name={isDone ? 'check' : unlocked ? resolveFlatIcon(STEP_META[s].icon) : 'lock'} size={14} color="#FFFFFF" />
               </View>
               <Text style={[styles.railLabel, active && { color: THEME.ink }]} numberOfLines={1}>
                 {STEP_META[s].label}
@@ -642,19 +754,213 @@ export function UnitScreen({ unitId }: { unitId: string }) {
 }
 
 const styles = StyleSheet.create({
-  speaker: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#EAF3FF',
+  flashcard: {
+    backgroundColor: PASTEL.sky,
+    borderRadius: 28,
+    padding: 18,
+    gap: 14,
+  },
+  wordCenter: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    gap: 8,
+  },
+  posRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  posChip: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  posChipText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    color: '#1B6EF3',
+  },
+  ipaText: {
+    fontFamily: FONTS.semi,
+    fontSize: 13.5,
+    color: THEME.ink2,
+  },
+  defCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 14,
+    gap: 10,
+  },
+  defText: {
+    fontFamily: FONTS.semi,
+    fontSize: 15.5,
+    lineHeight: 22,
+    color: THEME.ink,
+  },
+  esPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: PASTEL.violet,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  esPillLabel: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11.5,
+    color: '#6D4AFF',
+  },
+  esPillValue: {
+    flex: 1,
+    fontFamily: FONTS.extraBold,
+    fontSize: 15,
+    color: THEME.ink,
+  },
+  revealBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+  },
+  exampleBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 14,
+  },
+  exampleLabel: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11,
+    color: THEME.ink3,
+  },
+  grammarHero: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
+    padding: 18,
+    gap: 14,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
+  },
+  grammarTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 22,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
+  grammarExplain: {
+    fontFamily: FONTS.semi,
+    fontSize: 15,
+    lineHeight: 22,
+    color: THEME.ink2,
+  },
+  formulaCard: {
+    backgroundColor: THEME.bg,
+    borderRadius: 22,
+    padding: 14,
+    gap: 10,
+  },
+  formulaTitle: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12.5,
+    color: '#6D4AFF',
+  },
+  formulaWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
+  formulaChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 12,
+  },
+  formulaChipText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 13.5,
+    color: THEME.ink,
+  },
+  formulaOp: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  q: { fontSize: 16, fontWeight: '700', color: THEME.ink, lineHeight: 22 },
-  term: { fontSize: 22, fontWeight: '800', color: THEME.ink, letterSpacing: -0.4 },
-  meta: { fontSize: 12, fontWeight: '600', color: THEME.ink3 },
-  es: { fontSize: 15, fontWeight: '700', color: THEME.violet },
-  link: { fontSize: 13, fontWeight: '800', color: THEME.blue },
+  formulaOpText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 13,
+    color: '#6D4AFF',
+  },
+  grammarExampleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: THEME.bg,
+    borderRadius: 18,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  grammarAccentBar: {
+    width: 4,
+    height: 24,
+    borderRadius: 2,
+    backgroundColor: '#6D4AFF',
+  },
+  watchOut: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'flex-start',
+    backgroundColor: PASTEL.peach,
+    borderRadius: 18,
+    padding: 13,
+  },
+  watchOutIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  watchOutTitle: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12.5,
+    color: THEME.red,
+  },
+  watchOutText: {
+    fontFamily: FONTS.semi,
+    fontSize: 14,
+    lineHeight: 20,
+    color: THEME.ink,
+  },
+  extraNoteBox: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'flex-start',
+    backgroundColor: PASTEL.butter,
+    borderRadius: 16,
+    padding: 12,
+  },
+  speaker: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: PASTEL.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  q: { fontFamily: FONTS.bold, fontSize: 16, fontWeight: '700', color: THEME.ink, lineHeight: 22 },
+  term: { fontFamily: FONTS.displayBold, fontSize: 22, fontWeight: '700', color: THEME.ink },
+  termBig: { fontFamily: FONTS.displayBold, fontSize: 32, fontWeight: '700', color: THEME.ink, textAlign: 'center' },
+  meta: { fontFamily: FONTS.bold, fontSize: 12, fontWeight: '700', color: THEME.ink3 },
+  es: { fontFamily: FONTS.extraBold, fontSize: 15, fontWeight: '800', color: '#6D4AFF' },
+  link: { fontFamily: FONTS.extraBold, fontSize: 13.5, fontWeight: '800', color: '#6D4AFF' },
   example: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -729,7 +1035,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 16,
     borderTopRightRadius: 4,
   },
-  bubbleWho: { fontSize: 11, fontWeight: '900', color: '#0EA5A0', textTransform: 'uppercase', letterSpacing: 0.5 },
+  bubbleWho: { fontSize: 11, fontWeight: '900', color: '#0B7470', textTransform: 'uppercase', letterSpacing: 0.5 },
   bubbleText: { fontSize: 15, lineHeight: 21, color: THEME.ink },
   tomorrow: {
     flexDirection: 'row',

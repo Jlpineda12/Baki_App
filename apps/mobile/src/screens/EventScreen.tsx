@@ -11,7 +11,7 @@ import { ShareButton } from '../components/ShareCard';
 import { Button, ScreenHeader } from '../components/ui';
 import { eventMissions, eventTimeLeft, type EventWord } from '../game/events';
 import { findFurniture } from '../game/pet';
-import { speakEnglishPhrase } from '../services/speech';
+import { sayEnglish } from '../services/neuralTts';
 import { THEME, TYPE } from '../theme/colors';
 
 /** Evento semanal: banner, misiones, palabras con mini-quiz y premio exclusivo. */
@@ -107,12 +107,12 @@ function WordCard({ word, learned, others }: { word: EventWord; learned: boolean
         <Text style={styles.term}>{word.term}</Text>
         {learned ? <Glyph name="check" size={24} /> : null}
         <View style={{ flex: 1 }} />
-        <PressableScale onPress={() => speakEnglishPhrase(word.term, locale)} hapticKind="select">
+        <PressableScale onPress={() => sayEnglish(word.term, locale)} hapticKind="select">
           <Glyph name="headphones" size={30} />
         </PressableScale>
       </View>
       <Text style={TYPE.body}>{word.definitionEn}</Text>
-      <PressableScale onPress={() => speakEnglishPhrase(word.example, locale)} style={styles.example}>
+      <PressableScale onPress={() => sayEnglish(word.example, locale)} style={styles.example}>
         <Text style={styles.exampleText}>“{word.example}”</Text>
       </PressableScale>
       {learned ? (

@@ -1,37 +1,36 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
+import { displayPetName } from '../game/pet';
 import { SHADOW, THEME, TYPE } from '../theme/colors';
+import { BakiBuddy } from './BakiBuddy';
+import { FlatIcon } from './FlatIcons';
 import { PressableScale } from './motion';
-import { Pet3D } from './Pet3D';
 
 const PET_MESSAGES_ES = [
-  '¡Eso hace cosquillas! Recuerda: con pronombres decimos "put it off".',
-  'Cada segundo que hablas en inglés hace brillar mi orbe de voz.',
-  'Cambia UK/US arriba y verás cómo cambio de sombrero y de acento.',
+  'Recuerda: con pronombres decimos "put it off".',
+  'Cada segundo que hablas en inglés activa tus dots de voz.',
+  'Cambia entre US y UK en Ajustes para practicar ambos acentos.',
 ];
 
-/** Mascota de la Ruta guiada: tu compañero con boina (UK) o gorra (US). */
+/** Compañero Baki de la ruta guiada: flat, limpio y reactivo al toque y la voz. */
 export function PipMascot3D() {
   const { locale, pipMessage, setPipMessage, pipIsSpeaking, speakWithPip, lesson } = useAppState();
-  const { pet, mood, stats, petThePet, petStage } = useGame();
+  const { pet, mood, petThePet } = useGame();
   const [count, setCount] = useState(0);
   const isUK = locale === 'en-GB';
+  const name = displayPetName(pet.name);
 
   return (
     <View style={styles.wrapper}>
       <View style={styles.card}>
-        <Pet3D
-          config={{ ...pet, accessory: isUK ? 'beret' : 'cap' }}
+        <BakiBuddy
+          config={pet}
           mood={mood}
-          stage={petStage.stage}
-          growth={petStage.progress}
-          energy={stats.energy / 100}
-          speaking={pipIsSpeaking}
-          size={140}
+          state={pipIsSpeaking ? 'speaking' : 'idle'}
+          size={92}
           onTap={() => {
             petThePet();
             setPipMessage(PET_MESSAGES_ES[count % PET_MESSAGES_ES.length]!);
@@ -41,9 +40,9 @@ export function PipMascot3D() {
         <PressableScale onPress={() => speakWithPip(lesson.publicContent.anatomy.modelSentence)} style={styles.bubble}>
           <View style={styles.bubbleHeader}>
             <Text style={styles.name}>
-              {pet.name} · {isUK ? 'London' : 'New York'}
+              {name} · {isUK ? 'London' : 'New York'}
             </Text>
-            <Ionicons name="volume-high" size={14} color={THEME.blue} />
+            <FlatIcon name="volume" size={15} color={THEME.violet} />
           </View>
           <Text style={styles.message}>{pipMessage}</Text>
         </PressableScale>
@@ -53,18 +52,20 @@ export function PipMascot3D() {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 4 },
+  wrapper: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: THEME.surface,
-    borderRadius: 26,
-    padding: 12,
-    gap: 6,
+    borderRadius: 24,
+    padding: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: THEME.hairline,
     ...SHADOW.card,
   },
-  bubble: { flex: 1, backgroundColor: THEME.fill, borderRadius: 18, padding: 12, gap: 6 },
+  bubble: { flex: 1, backgroundColor: THEME.fill, borderRadius: 16, padding: 12, gap: 6 },
   bubbleHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  name: { fontSize: 12, fontWeight: '600', color: THEME.ink2 },
+  name: { fontSize: 12, fontWeight: '700', color: THEME.ink2 },
   message: { ...TYPE.callout, fontWeight: '500' },
 });

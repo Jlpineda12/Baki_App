@@ -1,6 +1,6 @@
 # Revisión de islas generadas con IA (Gemini)
 
-Generadas: **8** · aprobadas: **0**. Este contenido NO aparece en la app hasta que se aprueba. Para aprobar, dile a Claude qué islas aprobar (o "todas"), o ejecuta `node packages/shared/scripts/review-islands.mjs approve --all`.
+Generadas: **8** · aprobadas: **0**. Este contenido NO aparece en la app hasta que se aprueba. Para aprobar islas, ejecuta `node packages/shared/scripts/review-islands.mjs approve --all` (o pasa los IDs específicos).
 
 Qué revisar: que el inglés sea natural y correcto, que las respuestas del listening sean las correctas, que los errores de Spanglish sean reales y que el vocabulario corresponda al nivel.
 

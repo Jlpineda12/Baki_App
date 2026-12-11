@@ -1,16 +1,17 @@
 {
   "expo": {
-    "name": "LingoPulse",
-    "slug": "lingopulse",
+    "name": "Baki",
+    "slug": "baki",
+    "scheme": "baki",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.joses.lingopulse",
+      "bundleIdentifier": "com.baki.app",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "LingoPulse usa el micrófono solo cuando tocas grabar, para escuchar tu inglés y corregir tu pronunciación.",
+        "NSMicrophoneUsageDescription": "Baki usa el micrófono solo cuando tocas grabar, para escuchar tu inglés y corregir tu pronunciación.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
@@ -68,13 +69,13 @@
       }
     },
     "android": {
-      "package": "com.joses.lingopulse",
+      "package": "com.baki.app",
       "permissions": [
         "RECORD_AUDIO"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#7FDBF8"
+        "backgroundColor": "#6D4AFF"
       },
       "versionCode": 1,
       "blockedPermissions": [
@@ -91,13 +92,13 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "LingoPulse usa el micrófono para grabar tu voz y corregir tu pronunciación en inglés.",
+          "microphonePermission": "Baki usa el micrófono para grabar tu voz y corregir tu pronunciación en inglés.",
           "enableBackgroundPlayback": false
         }
       ],
       "./plugins/withoutPushEntitlement"
     ],
-    "description": "Aprende inglés con islas diarias, un compañero 3D que crece contigo y corrección de pronunciación con IA.",
-    "primaryColor": "#007AFF"
+    "description": "Aprende inglés con Baki, tu compañero interactivo, sesiones de 5 minutos y corrección de pronunciación con IA.",
+    "primaryColor": "#6D4AFF"
   }
 }

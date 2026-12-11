@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
 import { AiThinking } from '../components/AiThinking';
-import { Ionicons } from '@expo/vector-icons';
+import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import {
   alignWords,
   analyzeSpeechFluency,
@@ -24,7 +24,7 @@ import { Badge, Button, Card, Chip, Eyebrow, ScreenHeader, ui, type IconName } f
 import { playAudioUrl } from '../hooks/useSpeechCapture';
 import { getCoachFeedback } from '../services/coach';
 import { applyReview } from '../services/transcribe';
-import { speakEnglishPhrase } from '../services/speech';
+import { sayEnglish } from '../services/neuralTts';
 import { THEME, TYPE } from '../theme/colors';
 
 type Mode = 'topic' | 'readaloud';
@@ -66,7 +66,7 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
   const [reviewing, setReviewing] = useState(false);
   const attemptRef = useRef(0);
 
-  const say = (t: string) => speakEnglishPhrase(t, locale);
+  const say = (t: string) => sayEnglish(t, locale);
   const fluency = useMemo(
     () => (recording && !recording.typed ? analyzeSpeechFluency(transcript || '', recording.metrics) : null),
     [recording, transcript]
@@ -91,19 +91,25 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
   };
 
   const analyze = async () => {
-    if (!recording) return;
+    if (!recording || loading) return;
     setLoading(true);
-    const fb = await getCoachFeedback({
-      skill: 'speaking',
-      level: topic.level,
-      promptEn: question,
-      text: transcript.trim(),
-      targetWords: topic.targetWords,
-      minWords: Math.round(topic.suggestedSeconds * 1.2),
-      // Solo hay métricas acústicas reales si se grabó con el micrófono.
-      audio: recording.typed ? undefined : recording.metrics,
-      pronunciation: recording.typed ? null : recording.pronunciation,
-    });
+    let fb: CoachFeedback;
+    try {
+      fb = await getCoachFeedback({
+        skill: 'speaking',
+        level: topic.level,
+        promptEn: question,
+        text: transcript.trim(),
+        targetWords: topic.targetWords,
+        minWords: Math.round(topic.suggestedSeconds * 1.2),
+        // Solo hay métricas acústicas reales si se grabó con el micrófono.
+        audio: recording.typed ? undefined : recording.metrics,
+        pronunciation: recording.typed ? null : recording.pronunciation,
+      });
+    } catch {
+      setLoading(false);
+      return;
+    }
     setFeedback(fb);
     setLoading(false);
     completeActivity({
@@ -286,7 +292,7 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
 function Metric({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   return (
     <View style={styles.metric}>
-      <Ionicons name={icon} size={16} color={THEME.ink2} />
+      <FlatIcon name={resolveFlatIcon(icon)} size={16} color={THEME.ink2} />
       <Text style={styles.metricValue}>{value}</Text>
       <Text style={styles.metricLabel}>{label}</Text>
     </View>
@@ -308,7 +314,7 @@ function ReadAloudPractice() {
   const [noTranscript, setNoTranscript] = useState(false);
   const [attempts, setAttempts] = useState<number[]>([]);
   const [rewarded, setRewarded] = useState(false);
-  const sentence = sentences[idx % sentences.length]!;
+  const sentence = sentences.length ? sentences[idx % sentences.length]! : 'I practise English a little every day.';
 
   const onResult = (out: RecorderOutput) => {
     const attempt = ++attemptRef.current;
@@ -350,13 +356,13 @@ function ReadAloudPractice() {
           </Eyebrow>
           <Text style={styles.sentence}>{sentence}</Text>
           <View style={ui.row}>
-            <Button label="Escuchar" icon="volume-high" small variant="blue" onPress={() => speakEnglishPhrase(sentence, locale)} />
+            <Button label="Escuchar" icon="volume-high" small variant="blue" onPress={() => sayEnglish(sentence, locale)} />
             <Button
               label="Lento"
               icon="speedometer-outline"
               small
               variant="secondary"
-              onPress={() => speakEnglishPhrase(sentence, locale, { rate: 0.7 })}
+              onPress={() => sayEnglish(sentence, locale, { slow: true })}
             />
           </View>
           <Text style={TYPE.footnote}>Escucha el modelo y léela en voz alta. Comparo palabra por palabra lo que se entendió.</Text>

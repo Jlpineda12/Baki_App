@@ -1640,19 +1640,36 @@ export interface DailyDrop {
  */
 const CEFR_ORDER: PracticeLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
-/** Ítems útiles para un nivel: los generales + los de ese nivel y los adyacentes (±1). */
+/**
+ * Nivel efectivo de un ítem. Los ítems del catálogo original no traen nivel: son de nivel
+ * intermedio (B1), así que no deben aparecerle a un A1 ni a un C2.
+ */
+export function dailyItemLevel(item: DailyItem): PracticeLevel {
+  return item.level ?? 'B1';
+}
+
+/** Mínimo de ítems de un nivel en una categoría para no repetir el mismo cada pocos días. */
+const MIN_POOL = 4;
+
+/**
+ * Ítems de una categoría para un nivel: primero SOLO los de ese nivel. Si hay muy pocos, se
+ * completa con el nivel vecino más cercano (primero el inferior, más fácil). A1–A2 nunca reciben
+ * B1+ y B1+ nunca reciben A1–A2 (traen explicaciones en otro idioma).
+ * Devuelve [] si el nivel no tiene contenido suficiente en esa categoría.
+ */
 function poolForLevel(category: DailyCategory, level?: PracticeLevel): DailyItem[] {
   const all = getItemsByCategory(category);
   if (!level) return all.filter((item) => !item.level);
+  const at = (l: PracticeLevel) => all.filter((item) => dailyItemLevel(item) === l);
+  const pool = at(level);
+  if (pool.length >= MIN_POOL) return pool;
   const i = CEFR_ORDER.indexOf(level);
-  const near = new Set(CEFR_ORDER.slice(Math.max(0, i - 1), i + 2));
-  // B1+: la app va en inglés, así que no se mezclan ítems A1–A2 (traen explicaciones en español).
-  if (uiLanguageFor(level) === 'en') {
-    near.delete('A1');
-    near.delete('A2');
+  const sameBand = (l: PracticeLevel | undefined): l is PracticeLevel => !!l && uiLanguageFor(l) === uiLanguageFor(level);
+  for (const neighbour of [CEFR_ORDER[i - 1], CEFR_ORDER[i + 1]]) {
+    if (sameBand(neighbour)) pool.push(...at(neighbour));
+    if (pool.length >= MIN_POOL) break;
   }
-  const pool = all.filter((item) => !item.level || near.has(item.level));
-  return pool.length ? pool : all;
+  return pool.length >= 2 ? pool : [];
 }
 
 /** Todos los ítems útiles para un nivel (todas las categorías), para minijuegos y repasos. */
@@ -1662,13 +1679,24 @@ export function getItemsForLevel(level?: PracticeLevel): DailyItem[] {
 
 export function getDailyDrop(dateKey: string = localDateKey(), level?: PracticeLevel): DailyDrop {
   const day = dayNumberFromKey(dateKey);
+  const chosen = new Set<string>();
+  const pick = (pool: DailyItem[], seed: string, idx: number): DailyItem | null => {
+    const free = pool.filter((it) => !chosen.has(it.id));
+    if (!free.length) return null;
+    const item = free[(day + (hashString(seed) % free.length) + idx) % free.length]!;
+    chosen.add(item.id);
+    return item;
+  };
+  // Si una categoría no tiene contenido del nivel (p. ej. slang en A1), su casilla se llena con
+  // vocabulario o verbos del MISMO nivel: nunca con palabras de un nivel que no corresponde.
+  const backup = [...poolForLevel('vocabulary', level), ...poolForLevel('verb', level)];
   const items = DAILY_CATEGORIES.map((category, idx) => {
     const pool = poolForLevel(category, level);
-    const offset = hashString(category) % pool.length;
-    return pool[(day + offset + idx) % pool.length]!;
-  });
-  const featured = items[day % items.length]!;
-  return { dateKey, featured, items };
+    return pick(pool, category, idx) ?? pick(backup, `backup-${category}`, idx);
+  }).filter((it): it is DailyItem => !!it);
+  const safe = items.length ? items : [getItemsByCategory('vocabulary')[0]!];
+  const featured = safe[day % safe.length]!;
+  return { dateKey, featured, items: safe };
 }
 
 export function findDailyItem(id: string): DailyItem | undefined {
