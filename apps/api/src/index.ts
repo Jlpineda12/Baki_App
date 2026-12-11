@@ -1,4 +1,10 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { timingSafeEqual } from 'node:crypto';
 import {
   B1_MODULE_1_SYLLABUS_OVERVIEW,
   getSeededLessonByLocale,
@@ -24,9 +30,6 @@ import {
   RateLimiter,
   readJsonBody,
 } from './http.js';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { assessPronunciation, isAzureSpeechEnabled } from './services/azurePronunciation.js';
 import { isAzureTtsEnabled, synthesizeSpeech } from './services/azureTts.js';
 import { fastTranscribe, isFastSttEnabled } from './services/fastStt.js';
@@ -134,6 +137,82 @@ async function saveLastAudio(original: Buffer, mimeType: string, wav: Buffer): P
   }
 }
 
+const __here = dirname(fileURLToPath(import.meta.url));
+const PWA_DIR = resolve(process.env.PWA_DIST_DIR || join(__here, '../../mobile/dist'));
+const PWA_INDEX = join(PWA_DIR, 'index.html');
+
+const STATIC_MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.riv': 'application/octet-stream',
+  '.wasm': 'application/wasm',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+};
+
+function schoolCodeMatches(given: unknown, expected: string): boolean {
+  if (typeof given !== 'string') return false;
+  const a = Buffer.from(given.trim().toLowerCase());
+  const b = Buffer.from(expected.trim().toLowerCase());
+  return a.length > 0 && a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Sirve la PWA de Baki (`apps/mobile/dist`) en el mismo dominio HTTPS que la API (cero CORS, un solo deploy). */
+async function tryServePwa(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || pathname.startsWith('/api/')) return false;
+  if (!existsSync(PWA_INDEX)) return false;
+
+  const cleanPath = decodeURIComponent(pathname).replace(/^\/+/, '');
+  let target = cleanPath ? resolve(PWA_DIR, cleanPath) : PWA_INDEX;
+  // Evita directory traversal fuera de PWA_DIR
+  if (target !== PWA_DIR && !target.startsWith(PWA_DIR + sep)) return false;
+
+  try {
+    const info = await stat(target);
+    if (info.isDirectory()) target = join(target, 'index.html');
+  } catch {
+    // Si tiene extensión explícita (ej. .js/.png) y no existe, responder 404 real; si es ruta SPA, servir index.html
+    if (extname(cleanPath)) return false;
+    target = PWA_INDEX;
+  }
+
+  try {
+    const body = await readFile(target);
+    const ext = extname(target).toLowerCase();
+    const isImmutable = target.includes(`${sep}_expo${sep}static${sep}`);
+    const cache =
+      ext === '.html' || target.endsWith(`${sep}sw.js`) || target.endsWith(`${sep}manifest.json`)
+        ? 'no-cache, must-revalidate'
+        : isImmutable
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=86400';
+    res.writeHead(200, {
+      'Content-Type': STATIC_MIME[ext] ?? 'application/octet-stream',
+      'Cache-Control': cache,
+      'Content-Length': body.length,
+    });
+    if (req.method === 'HEAD') res.end();
+    else res.end(body);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const schoolVerifyLimiter = new RateLimiter(15);
+
 const server = createServer(async (req, res) => {
   try {
     setCorsHeaders(res);
@@ -145,6 +224,11 @@ const server = createServer(async (req, res) => {
 
     const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
 
+    // 0. Si la petición NO es /api/* y existe la PWA compilada, servir Baki en el mismo origen HTTPS
+    if (!url.pathname.startsWith('/api/')) {
+      if (await tryServePwa(req, res, url.pathname)) return;
+    }
+
     // 1. Health check
     if (req.method === 'GET' && url.pathname === '/api/health') {
       sendJson(res, 200, {
@@ -152,6 +236,44 @@ const server = createServer(async (req, res) => {
         service: 'baki-api',
         version: '1.0.0',
         timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    // 1B. Acceso privado por código del colegio (público y con límite estricto por IP)
+    if (req.method === 'GET' && url.pathname === '/api/school/status') {
+      const code = process.env.SCHOOL_ACCESS_CODE?.trim() ?? '';
+      sendJson(res, 200, {
+        required: code.length > 0,
+        schoolName: process.env.SCHOOL_NAME?.trim() || '',
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/school/verify') {
+      if (!schoolVerifyLimiter.allow(`school:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const expected = process.env.SCHOOL_ACCESS_CODE?.trim() ?? '';
+      if (!expected) {
+        sendJson(res, 200, {
+          ok: true,
+          schoolName: process.env.SCHOOL_NAME?.trim() || '',
+          appKey: process.env.APP_ACCESS_KEY?.trim() || '',
+        });
+        return;
+      }
+      const body = await readJsonBody<{ code?: string }>(req);
+      if (!schoolCodeMatches(body.code, expected)) {
+        sendJson(res, 403, { ok: false, error: 'Código incorrecto. Pídeselo a tu profesor.' });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        schoolName: process.env.SCHOOL_NAME?.trim() || '',
+        appKey: process.env.APP_ACCESS_KEY?.trim() || '',
       });
       return;
     }

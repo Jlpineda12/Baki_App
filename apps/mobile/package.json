@@ -8,6 +8,7 @@
     "web": "expo start --web",
     "ios": "expo start --ios",
     "android": "expo start --android",
+    "build:pwa": "EXPO_PUBLIC_API_URL= EXPO_PUBLIC_APP_KEY= expo export --platform web && node scripts/prepare-pwa.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

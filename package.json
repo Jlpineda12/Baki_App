@@ -13,6 +13,7 @@
     "dev:web": "npm --workspace=@lingopulse/mobile run web",
     "dev:ios": "npm --workspace=@lingopulse/mobile run ios",
     "dev:android": "npm --workspace=@lingopulse/mobile run android",
+    "build:pwa": "npm --workspace=@lingopulse/mobile run build:pwa",
     "typecheck": "npm --workspace=@lingopulse/shared run typecheck && npm --workspace=@lingopulse/api run typecheck && npm --workspace=@lingopulse/mobile run typecheck",
     "test": "npm --workspace=@lingopulse/shared run test && npm --workspace=@lingopulse/api run test"
   },

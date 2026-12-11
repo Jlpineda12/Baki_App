@@ -3,6 +3,7 @@ import { Animated, Modal, Platform, Pressable, StyleSheet, View } from 'react-na
 import { Text } from '../i18n';
 import { useGame, type TabId } from '../context/GameContext';
 import { playSfx } from '../services/sfx';
+import { usePwaInstall } from '../services/pwaInstall';
 import { accent } from '@lingopulse/shared';
 import { displayPetName, levelFromXp } from '../game/pet';
 import { FONTS, PASTEL, RADIUS, SHADOW, THEME } from '../theme/colors';
@@ -51,6 +52,8 @@ export function TopBar() {
   const { progress, currentAccount, pet, petStage, setTab, streakView, openScreen, replayTutorial, logout } = useGame();
   const [showStreakPopover, setShowStreakPopover] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const pwa = usePwaInstall();
   const slideX = useRef(new Animated.Value(-300)).current;
   const activeToday = streakView.activeToday;
   const petName = displayPetName(pet.name);
@@ -243,6 +246,31 @@ export function TopBar() {
                 label="Privacidad"
                 onPress={() => runAndClose(() => openScreen({ name: 'privacy' }))}
               />
+              {pwa.visible ? (
+                <DrawerRow
+                  icon="sparkle"
+                  iconBg={PASTEL.peach}
+                  iconColor={accent.coral.solid}
+                  label="Instalar en tu celular"
+                  sub={pwa.canNativePrompt ? 'Agregar ícono Baki sin tienda' : 'Cómo guardarla en pantalla de inicio'}
+                  onPress={() => {
+                    if (pwa.canNativePrompt) {
+                      void pwa.install();
+                    } else {
+                      setShowInstallHelp((v) => !v);
+                    }
+                  }}
+                />
+              ) : null}
+              {showInstallHelp ? (
+                <View style={styles.installHelpBox}>
+                  <Text style={styles.installHelpText}>
+                    {pwa.isIos
+                      ? 'En Safari: toca el botón Compartir abajo y elige “Agregar a pantalla de inicio”. Queda con el ícono de Baki y no vence nunca.'
+                      : 'En Chrome: abre el menú (⋮) arriba a la derecha y toca “Instalar aplicación” o “Agregar a pantalla principal”.'}
+                  </Text>
+                </View>
+              ) : null}
             </View>
 
             {currentAccount ? (
@@ -782,6 +810,19 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.fill,
     paddingVertical: 12,
     borderRadius: RADIUS.pill,
+  },
+  installHelpBox: {
+    backgroundColor: PASTEL.peach,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 2,
+  },
+  installHelpText: {
+    fontFamily: FONTS.semi,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: THEME.ink,
   },
   drawerLogoutText: {
     fontFamily: FONTS.bold,

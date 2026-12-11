@@ -1,5 +1,5 @@
 import type { SupportedLocale } from '@lingopulse/shared';
-import { apiHeaders, getApiBaseUrl } from './config';
+import { apiHeaders, getApiBaseUrl, getRuntimeAppKey } from './config';
 import { getUiLanguage } from '../i18n';
 import type { ServerTranscript } from './transcribe';
 
@@ -168,7 +168,7 @@ export function openLiveAssessment(opts: {
         JSON.stringify({
           type: 'start',
           // El WebSocket del navegador no admite cabeceras: la clave de la app va en el primer mensaje.
-          appKey: process.env.EXPO_PUBLIC_APP_KEY ?? '',
+          appKey: getRuntimeAppKey(),
           language: opts.locale,
           referenceText: opts.referenceText ?? '',
           sampleRate: LIVE_SAMPLE_RATE,

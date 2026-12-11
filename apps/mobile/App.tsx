@@ -35,6 +35,8 @@ import { StreakCelebration } from './src/components/FireStreakCard';
 import { scheduleReminders } from './src/services/reminders';
 import { preloadSfx } from './src/services/sfx';
 import { AuthScreen } from './src/screens/AuthScreen';
+import { SchoolGateScreen } from './src/screens/SchoolGateScreen';
+import { checkSchoolAccess, type SchoolGateState } from './src/services/schoolAccess';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { DailyScreen } from './src/screens/DailyScreen';
 import { PracticeHubScreen } from './src/screens/PracticeHubScreen';
@@ -211,6 +213,12 @@ function ScreenTransition({
 function Shell() {
   const { ready, currentAccount, progress, pet, streakView, syncNavigation, screen } = useGame();
   const [splashDone, setSplashDone] = useState(false);
+  const [schoolGate, setSchoolGate] = useState<SchoolGateState>({
+    checking: true,
+    required: false,
+    unlocked: false,
+    schoolName: '',
+  });
   const [fontsLoaded, fontError] = useFonts({
     Fredoka_600SemiBold,
     Fredoka_700Bold,
@@ -219,7 +227,18 @@ function Shell() {
     Nunito_700Bold,
     Nunito_800ExtraBold,
   });
-  const appReady = ready && (fontsLoaded || Boolean(fontError));
+
+  useEffect(() => {
+    let alive = true;
+    void checkSchoolAccess().then((res) => {
+      if (alive) setSchoolGate({ checking: false, ...res });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const appReady = ready && !schoolGate.checking && (fontsLoaded || Boolean(fontError));
 
   // A1–A2: la app explica en español. B1 en adelante: toda la app en inglés.
   // El registro y el test de ubicación van en español (aún no se conoce el nivel real).
@@ -252,6 +271,26 @@ function Shell() {
       <>
         <StatusBar barStyle="light-content" backgroundColor="#6D4AFF" />
         <SplashScreen ready={appReady} petSpecies={pet.species} onFinish={() => setSplashDone(true)} />
+      </>
+    );
+  }
+
+  if (schoolGate.required && !schoolGate.unlocked) {
+    return (
+      <>
+        <StatusBar barStyle="dark-content" backgroundColor={THEME.bg} />
+        <ErrorBoundary variant="screen" name="acceso">
+          <SchoolGateScreen
+            schoolName={schoolGate.schoolName}
+            onUnlocked={(name) =>
+              setSchoolGate((prev) => ({
+                ...prev,
+                unlocked: true,
+                schoolName: name || prev.schoolName,
+              }))
+            }
+          />
+        </ErrorBoundary>
       </>
     );
   }
