@@ -285,6 +285,9 @@ export function TopBar() {
                 <Text style={styles.drawerLogoutText}>Cambiar de perfil</Text>
               </PressableScale>
             ) : null}
+            <Text style={{ textAlign: 'center', fontSize: 12, fontWeight: '700', color: THEME.ink3, marginTop: 6 }}>
+              Baki · Hecho por 186
+            </Text>
           </Animated.View>
           <Pressable style={{ flex: 1 }} onPress={closeMenu} />
         </View>

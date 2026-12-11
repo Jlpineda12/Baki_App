@@ -1,0 +1,22 @@
+{
+  "name": "baki-video-studio",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:ios": "remotion render src/index.ts BakiInstallTutorial ../landing/public/videos/instalar-iphone.mp4 --props='{\"platform\":\"ios\"}' --crf=20 --pixel-format=yuv420p",
+    "render:android": "remotion render src/index.ts BakiInstallTutorial ../landing/public/videos/instalar-android.mp4 --props='{\"platform\":\"android\"}' --crf=20 --pixel-format=yuv420p",
+    "render:all": "npm run render:ios && npm run render:android"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.286",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.286",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.2"
+  }
+}

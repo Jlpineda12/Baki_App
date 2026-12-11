@@ -9,6 +9,7 @@
 !.env.example
 docs
 landing
+video-studio
 supabase
 *.html
 apps/mobile/dist
