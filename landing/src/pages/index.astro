@@ -759,8 +759,9 @@ const compareRows = [
   const evoSlider = document.getElementById('evo-slider');
   const evoPacifier = document.getElementById('evo-pacifier');
   const evoCap = document.getElementById('evo-cap');
-  const evoGlasses = document.getElementById('evo-glasses');
   const evoCrown = document.getElementById('evo-crown');
+  const evoCrownTop = document.getElementById('evo-crown-top');
+  const evoMugEyes = document.getElementById('evo-mug-eyes');
   const evoSteam = document.getElementById('evo-steam');
   const evoHalo = document.getElementById('evo-halo');
 
@@ -791,9 +792,11 @@ const compareRows = [
 
     if (evoPacifier) evoPacifier.style.display = id === 1 ? 'inline' : 'none';
     if (evoCap) evoCap.style.display = id === 2 ? 'inline' : 'none';
-    if (evoGlasses) evoGlasses.style.display = id === 3 ? 'inline' : 'none';
     if (evoCrown) evoCrown.style.display = id === 4 ? 'inline' : 'none';
-    if (evoSteam) evoSteam.setAttribute('opacity', id >= 3 ? '0.62' : '0');
+    if (evoCrownTop) evoCrownTop.style.display = id === 4 ? 'inline' : 'none';
+    if (evoMugEyes) evoMugEyes.setAttribute('transform', id === 4 ? 'translate(0, -5.5)' : '');
+    // Vapor solo en Adulto (forma clásica normal); sin vapor en Bebé, Joven con gorra ni Leyenda con corona
+    if (evoSteam) evoSteam.setAttribute('opacity', id === 3 ? '0.62' : '0');
     if (evoHalo) evoHalo.style.opacity = id === 4 ? '1' : '0';
 
     if (withSound) playSoftPop(480 + id * 95);

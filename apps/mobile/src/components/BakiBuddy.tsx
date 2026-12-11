@@ -434,6 +434,32 @@ export function canUseAccessories(stage?: PetStage): boolean {
  * - Etapa 4 (`teen`): Joven en tamaño completo — ¡Accesorios desbloqueados!
  * - Etapa 5 (`adult`): Maestro/Barista con destellos dorados.
  */
+/** Ajuste geométrico de la barba sabia monocromática adaptado a cada silueta Baki. */
+const BEARD_ADAPT: Record<BakiShapeId, { scale: number; eyeLift: number; offsetY: number }> = {
+  chocoramo: { scale: 0.96, eyeLift: 5.5, offsetY: 0.5 },
+  tinto:     { scale: 0.90, eyeLift: 5.5, offsetY: 0.5 },
+  empanada:  { scale: 0.92, eyeLift: 6.5, offsetY: 0.0 },
+  arepa:     { scale: 0.96, eyeLift: 5.5, offsetY: 0.5 },
+  dona:      { scale: 0.80, eyeLift: 1.5, offsetY: 0.5 },
+  pandebono: { scale: 0.94, eyeLift: 5.5, offsetY: 0.5 },
+  cupcake:   { scale: 0.82, eyeLift: 0.5, offsetY: 1.5 },
+  croissant: { scale: 0.86, eyeLift: 2.5, offsetY: 0.0 },
+  torta:     { scale: 0.88, eyeLift: 4.5, offsetY: 0.5 },
+  galleta:   { scale: 0.94, eyeLift: 4.5, offsetY: 0.5 },
+};
+
+/** Mezcla el color del personaje hacia blanco para crear un tinte monocromático suave visible sobre cuerpo y fondo blanco. */
+function softMonochromeTint(hex: string, light?: boolean): string {
+  if (light) return '#D8D2C6';
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return '#EAE4DC';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * 0.78);
+  return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
+}
+
 const STAGE_VISUAL: Record<
   PetStage,
   {
@@ -668,10 +694,17 @@ export function BakiBuddy({
   const bodyTilt = useOrigin ? origin.tilt : shape.tilt;
 
   const clipId = `bakiClip-${shape.id}-${useOrigin ? 'o' : 'f'}-${palette.id}-${size}`;
+  const beardCfg = BEARD_ADAPT[shape.id] ?? { scale: 0.9, eyeLift: 5, offsetY: 0.5 };
+  const beardTint = softMonochromeTint(palette.fill, palette.light);
   const ex = useOrigin ? origin.eyeX : shape.eyeX;
   const baseEy = useOrigin ? origin.eyeY : shape.eyeY;
-  // En etapa con chupón subimos 3px los ojos para dar aire limpio al chupón debajo
-  const ey = stageMeta?.pacifier && state !== 'speaking' && !isSad ? baseEy - 3 : baseEy;
+  // Subimos ligeramente los ojos en etapa con chupón o barba sabia para dar aire limpio debajo
+  const ey =
+    stageMeta?.pacifier && state !== 'speaking' && !isSad
+      ? baseEy - 3
+      : wearsBeard && state !== 'speaking'
+        ? baseEy - beardCfg.eyeLift
+        : baseEy;
   const ty = useOrigin ? origin.topY : shape.topY;
   const es = (useOrigin ? origin.eyeScale ?? 1 : shape.eyeScale ?? 1) * (stageMeta?.eyeBoost ?? 1);
   const ew = 8.4 * es;
@@ -899,17 +932,23 @@ export function BakiBuddy({
               ) : null}
             </G>
 
-            {/* Barba sabia 100% monocromática en etapa Leyenda / Maestro (`adult`) */}
+            {/* Barba sabia 100% monocromática adaptada a cada personaje en etapa Leyenda (`adult`) */}
             {wearsBeard && state !== 'speaking' ? (
-              <G transform={`translate(${gazeX} 0)`}>
+              <G
+                transform={`translate(${ex + gazeX} ${ey + 13.5 * beardCfg.scale + beardCfg.offsetY}) scale(${beardCfg.scale})`}
+              >
                 <Path
-                  d={`M ${ex - 19} ${ey + 11} C ${ex - 19} ${ey + 8} ${ex - 13} ${ey + 7} ${ex} ${ey + 7} C ${ex + 13} ${ey + 7} ${ex + 19} ${ey + 8} ${ex + 19} ${ey + 11} C ${ex + 19} ${ey + 23} ${ex + 11} ${ey + 35} ${ex} ${ey + 37} C ${ex - 11} ${ey + 35} ${ex - 19} ${ey + 23} ${ex - 19} ${ey + 11} Z`}
-                  fill={palette.eye}
+                  d="M -22 1.2 C -22 -2.2 -12.5 -3.6 0 -3.6 C 12.5 -3.6 22 -2.2 22 1.2 C 22 9.5 18 15.8 12.5 19 C 9.4 23.6 4.9 26.2 0 26.2 C -4.9 26.2 -9.4 23.6 -12.5 19 C -18 15.8 -22 9.5 -22 1.2 Z"
+                  fill={beardTint}
                 />
                 <Path
-                  d={`M ${ex - 12} ${ey + 13} C ${ex - 8} ${ey + 16} ${ex - 3} ${ey + 16} ${ex} ${ey + 13} C ${ex + 3} ${ey + 16} ${ex + 8} ${ey + 16} ${ex + 12} ${ey + 13} C ${ex + 9} ${ey + 10.5} ${ex + 3.5} ${ey + 10.5} ${ex} ${ey + 12.2} C ${ex - 3.5} ${ey + 10.5} ${ex - 9} ${ey + 10.5} ${ex - 12} ${ey + 13} Z`}
-                  fill={palette.tone}
-                  opacity="0.32"
+                  d="M 0 -2.6 C -4.6 -5.8 -13.6 -5.8 -21.2 -1.8 C -23.6 -0.5 -23.8 2.6 -21.4 3.8 C -18 5.5 -10.8 4.6 -5.2 2.4 C -2.8 1.5 -1.1 0.8 0 0.2 C 1.1 0.8 2.8 1.5 5.2 2.4 C 10.8 4.6 18 5.5 21.4 3.8 C 23.8 2.6 23.6 -0.5 21.2 -1.8 C 13.6 -5.8 4.6 -5.8 0 -2.6 Z"
+                  fill="#FFFFFF"
+                  opacity={palette.light ? '0.45' : '0.62'}
+                />
+                <Path
+                  d="M -4.2 4.6 C -2.6 7.5 2.6 7.5 4.2 4.6 C 2.3 5.5 -2.3 5.5 -4.2 4.6 Z"
+                  fill={palette.fill}
                 />
               </G>
             ) : null}
