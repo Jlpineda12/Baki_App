@@ -10,6 +10,7 @@ import {
   findDailyItem,
   getDailyDrop,
   getItemsForLevel,
+  seededShuffle,
   type AlignmentResult,
   type DailyCategory,
   type PronunciationReport,
@@ -222,6 +223,14 @@ export function DailyScreen() {
             onToggleSave={() => toggleSavedWord(item.id)}
             quizAlreadyDone={done.includes(item.id)}
             onQuizAnswered={(correct) => awardDailyQuiz(item.id, correct)}
+            onNextPending={() => {
+              const next = drop.items.find((d) => d.id !== item.id && !done.includes(d.id));
+              if (next) {
+                setLibraryItem(null);
+                setSelectedId(next.id);
+              }
+            }}
+            hasNextPending={!libraryItem && drop.items.some((d) => d.id !== item.id && !done.includes(d.id))}
           />
         </>
       ) : (
@@ -240,34 +249,97 @@ export function DailyScreen() {
   );
 }
 
+const MAX_DAILY_SPEAK_ATTEMPTS = 3;
+
+/** Divide una frase en 4–7 fichas limpias para el reto "Construye la oración". */
+function buildSentenceTiles(sentence: string, seed: string): { target: string[]; shuffled: Array<{ id: number; text: string }> } {
+  const words = sentence.trim().replace(/\s+/g, ' ').split(' ').filter(Boolean);
+  const chunks: string[] = [];
+  if (words.length <= 7) {
+    chunks.push(...words);
+  } else {
+    // Agrupa de a 2 palabras para que siempre queden entre 4 y 7 fichas legibles en móvil y PC.
+    const step = Math.ceil(words.length / 6);
+    for (let k = 0; k < words.length; k += step) {
+      chunks.push(words.slice(k, k + step).join(' '));
+    }
+  }
+  const indexed = chunks.map((text, id) => ({ id, text }));
+  let shuffled = seededShuffle(indexed, seed);
+  // Evita que salga ya ordenado idéntico al original
+  if (shuffled.length > 1 && shuffled.every((t, idx) => t.id === idx)) {
+    shuffled = [...shuffled.slice(1), shuffled[0]!];
+  }
+  return { target: chunks, shuffled };
+}
+
 function DailyItemCard({
   item,
   saved,
   onToggleSave,
   quizAlreadyDone,
   onQuizAnswered,
+  onNextPending,
+  hasNextPending,
 }: {
   item: DailyItem;
   saved: boolean;
   onToggleSave: () => void;
   quizAlreadyDone: boolean;
   onQuizAnswered: (correct: boolean) => boolean;
+  onNextPending?: () => void;
+  hasNextPending?: boolean;
 }) {
   const { locale } = useAppState();
   const meta = DAILY_CATEGORY_META[item.category];
   const st = CATEGORY_STYLE[item.category];
+  // Reto 1 (completar) + Reto 2 (construir la oración)
+  const shuffledOpts = useMemo(() => seededShuffle(item.quiz.options, `dq-${item.id}`), [item]);
+  const builder = useMemo(
+    () => buildSentenceTiles(item.examples[0] ?? item.quiz.sentence.replace('___', item.quiz.answer), `db-${item.id}`),
+    [item]
+  );
+  const [quizPart, setQuizPart] = useState<1 | 2>(1);
   const [picked, setPicked] = useState<string | null>(null);
+  const [placedIds, setPlacedIds] = useState<number[]>([]);
+  const [builderStatus, setBuilderStatus] = useState<'idle' | 'right' | 'wrong'>('idle');
+  const [quizFinishedNow, setQuizFinishedNow] = useState(false);
   const [rewarded, setRewarded] = useState(false);
+
   const [showSpanish, setShowSpanish] = useState(false);
   const [practicing, setPracticing] = useState(false);
   const [alignment, setAlignment] = useState<AlignmentResult | null>(null);
   const [noTranscript, setNoTranscript] = useState(false);
   const [pron, setPron] = useState<PronunciationReport | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [speakTries, setSpeakTries] = useState(0);
+  const [speakBest, setSpeakBest] = useState<number | null>(null);
   const attemptRef = useRef(0);
   const [step, setStep] = useState<'learn' | 'quiz' | 'speak'>('learn');
   const practiceSentence = item.examples[0] ?? item.term;
   const say = (t: string, slow = false) => sayEnglish(t, locale, { slow });
+
+  useEffect(() => {
+    stopAllAudio();
+  }, [step]);
+
+  const quizLocked = quizAlreadyDone || quizFinishedNow;
+  const part1Correct = picked === item.quiz.answer;
+
+  const checkBuilder = () => {
+    const built = placedIds
+      .map((id) => builder.shuffled.find((t) => t.id === id)?.text ?? '')
+      .join(' ')
+      .trim();
+    const expected = builder.target.join(' ').trim();
+    const ok = built.toLowerCase() === expected.toLowerCase();
+    setBuilderStatus(ok ? 'right' : 'wrong');
+    if (ok) {
+      say(expected);
+      setQuizFinishedNow(true);
+      setRewarded(onQuizAnswered(part1Correct));
+    }
+  };
 
   return (
     <View style={{ gap: 14 }}>
@@ -281,9 +353,9 @@ function DailyItemCard({
             id: 'quiz',
             label: 'Quiz',
             icon: 'quiz-stars',
-            done: quizAlreadyDone || picked === item.quiz.answer,
+            done: quizLocked,
           },
-          { id: 'speak', label: 'Dilo', icon: 'say-wave', done: !!alignment },
+          { id: 'speak', label: 'Dilo', icon: 'say-wave', done: !!alignment || speakBest !== null },
         ]}
       />
 
@@ -419,66 +491,209 @@ function DailyItemCard({
 
       {step === 'quiz' ? (
         <Reveal key="quiz" index={0}>
-          <Card>
-            <Eyebrow icon="help-circle">Quick quiz</Eyebrow>
-            <Text style={[TYPE.headline, { fontSize: 18, lineHeight: 25 }]}>{item.quiz.sentence}</Text>
-            <View style={{ gap: 8 }}>
-              {item.quiz.options.map((opt) => {
-                const isAnswer = opt === item.quiz.answer;
-                const state =
-                  picked === null
-                    ? 'idle'
-                    : picked === opt
-                      ? isAnswer
-                        ? 'right'
-                        : 'wrong'
-                      : isAnswer
-                        ? 'reveal'
-                        : 'idle';
-                return (
-                  <OptionButton
-                    key={opt}
-                    label={opt}
-                    state={state}
-                    disabled={picked !== null}
+          {quizLocked ? (
+            <Card tone="green" style={{ gap: 12 }}>
+              <View style={ui.rowBetween}>
+                <Badge label="Completado hoy" color={THEME.green} bg="#FFFFFF" icon="checkmark-circle" />
+                {rewarded ? (
+                  <Badge
+                    label={part1Correct ? '+5 XP · +2 monedas' : '+2 XP por completarlo'}
+                    color="#6D4AFF"
+                    bg="#FFFFFF"
+                    icon="sparkle"
+                  />
+                ) : null}
+              </View>
+              <Text style={[TYPE.headline, { fontSize: 19, color: THEME.ink }]}>
+                ¡Ya dominaste “{item.term}” hoy!
+              </Text>
+              <Text style={TYPE.footnote}>
+                Cada categoría del Cofre Diario se completa una vez al día. Mañana llegan expresiones nuevas, y siempre puedes repasarla en «Aprende» o practicar tu voz en «Dilo».
+              </Text>
+              <View style={styles.example}>
+                <PressableScale onPress={() => say(practiceSentence)} scaleTo={0.98}>
+                  <View style={styles.exampleRow}>
+                    <Text style={styles.exampleText}>“{practiceSentence}”</Text>
+                    <View style={styles.examplePlay}>
+                      <FlatIcon name="volume" size={15} color="#6D4AFF" />
+                    </View>
+                  </View>
+                </PressableScale>
+              </View>
+              <View style={ui.row}>
+                <Button label="Practicar voz" icon="mic" small variant="secondary" onPress={() => setStep('speak')} style={{ flex: 1 }} />
+                {hasNextPending && onNextPending ? (
+                  <Button label="Siguiente del cofre →" icon="arrow-forward" small onPress={onNextPending} style={{ flex: 1 }} />
+                ) : null}
+              </View>
+            </Card>
+          ) : quizPart === 1 ? (
+            <Card style={{ gap: 12 }}>
+              <View style={ui.rowBetween}>
+                <Eyebrow icon="help-circle">Reto 1 de 2 · Completa la frase</Eyebrow>
+                <Badge label={meta.labelEs} color={st.solid} bg={`${st.solid}16`} />
+              </View>
+              <Text style={[TYPE.headline, { fontSize: 18, lineHeight: 25 }]}>{item.quiz.sentence}</Text>
+              <View style={{ gap: 8 }}>
+                {shuffledOpts.map((opt) => {
+                  const isAnswer = opt === item.quiz.answer;
+                  const state =
+                    picked === null
+                      ? 'idle'
+                      : picked === opt
+                        ? isAnswer
+                          ? 'right'
+                          : 'wrong'
+                        : isAnswer
+                          ? 'reveal'
+                          : 'idle';
+                  return (
+                    <OptionButton
+                      key={opt}
+                      label={opt}
+                      state={state}
+                      disabled={picked !== null}
+                      onPress={() => {
+                        setPicked(opt);
+                        if (opt === item.quiz.answer) {
+                          say(item.quiz.sentence.replace('___', item.quiz.answer));
+                        }
+                      }}
+                    />
+                  );
+                })}
+              </View>
+              {picked !== null ? (
+                <View style={{ gap: 10 }}>
+                  <Text style={[TYPE.footnote, { color: part1Correct ? THEME.green : THEME.ink2, fontWeight: '700' }]}>
+                    {part1Correct ? '¡Bien! Ahora arma la oración en contexto.' : `La respuesta correcta era "${item.quiz.answer}". Sigamos con el reto 2.`}
+                  </Text>
+                  <Button
+                    label="Reto 2: construir oración →"
+                    icon="arrow-forward"
                     onPress={() => {
-                      setPicked(opt);
-                      const correct = opt === item.quiz.answer;
-                      if (correct) say(item.quiz.sentence.replace('___', item.quiz.answer));
-                      setRewarded(onQuizAnswered(correct));
+                      stopAllAudio();
+                      setQuizPart(2);
                     }}
                   />
-                );
-              })}
-            </View>
-            {picked !== null ? (
+                </View>
+              ) : null}
+            </Card>
+          ) : (
+            <Card style={{ gap: 12 }}>
               <View style={ui.rowBetween}>
-                <Text style={[TYPE.footnote, { flex: 1 }]}>
-                  {picked === item.quiz.answer ? 'Correcto. ' : `La respuesta es "${item.quiz.answer}". `}
-                  {rewarded
-                    ? picked === item.quiz.answer
-                      ? '+5 XP · +2 monedas'
-                      : '+2 XP por intentarlo'
-                    : quizAlreadyDone
-                      ? 'Ya sumaste XP hoy.'
-                      : ''}
-                </Text>
-                <Button label="Repetir" small variant="secondary" icon="refresh" onPress={() => setPicked(null)} />
+                <Eyebrow icon="construct">Reto 2 de 2 · Construye la oración</Eyebrow>
+                <PressableScale onPress={() => say(practiceSentence)} style={styles.examplePlay} hapticKind="light">
+                  <FlatIcon name="volume" size={15} color="#6D4AFF" />
+                </PressableScale>
               </View>
-            ) : null}
-            {picked !== null ? (
-              <Button label="Siguiente: dilo en voz alta" icon="mic" onPress={() => setStep('speak')} />
-            ) : null}
-          </Card>
+              <Text style={TYPE.footnote}>
+                Toca las fichas en orden para formar la oración correcta con “{item.term}”.
+              </Text>
+
+              {/* Bandeja de respuesta armada */}
+              <View style={[styles.builderTray, builderStatus === 'wrong' && { borderColor: THEME.red, backgroundColor: '#FFF5F7' }]}>
+                {placedIds.length === 0 ? (
+                  <Text style={styles.builderPlaceholder}>Toca las fichas de abajo en orden…</Text>
+                ) : (
+                  <View style={ui.rowWrap}>
+                    {placedIds.map((id) => {
+                      const tile = builder.shuffled.find((t) => t.id === id);
+                      if (!tile) return null;
+                      return (
+                        <PressableScale
+                          key={`placed-${id}`}
+                          hapticKind="light"
+                          onPress={() => {
+                            setBuilderStatus('idle');
+                            setPlacedIds((prev) => prev.filter((x) => x !== id));
+                          }}
+                          style={styles.tilePlaced}
+                        >
+                          <Text style={styles.tilePlacedText}>{tile.text}</Text>
+                        </PressableScale>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+
+              {/* Banco de fichas disponibles */}
+              <View style={ui.rowWrap}>
+                {builder.shuffled.map((tile) => {
+                  const used = placedIds.includes(tile.id);
+                  return (
+                    <PressableScale
+                      key={`bank-${tile.id}`}
+                      disabled={used}
+                      hapticKind="light"
+                      onPress={() => {
+                        setBuilderStatus('idle');
+                        setPlacedIds((prev) => [...prev, tile.id]);
+                      }}
+                      style={[styles.tileBank, used && styles.tileUsed]}
+                    >
+                      <Text style={[styles.tileBankText, used && { opacity: 0 }]}>{tile.text}</Text>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+
+              {builderStatus === 'wrong' ? (
+                <Text style={[TYPE.footnote, { color: THEME.red, fontWeight: '700' }]}>
+                  Casi. Escucha el audio arriba o toca una ficha para corregir el orden e inténtalo de nuevo.
+                </Text>
+              ) : null}
+
+              <View style={ui.row}>
+                <Button
+                  label="Limpiar"
+                  small
+                  variant="secondary"
+                  disabled={placedIds.length === 0}
+                  onPress={() => {
+                    setPlacedIds([]);
+                    setBuilderStatus('idle');
+                  }}
+                />
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label="Comprobar oración"
+                    icon="checkmark-circle"
+                    disabled={placedIds.length < builder.target.length}
+                    onPress={checkBuilder}
+                  />
+                </View>
+              </View>
+            </Card>
+          )}
         </Reveal>
       ) : null}
 
       {step === 'speak' ? (
         <Reveal key="speak" index={0}>
           <Card>
-            <Eyebrow icon="mic">Dilo en voz alta</Eyebrow>
+            <View style={ui.rowBetween}>
+              <Eyebrow icon="mic">Dilo en voz alta</Eyebrow>
+              <Badge
+                label={
+                  speakBest !== null
+                    ? `Mejor: ${speakBest}% · ${speakTries}/${MAX_DAILY_SPEAK_ATTEMPTS}`
+                    : `${speakTries}/${MAX_DAILY_SPEAK_ATTEMPTS} intentos`
+                }
+                color={speakBest !== null ? THEME.green : THEME.violet}
+                bg={speakBest !== null ? '#EAF8EF' : PASTEL.violet}
+              />
+            </View>
             <Text style={[TYPE.headline, { fontSize: 18, lineHeight: 25 }]}>“{practiceSentence}”</Text>
-            {!practicing ? (
+            {speakTries >= MAX_DAILY_SPEAK_ATTEMPTS ? (
+              <View style={{ gap: 10, alignItems: 'center', paddingVertical: 6 }}>
+                <Text style={[TYPE.footnote, { textAlign: 'center' }]}>
+                  Completaste tus {MAX_DAILY_SPEAK_ATTEMPTS} intentos en esta frase y guardamos tu mejor puntaje ({speakBest ?? 0}%).
+                </Text>
+                <Button label="Escuchar modelo" icon="volume-high" small variant="secondary" onPress={() => say(practiceSentence)} />
+              </View>
+            ) : !practicing ? (
               <View style={ui.rowWrap}>
                 <Button
                   label="Modelo"
@@ -492,8 +707,10 @@ function DailyItemCard({
             ) : (
               <>
                 <RecorderPanel
+                  key={`daily-rec-${item.id}-${speakTries}`}
                   locale={locale}
-                  hint="Lee la frase en voz alta"
+                  maxSeconds={25}
+                  hint={`Lee la frase en voz alta (intento ${speakTries + 1} de ${MAX_DAILY_SPEAK_ATTEMPTS})`}
                   referenceText={practiceSentence}
                   onResult={(out) => {
                     const attempt = ++attemptRef.current;
@@ -504,14 +721,20 @@ function DailyItemCard({
                       setReviewing(false);
                       setPron((prev) => applyReview(prev, review));
                     });
-                    setNoTranscript(!out.transcript && !out.pronunciation);
-                    setAlignment(out.transcript ? alignWords(practiceSentence, out.transcript) : null);
+                    const failed = !out.transcript && !out.pronunciation;
+                    setNoTranscript(failed);
+                    const al = out.transcript ? alignWords(practiceSentence, out.transcript) : null;
+                    setAlignment(al);
+                    if (!failed) {
+                      const score = out.pronunciation ? out.pronunciation.pronScore : al?.accuracy ?? 0;
+                      setSpeakBest((prev) => (prev === null ? score : Math.max(prev, score)));
+                      setSpeakTries((n) => n + 1);
+                    }
                   }}
                 />
                 {noTranscript ? (
                   <Text style={TYPE.footnote}>
-                    Tu audio se grabó, pero el servidor de IA no está disponible. Revisa la conexión o la configuración
-                    del servidor (ver README) para obtener el puntaje.
+                    Tu audio se grabó, pero el servicio de evaluación está temporalmente ocupado. Inténtalo de nuevo en unos segundos.
                   </Text>
                 ) : null}
                 {pron ? (
@@ -723,4 +946,50 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   watchText: { flex: 1, fontFamily: FONTS.semi, fontSize: 14, color: '#A32037', lineHeight: 20 },
+  builderTray: {
+    minHeight: 62,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: '#D6D0EC',
+    backgroundColor: '#FAF9FD',
+    padding: 12,
+    justifyContent: 'center',
+  },
+  builderPlaceholder: {
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
+    color: THEME.ink3,
+    textAlign: 'center',
+  },
+  tilePlaced: {
+    backgroundColor: '#6D4AFF',
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  tilePlacedText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  tileBank: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#DDD8EC',
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  tileUsed: {
+    backgroundColor: '#F0EEF6',
+    borderColor: '#EAE7F2',
+  },
+  tileBankText: {
+    fontFamily: FONTS.bold,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
 });

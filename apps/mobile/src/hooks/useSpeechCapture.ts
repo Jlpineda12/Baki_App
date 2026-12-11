@@ -326,7 +326,7 @@ export function useSpeechCapture(
     try {
       const perm = await AudioModule.requestRecordingPermissionsAsync();
       if (!perm.granted) {
-        setError('Necesito permiso del micrófono. Actívalo en Ajustes > Expo Go > Micrófono.');
+        setError('Necesito permiso del micrófono. Actívalo en Ajustes > Baki > Micrófono.');
         return false;
       }
       suspendSfx(true);
@@ -371,7 +371,7 @@ export function useSpeechCapture(
     try {
       const perm = await AudioModule.requestRecordingPermissionsAsync();
       if (!perm.granted) {
-        setError('Necesito permiso del micrófono. Actívalo en Ajustes > Expo Go > Micrófono.');
+        setError('Necesito permiso del micrófono. Actívalo en Ajustes > Baki > Micrófono.');
         return false;
       }
       // Silencio total antes de abrir el micrófono: efectos y voz de la mascota pueden interrumpir la grabación en iOS.
