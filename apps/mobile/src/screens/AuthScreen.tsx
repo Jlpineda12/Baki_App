@@ -9,8 +9,7 @@ import { BakiBuddy, BakiMiniShape } from '../components/BakiBuddy';
 import { BakiWordmarkSvg } from '../components/BrandMark';
 import { haptic, PressableScale } from '../components/motion';
 import { DEFAULT_PET, type PetConfig } from '../game/pet';
-import { speakEnglishPhrase } from '../services/speech';
-import { sayEnglish } from '../services/neuralTts';
+import { sayEnglish, speakNeural } from '../services/neuralTts';
 import { FONTS, PASTEL, RADIUS, THEME } from '../theme/colors';
 import { LoginStep } from './auth/LoginStep';
 import { PetQuickPicker } from './auth/PetQuickPicker';
@@ -126,7 +125,9 @@ export function AuthScreen() {
         onChangePlayerName={setPlayerName}
         pin={pin}
         onChangePin={setPin}
-        onSpeak={(text, pitch, rate) => speakEnglishPhrase(text, locale, { pitch, rate })}
+        onSpeak={(text, _pitch, rate) =>
+          void speakNeural(text, locale, { style: 'cheerful', pitch: 1, rate, character: draft.bakiShape })
+        }
         onBack={() => setView('landing')}
         onNext={() => {
           haptic('select');

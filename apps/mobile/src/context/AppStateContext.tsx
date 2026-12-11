@@ -10,7 +10,7 @@ import {
 } from '@lingopulse/shared';
 import { fetchCurriculumByLocale } from '../services/api';
 import { babble, stopBabble } from '../services/babble';
-import { playSpeechBase64, speakNeural, stopNeural } from '../services/neuralTts';
+import { playSpeechBase64, setActiveBakiVoiceCharacter, speakNeural, stopNeural } from '../services/neuralTts';
 import { useGame } from './GameContext';
 
 export type ActiveStep = LessonPhase | 'scorecard';
@@ -121,10 +121,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     game.addSpeechEnergy(ms / 1000);
   };
 
+  useEffect(() => {
+    setActiveBakiVoiceCharacter(game.pet.bakiShape);
+  }, [game.pet.bakiShape]);
+
   const speakWithPip = (textEn: string, audioBase64?: string | null) => {
     stopBabble();
     const opts = {
-      pitch: game.pet.voicePitch ?? 1.15,
+      character: game.pet.bakiShape,
+      pitch: 1,
       rate: game.pet.voiceRate ?? 1.0,
       style: 'cheerful' as const,
       onStart: () => setPipIsSpeaking(true),

@@ -19,7 +19,7 @@ import { OptionButton } from '../components/MultipleChoice';
 import { AnimatedBar, haptic, PressableScale, Reveal, usePop, useShake } from '../components/motion';
 import { Button } from '../components/ui';
 import { displayPetName } from '../game/pet';
-import { speakEnglishPhrase } from '../services/speech';
+import { sayEnglish } from '../services/neuralTts';
 import { FONTS, PASTEL, RADIUS, THEME, TYPE } from '../theme/colors';
 
 /**
@@ -292,7 +292,7 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
   }, [timeLeft, gameId, result]);
 
   useEffect(() => {
-    if (round?.speak) speakEnglishPhrase(round.speak, locale);
+    if (round?.speak) sayEnglish(round.speak, locale);
   }, [round, locale]);
 
   const advance = (wasRight: boolean) => {
@@ -413,7 +413,7 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
       <Reveal key={index} index={0}>
         <View style={[styles.promptCard, { backgroundColor: meta.bg }]}>
           {round.speak ? (
-            <PressableScale onPress={() => speakEnglishPhrase(round.speak!, locale)} style={styles.speakBtn}>
+            <PressableScale onPress={() => sayEnglish(round.speak!, locale)} style={styles.speakBtn}>
               <View style={styles.speakCircle}>
                 <FlatIcon name="volume" size={28} color="#FFFFFF" />
               </View>
@@ -533,7 +533,7 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
                 if (right) {
                   haptic('success');
                   pop.pop();
-                  speakEnglishPhrase(round.answer, locale);
+                  sayEnglish(round.answer, locale);
                 } else {
                   haptic('error');
                   shake.shake();

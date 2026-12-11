@@ -413,7 +413,7 @@ const server = createServer(async (req, res) => {
         responseWindowMs?: number;
         voicedMs?: number;
         withSpeech?: boolean;
-        voice?: { pitch?: number; rate?: number };
+        voice?: { pitch?: number; rate?: number; character?: string };
       }>(req, AUDIO_BODY_LIMIT);
       const started = Date.now();
       const language = body.language === 'en-GB' ? 'en-GB' : 'en-US';
@@ -455,6 +455,7 @@ const server = createServer(async (req, res) => {
           style: 'cheerful',
           pitch: body.voice?.pitch,
           rate: body.voice?.rate,
+          character: body.voice?.character,
         })
           .then((b) => b.toString('base64'))
           .catch(() => null);
@@ -483,14 +484,20 @@ const server = createServer(async (req, res) => {
         sendJson(res, 503, { error: 'tts_disabled' });
         return;
       }
-      const body = await readJsonBody<{ text?: string; locale?: string; style?: string; pitch?: number; rate?: number }>(req);
+      const body = await readJsonBody<{ text?: string; locale?: string; style?: string; pitch?: number; rate?: number; character?: string }>(req);
       const text = String(body.text ?? '').trim();
       if (!text) {
         sendJson(res, 400, { error: 'empty_text' });
         return;
       }
       try {
-        const audio = await synthesizeSpeech(text, { locale: body.locale, style: body.style, pitch: body.pitch, rate: body.rate });
+        const audio = await synthesizeSpeech(text, {
+          locale: body.locale,
+          style: body.style,
+          pitch: body.pitch,
+          rate: body.rate,
+          character: body.character,
+        });
         setCorsHeaders(req, res);
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'private, max-age=86400' });
         res.end(audio);

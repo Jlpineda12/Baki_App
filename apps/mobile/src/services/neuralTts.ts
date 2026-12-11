@@ -18,13 +18,26 @@ export interface NeuralSpeakOptions {
   pitch?: number;
   rate?: number;
   style?: 'cheerful' | 'friendly' | 'excited' | 'hopeful' | 'calm';
+  /** Personaje Baki activo (p. ej. chocoramo, tinto, empanada) para usar su voz HD natural. */
+  character?: string;
   deviceRate?: number;
   onStart?: () => void;
   onDone?: () => void;
 }
 
+let activeVoiceCharacter: string | undefined;
 let ttsStatus: { enabled: boolean; until: number } | null = null;
 let statusPromise: Promise<boolean> | null = null;
+
+export function setActiveBakiVoiceCharacter(character?: string) {
+  activeVoiceCharacter = character?.trim() || undefined;
+}
+
+/** Limpia el caché de disponibilidad (llamar al desbloquear código escolar o cambiar red). */
+export function resetNeuralTtsCache() {
+  ttsStatus = null;
+  statusPromise = null;
+}
 
 export function neuralTtsAvailable(): Promise<boolean> {
   if (getVoicePrefs().voice === 'device') return Promise.resolve(false);
@@ -35,11 +48,12 @@ export function neuralTtsAvailable(): Promise<boolean> {
     try {
       if (!(await isServerReachable())) return false;
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 2500);
+      const timer = setTimeout(() => controller.abort(), 6000);
       const res = await fetch(`${getApiBaseUrl()}/api/tts/status`, { headers: apiHeaders(), signal: controller.signal });
       clearTimeout(timer);
       const enabled = res.ok && Boolean(((await res.json()) as { enabled?: boolean }).enabled);
-      ttsStatus = { enabled, until: Date.now() + 5 * 60_000 };
+      // Si falla (p. ej. 401 antes de desbloquear o arranque en frío), reintentar rápido (10 s), nunca bloquear 5 min.
+      ttsStatus = { enabled, until: Date.now() + (enabled ? 5 * 60_000 : 10_000) };
       return enabled;
     } catch {
       markServerDown();
@@ -155,17 +169,25 @@ export async function speakNeural(text: string, locale: SupportedLocale, opts: N
   const fallback = () =>
     speakEnglishPhrase(text, locale, { pitch: opts.pitch, rate: opts.deviceRate ?? opts.rate, onStart: opts.onStart, onDone: opts.onDone });
   if (!text.trim()) return;
-  const key = `${locale}|${opts.style ?? 'cheerful'}|${opts.pitch ?? 1}|${opts.rate ?? 1}|${text}`;
+  const character = opts.character ?? activeVoiceCharacter;
+  const key = `${locale}|${character ?? ''}|${opts.style ?? 'cheerful'}|${opts.pitch ?? 1}|${opts.rate ?? 1}|${text}`;
   const cached = cache.get(key);
   if (cached) return playUrl(cached, opts, gen);
   if (!(await neuralTtsAvailable())) return fallback();
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
+    const timer = setTimeout(() => controller.abort(), 9000);
     const res = await fetch(`${getApiBaseUrl()}/api/tts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...apiHeaders() },
-      body: JSON.stringify({ text, locale, style: opts.style ?? 'cheerful', pitch: opts.pitch, rate: opts.rate }),
+      body: JSON.stringify({
+        text,
+        locale,
+        style: opts.style ?? 'cheerful',
+        pitch: opts.pitch,
+        rate: opts.rate,
+        character,
+      }),
       signal: controller.signal,
     });
     clearTimeout(timer);

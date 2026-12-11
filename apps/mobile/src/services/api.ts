@@ -361,7 +361,7 @@ export async function sendArenaVoiceTurn(params: {
   audio?: { audioBase64: string; mimeType: string } | null;
   responseWindowMs?: number;
   voicedMs?: number;
-  voice?: { pitch?: number; rate?: number };
+  voice?: { pitch?: number; rate?: number; character?: string };
 }): Promise<ArenaVoiceTurnResult> {
   const started = Date.now();
   const transcript = (params.transcript ?? '').trim();

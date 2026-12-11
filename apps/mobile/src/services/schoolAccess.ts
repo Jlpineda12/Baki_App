@@ -1,4 +1,5 @@
 import { getApiBaseUrl, setRuntimeAppKey } from './config';
+import { resetNeuralTtsCache } from './neuralTts';
 import { loadJson, removeKeys, saveJson } from './storage';
 
 const STORAGE_KEY = 'baki_school_access_v1';
@@ -30,7 +31,10 @@ export async function checkSchoolAccess(): Promise<Omit<SchoolGateState, 'checki
   try {
     const saved = await loadJson<Partial<SchoolAccessRecord>>(STORAGE_KEY, {});
     if (saved.unlocked) {
-      if (saved.appKey) setRuntimeAppKey(saved.appKey);
+      if (saved.appKey) {
+        setRuntimeAppKey(saved.appKey);
+        resetNeuralTtsCache();
+      }
       return {
         required: true,
         unlocked: true,
@@ -104,7 +108,10 @@ export async function verifySchoolCode(code: string): Promise<{ ok: boolean; sch
         appKey: data.appKey || '',
         unlockedAt: new Date().toISOString(),
       };
-      if (record.appKey) setRuntimeAppKey(record.appKey);
+      if (record.appKey) {
+        setRuntimeAppKey(record.appKey);
+        resetNeuralTtsCache();
+      }
       await saveJson(STORAGE_KEY, record);
       return { ok: true, schoolName: record.schoolName };
     }

@@ -71,7 +71,7 @@ export function Phase4VoiceArenaScreen() {
         sessionId: sessionState.sessionId,
         locale,
         ...input,
-        voice: { pitch: game?.pet.voicePitch, rate: game?.pet.voiceRate },
+        voice: { pitch: 1, rate: game?.pet.voiceRate, character: game?.pet.bakiShape },
       });
     } catch {
       setThinking(false);

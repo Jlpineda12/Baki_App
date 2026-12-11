@@ -1,25 +1,20 @@
 /**
- * Síntesis del balbuceo (sin dependencias de React Native, para poder probarla aparte).
- * Ver babble.ts para la reproducción.
+ * Síntesis del balbuceo tierno de Baki (estilo Animal Crossing / marimba vocal cálida,
+ * sin dependencias de React Native). Ver babble.ts para la reproducción.
  */
 
 export const BABBLE_SAMPLE_RATE = 22050;
 const SR = BABBLE_SAMPLE_RATE;
 
-/** Formantes (F1, F2) de cada vocal: dan el color "a/e/i/o/u" a cada sílaba. */
-const VOWELS: Record<string, [number, number]> = {
-  a: [800, 1250],
-  e: [480, 1900],
-  i: [320, 2350],
-  o: [520, 900],
-  u: [360, 760],
+/** Escala pentatónica mayor cálida (C5, D5, E5, G5, A5, C6) para un timbre dulce y musical. */
+const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
+/** Resonancia vocal suave por letra (solo 3 armónicos redondeados, sin zumbido metálico). */
+const VOWEL_INDEX: Record<string, number> = {
+  a: 0, e: 2, i: 4, o: 1, u: 3,
+  b: 0, c: 2, d: 3, f: 1, g: 3, h: 0, j: 4, k: 2, l: 1, m: 0, n: 2, p: 4,
+  q: 3, r: 1, s: 2, t: 3, v: 4, w: 0, x: 2, y: 4, z: 3,
 };
-const VOWEL_OF: Record<string, string> = {
-  b: 'a', c: 'e', d: 'i', f: 'e', g: 'i', h: 'a', j: 'e', k: 'a', l: 'e', m: 'u', n: 'e', p: 'i',
-  q: 'u', r: 'a', s: 'e', t: 'i', v: 'i', w: 'u', x: 'e', y: 'a', z: 'e',
-};
-/** Consonantes que suenan con un soplo de ruido al inicio. */
-const HISSY = new Set(['s', 'f', 'h', 'x', 'z', 'c', 'j']);
 
 export interface BabbleOptions {
   /** Tono de la voz de la mascota (1 = normal). */
@@ -28,7 +23,7 @@ export interface BabbleOptions {
   rate?: number;
 }
 
-/** Hash simple para que cada frase suene siempre igual. */
+/** Hash determinista para que cada saludo tenga la misma melodía simpática. */
 function seeded(text: string) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
@@ -38,62 +33,74 @@ function seeded(text: string) {
   };
 }
 
-/** Genera las muestras (mono, 22 050 Hz) del balbuceo de una frase. */
+/** Genera muestras suaves y musicales (mono, 22 050 Hz) para el balbuceo de la mascota. */
 export function synthesizeBabble(text: string, opts: BabbleOptions = {}): Float32Array {
-  const pitch = Math.max(0.6, Math.min(1.6, opts.pitch ?? 1));
-  const rate = Math.max(0.6, Math.min(1.8, opts.rate ?? 1));
+  // Acotamos el pitch suavemente para que suene siempre tierno, nunca estridente.
+  const pitch = Math.max(0.82, Math.min(1.22, opts.pitch ?? 1));
+  const rate = Math.max(0.75, Math.min(1.5, opts.rate ?? 1));
   const rand = seeded(text);
-  const clean = text.toLowerCase().replace(/[^a-z.,!?¡¿ ]/g, '').slice(0, 64);
+  // Agrupamos por sílabas cortas (máximo ~10 blips suaves para no cansar el oído).
+  const clean = text.toLowerCase().replace(/[^a-z.,!?¡¿ ]/g, '').slice(0, 36);
   const question = /\?\s*$/.test(text);
   const excited = /!/.test(text);
-  const blipSec = 0.058 / rate;
-  const segments: Array<{ ch: string; f0: number; dur: number; vowel: [number, number] | null; hiss: boolean }> = [];
-  const letters = clean.replace(/[^a-z]/g, '').length || 1;
-  let k = 0;
+  const blipSec = 0.068 / rate;
+
+  const segments: Array<{ freq: number; dur: number }> = [];
+  let count = 0;
+  let lastWasVowel = false;
+
   for (const ch of clean) {
     if (ch === ' ') {
-      segments.push({ ch, f0: 0, dur: 0.035 / rate, vowel: null, hiss: false });
+      segments.push({ freq: 0, dur: 0.032 / rate });
+      lastWasVowel = false;
       continue;
     }
     if (/[.,!?¡¿]/.test(ch)) {
-      segments.push({ ch, f0: 0, dur: (ch === ',' ? 0.08 : 0.14) / rate, vowel: null, hiss: false });
+      segments.push({ freq: 0, dur: (ch === ',' ? 0.065 : 0.11) / rate });
+      lastWasVowel = false;
       continue;
     }
-    k += 1;
-    const v = VOWELS[ch] ?? VOWELS[VOWEL_OF[ch] ?? 'a']!;
-    // Melodía: pequeñas variaciones por letra; las preguntas suben al final, el entusiasmo eleva todo.
-    const tail = k / letters;
-    const contour = question ? 1 + Math.max(0, tail - 0.7) * 0.6 : 1 - tail * 0.08;
-    const f0 = 230 * pitch * contour * (excited ? 1.08 : 1) * (0.92 + rand() * 0.18);
-    segments.push({ ch, f0, dur: blipSec * (0.85 + rand() * 0.3), vowel: v, hiss: HISSY.has(ch) });
+    const isVowel = 'aeiou'.includes(ch);
+    // Salta consonantes seguidas para producir sílabas dulces en lugar de ráfagas rápidas.
+    if (!isVowel && lastWasVowel && count > 0) {
+      lastWasVowel = false;
+      continue;
+    }
+    if (count >= 10) break;
+    count += 1;
+    lastWasVowel = isVowel;
+
+    const noteIdx = (VOWEL_INDEX[ch] ?? 0) % PENTATONIC.length;
+    const baseNote = PENTATONIC[noteIdx]! * 0.72 * pitch;
+    const progress = count / 10;
+    const melodyLift = question ? 1 + Math.max(0, progress - 0.5) * 0.22 : excited ? 1.04 : 1 - progress * 0.04;
+    const freq = baseNote * melodyLift * (0.97 + rand() * 0.06);
+    segments.push({ freq, dur: blipSec * (0.9 + rand() * 0.2) });
   }
-  const total = Math.ceil(segments.reduce((s, g) => s + g.dur, 0) * SR) + 200;
+
+  const total = Math.ceil(segments.reduce((s, g) => s + g.dur, 0) * SR) + 256;
   const out = new Float32Array(total);
   let pos = 0;
+
   for (const g of segments) {
     const n = Math.floor(g.dur * SR);
-    if (g.vowel) {
-      const [f1, f2] = g.vowel;
-      // Síntesis aditiva: armónicos de f0 pesados por la resonancia de los formantes.
-      const harmonics: Array<[number, number]> = [];
-      for (let h = 1; h <= 14; h++) {
-        const f = g.f0 * h;
-        if (f > SR / 2.2) break;
-        const amp = Math.exp(-(((f - f1) / 160) ** 2)) + 0.7 * Math.exp(-(((f - f2) / 260) ** 2)) + 0.12 / h;
-        harmonics.push([f, amp]);
-      }
-      const norm = harmonics.reduce((s, [, a]) => s + a, 0) || 1;
+    if (g.freq > 0 && n > 8) {
+      let phase1 = 0;
+      let phase2 = 0;
+      let phase3 = 0;
       for (let i = 0; i < n; i++) {
-        const t = i / SR;
-        const attack = Math.min(1, t / 0.006);
-        const decay = Math.exp(-t * 26 * Math.max(1, 0.05 / g.dur));
-        // Ligera caída de tono dentro de la sílaba (le da el "cuac" cantarín)
-        const bend = 1 + 0.06 * Math.exp(-t * 40);
-        let v = 0;
-        for (const [f, a] of harmonics) v += Math.sin(2 * Math.PI * f * bend * t) * a;
-        let sample = (v / norm) * attack * decay;
-        if (g.hiss && t < 0.018) sample += (Math.random() * 2 - 1) * 0.18 * (1 - t / 0.018);
-        out[pos + i] = sample * 0.8;
+        const u = i / n;
+        // Envolvente de campana vocal sedosa (cero clics al inicio o final).
+        const env = Math.pow(Math.sin(Math.PI * u), 1.35) * Math.exp(-u * 1.4);
+        // Pequeño deslizamiento ascendente ("píp") característico y tierno.
+        const glide = 1 + 0.07 * Math.sin(Math.PI * Math.min(1, u * 1.4));
+        const f = g.freq * glide;
+        phase1 += (2 * Math.PI * f) / SR;
+        phase2 += (2 * Math.PI * f * 2) / SR;
+        phase3 += (2 * Math.PI * f * 3) / SR;
+        // Solo 3 armónicos cálidos con atenuación rápida (timbre de madera/voz dulce).
+        const wave = Math.sin(phase1) * 0.72 + Math.sin(phase2) * 0.22 + Math.sin(phase3) * 0.06;
+        out[pos + i] = wave * env * 0.44;
       }
     }
     pos += n;
@@ -124,4 +131,3 @@ export function toWavBytes(samples: Float32Array): Uint8Array {
   }
   return new Uint8Array(buffer);
 }
-
