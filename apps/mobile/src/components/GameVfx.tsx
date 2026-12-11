@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
-import { FlatIcon } from './FlatIcons';
+import { FlatIcon, type FlatIconName } from './FlatIcons';
 import Svg, {
   Circle,
   Defs,
@@ -16,6 +16,7 @@ import Svg, {
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import {
+  displayPetName,
   HABITAT_PROPS,
   STREAK_SURPRISE_GIFTS,
   TOMODACHI_DREAMS,
@@ -23,8 +24,8 @@ import {
   type TomodachiDream,
 } from '../game/pet';
 import { playSfx } from '../services/sfx';
-import { SHADOW, THEME } from '../theme/colors';
-import { haptic, PressableScale } from './motion';
+import { FONTS, PASTEL, RADIUS, SHADOW, THEME } from '../theme/colors';
+import { AnimatedBar, haptic, PressableScale } from './motion';
 import { Glyph } from './Glyph';
 
 const TOON_INK = '#1E2436';
@@ -756,8 +757,12 @@ export function TomodachiDreamModal({
   );
 }
 
+const GIFT_ICONS: FlatIconName[] = ['gift', 'sparkle', 'star', 'crown', 'trophy'];
+const GIFT_BGS = [PASTEL.peach, PASTEL.violet, PASTEL.butter, PASTEL.mint, PASTEL.blush];
+const GIFT_COLORS = ['#FF7A3D', '#6D4AFF', '#D99B26', '#18A86B', '#EE428A'];
+
 /**
- * 5. COFRES DE REGALO SORPRESA POR RACHA ENTREGADOS POR TU MASCOTA (Regla 20% Impacto):
+ * Sección de Premios por racha (100% flat Baki, con barra de progreso hacia cada hito).
  */
 export function StreakSurpriseGiftsSection({
   onNotice,
@@ -766,22 +771,59 @@ export function StreakSurpriseGiftsSection({
 }) {
   const { progress, pet, claimSurpriseGift } = useGame();
   const claimed = progress.claimedGifts ?? [];
+  const petName = displayPetName(pet.name);
+  const totalGifts = STREAK_SURPRISE_GIFTS.length;
+  const claimedCount = STREAK_SURPRISE_GIFTS.filter((g) => claimed.includes(g.id)).length;
+  const nextGift = STREAK_SURPRISE_GIFTS.find((g) => !claimed.includes(g.id));
+  const nextRatio = nextGift ? Math.min(1, progress.streak / Math.max(1, nextGift.minStreak)) : 1;
+  const daysLeft = nextGift ? Math.max(0, nextGift.minStreak - progress.streak) : 0;
 
   return (
     <View style={styles.giftSectionWrap}>
-      <View style={styles.giftHeaderRow}>
-        <Text style={styles.giftSectionTitle}>
-          Regalos Sorpresa de {pet.name} por tu Racha
-        </Text>
-        <View style={styles.streakCountPill}>
-          <Text style={styles.streakCountPillText}> Racha: {progress.streak}d</Text>
+      {/* Cabecera de resumen de premios */}
+      <View style={styles.giftHero}>
+        <View style={styles.giftHeroTop}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.giftHeroTitle}>Premios de {petName}</Text>
+            <Text style={styles.giftHeroSub}>
+              {nextGift
+                ? daysLeft === 0
+                  ? `¡Tienes "${nextGift.titleEs}" listo para abrir!`
+                  : `Te ${daysLeft === 1 ? 'falta 1 día' : `faltan ${daysLeft} días`} de racha para el próximo premio`
+                : '¡Desbloqueaste todos los premios de racha!'}
+            </Text>
+          </View>
+          <View style={styles.streakCountPill}>
+            <FlatIcon name="flame" size={14} color="#FF7A3D" />
+            <Text style={styles.streakCountPillText}>{progress.streak}d</Text>
+          </View>
+        </View>
+
+        <View style={{ gap: 6 }}>
+          <AnimatedBar value={nextRatio} colors={['#6D4AFF', '#FF7A3D']} height={8} track="#FFFFFF" />
+          <View style={styles.giftHeroMetaRow}>
+            <Text style={styles.giftHeroMeta}>
+              {claimedCount} de {totalGifts} premios abiertos
+            </Text>
+            {nextGift ? (
+              <Text style={styles.giftHeroMeta}>
+                Meta: {Math.min(progress.streak, nextGift.minStreak)}/{nextGift.minStreak} días
+              </Text>
+            ) : null}
+          </View>
         </View>
       </View>
 
+      {/* Lista de tarjetas flat de premios */}
       <View style={styles.giftsGrid}>
-        {STREAK_SURPRISE_GIFTS.map((g) => {
+        {STREAK_SURPRISE_GIFTS.map((g, idx) => {
           const isClaimed = claimed.includes(g.id);
           const canClaim = !isClaimed && progress.streak >= g.minStreak;
+          const ratio = Math.min(1, progress.streak / Math.max(1, g.minStreak));
+          const toneBg = GIFT_BGS[idx % GIFT_BGS.length]!;
+          const toneColor = GIFT_COLORS[idx % GIFT_COLORS.length]!;
+          const iconName = GIFT_ICONS[idx % GIFT_ICONS.length]!;
+
           return (
             <PressableScale
               key={g.id}
@@ -791,7 +833,7 @@ export function StreakSurpriseGiftsSection({
                 if (res.ok && res.gift) {
                   playSfx('fanfare');
                   onNotice?.(
-                    `¡Abriste "${res.gift.titleEs}"! +${res.gift.coinsBonus} monedas y nuevo objeto 3D equipado.`
+                    `¡Abriste "${res.gift.titleEs}"! +${res.gift.coinsBonus} monedas y nueva frase para ${petName}.`
                   );
                 } else if (res.reason) {
                   playSfx('tap');
@@ -804,58 +846,56 @@ export function StreakSurpriseGiftsSection({
                 isClaimed && styles.giftCardClaimed,
               ]}
             >
-              {/* Ilustración SVG de Caja de Regalo Cel-Shaded */}
-              <Svg width={44} height={44} viewBox="0 0 56 56">
-                <Rect
-                  x="10"
-                  y="22"
-                  width="36"
-                  height="26"
-                  rx="5"
-                  fill={isClaimed ? '#CBD5E1' : canClaim ? '#FF4D6D' : '#94A3B8'}
-                  stroke={TOON_INK}
-                  strokeWidth="2.4"
+              <View
+                style={[
+                  styles.giftIconBox,
+                  {
+                    backgroundColor: isClaimed ? '#DDF8EB' : canClaim ? '#FFE4EA' : toneBg,
+                  },
+                ]}
+              >
+                <FlatIcon
+                  name={isClaimed ? 'check-circle' : canClaim ? 'gift' : iconName}
+                  size={24}
+                  color={isClaimed ? '#18A86B' : canClaim ? '#E11D48' : toneColor}
                 />
-                <Rect
-                  x="8"
-                  y="15"
-                  width="40"
-                  height="9"
-                  rx="4"
-                  fill={isClaimed ? '#E2E8F0' : canClaim ? '#FF758F' : '#CBD5E1'}
-                  stroke={TOON_INK}
-                  strokeWidth="2.4"
-                />
-                <Rect
-                  x="25"
-                  y="15"
-                  width="6"
-                  height="33"
-                  fill={isClaimed ? '#94A3B8' : '#FFD166'}
-                  stroke={TOON_INK}
-                  strokeWidth="1.8"
-                />
-                {canClaim ? (
-                  <Circle cx="44" cy="12" r="5" fill="#FACC15" stroke={TOON_INK} strokeWidth="1.8" />
-                ) : null}
-              </Svg>
+              </View>
 
-              <View style={{ flex: 1 }}>
-                <Text style={styles.giftCardTitle}>{g.titleEs}</Text>
+              <View style={{ flex: 1, gap: 4 }}>
+                <View style={styles.giftRowTop}>
+                  <Text style={styles.giftCardTitle} numberOfLines={1}>
+                    {g.titleEs}
+                  </Text>
+                  <View style={styles.giftCoinPill}>
+                    <FlatIcon name="coin" size={12} color={THEME.goldBright} />
+                    <Text style={styles.giftCoinText}>+{g.coinsBonus}</Text>
+                  </View>
+                </View>
+
                 <Text style={styles.giftCardSub}>{g.subtitleEs}</Text>
-                <Text
-                  style={[
-                    styles.giftStatusLabel,
-                    canClaim && { color: '#E11D48' },
-                    isClaimed && { color: '#15803D' },
-                  ]}
-                >
-                  {isClaimed
-                    ? `✓ Abierto (+${g.coinsBonus} monedas · "${g.unlockCatchphrase}")`
-                    : canClaim
-                      ? `¡TOCA PARA ABRIR! (+${g.coinsBonus} monedas + Objeto 3D)`
-                      : `Requiere ${g.minStreak} días de racha`}
-                </Text>
+
+                {isClaimed ? (
+                  <View style={styles.giftClaimedPill}>
+                    <FlatIcon name="check" size={12} color="#15803D" />
+                    <Text style={styles.giftClaimedText} numberOfLines={1}>
+                      Abierto · “{g.unlockCatchphrase}”
+                    </Text>
+                  </View>
+                ) : canClaim ? (
+                  <View style={styles.giftOpenBtn}>
+                    <FlatIcon name="sparkle" size={13} color="#FFFFFF" />
+                    <Text style={styles.giftOpenBtnText}>Abrir premio ahora</Text>
+                  </View>
+                ) : (
+                  <View style={{ gap: 4, marginTop: 2 }}>
+                    <View style={styles.giftMiniTrack}>
+                      <View style={[styles.giftMiniFill, { width: `${Math.round(ratio * 100)}%`, backgroundColor: toneColor }]} />
+                    </View>
+                    <Text style={styles.giftStatusLabel}>
+                      {progress.streak}/{g.minStreak} días de racha
+                    </Text>
+                  </View>
+                )}
               </View>
             </PressableScale>
           );
@@ -1108,67 +1148,165 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   giftSectionWrap: {
-    gap: 10,
+    gap: 14,
   },
-  giftHeaderRow: {
+  giftHero: {
+    backgroundColor: PASTEL.violet,
+    borderRadius: 24,
+    padding: 16,
+    gap: 12,
+  },
+  giftHeroTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
-  giftSectionTitle: {
+  giftHeroTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 19,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
+  giftHeroSub: {
+    fontFamily: FONTS.semi,
     fontSize: 13,
-    fontWeight: '900',
-    color: TOON_INK,
+    color: THEME.ink2,
+    lineHeight: 18,
+  },
+  giftHeroMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  giftHeroMeta: {
+    fontFamily: FONTS.bold,
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#6D4AFF',
   },
   streakCountPill: {
-    backgroundColor: '#FFF3E0',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#FF9F1C',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
   },
   streakCountPillText: {
-    fontSize: 11,
+    fontFamily: FONTS.extraBold,
+    fontSize: 13,
     fontWeight: '800',
     color: '#C84B00',
   },
   giftsGrid: {
-    gap: 8,
+    gap: 10,
   },
   giftCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 12,
-    borderRadius: 20,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 2,
-    borderColor: '#E2E8F0',
+    padding: 14,
+    borderRadius: 22,
+    backgroundColor: THEME.bg,
+    borderWidth: 1.5,
+    borderColor: THEME.hairline,
   },
   giftCardReady: {
-    backgroundColor: '#FFF1F2',
+    backgroundColor: '#FFF5F7',
     borderColor: '#FB7185',
   },
   giftCardClaimed: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
+    backgroundColor: '#F2FCF6',
+    borderColor: '#B8EDD0',
+  },
+  giftIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  giftRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   giftCardTitle: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: TOON_INK,
+    flex: 1,
+    fontFamily: FONTS.extraBold,
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: THEME.ink,
+  },
+  giftCoinPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+  },
+  giftCoinText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#B57B00',
   },
   giftCardSub: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#475569',
-    marginTop: 1,
+    fontFamily: FONTS.semi,
+    fontSize: 12.5,
+    color: THEME.ink2,
+    lineHeight: 17,
+  },
+  giftClaimedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  giftClaimedText: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#15803D',
+  },
+  giftOpenBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#E11D48',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    marginTop: 3,
+  },
+  giftOpenBtnText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  giftMiniTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#E6E4EE',
+    overflow: 'hidden',
+  },
+  giftMiniFill: {
+    height: '100%',
+    borderRadius: 3,
+    minWidth: 4,
   },
   giftStatusLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#64748B',
-    marginTop: 3,
+    fontFamily: FONTS.bold,
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: THEME.ink3,
   },
 });

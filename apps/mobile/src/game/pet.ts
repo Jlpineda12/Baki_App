@@ -1233,8 +1233,8 @@ export const STREAK_SURPRISE_GIFTS: StreakSurpriseGift[] = [
   {
     id: 'gift-welcome',
     minStreak: 0,
-    titleEs: 'Cofre de Bienvenida de la Isla',
-    subtitleEs: 'Un regalo inicial de tu compañero 3D para decorar su santuario.',
+    titleEs: 'Regalo de Bienvenida',
+    subtitleEs: 'Un obsequio inicial de tu Baki para celebrar tu primer paso.',
     coinsBonus: 20,
     unlockProp: 'boombox',
     unlockCatchphrase: 'Rock and roll!',
@@ -1242,8 +1242,8 @@ export const STREAK_SURPRISE_GIFTS: StreakSurpriseGift[] = [
   {
     id: 'gift-streak-1',
     minStreak: 1,
-    titleEs: 'Regalo de Llamita Encendida (1+ día)',
-    subtitleEs: '¡Encendiste tu fuego de práctica! Tu mascota encontró esto en la cumbre.',
+    titleEs: 'Llama Encendida',
+    subtitleEs: 'Mantén 1 día de racha para ganar monedas y frase nueva.',
     coinsBonus: 25,
     unlockProp: 'bonsai',
     unlockCatchphrase: 'Unstoppable!',
@@ -1251,8 +1251,8 @@ export const STREAK_SURPRISE_GIFTS: StreakSurpriseGift[] = [
   {
     id: 'gift-streak-3',
     minStreak: 3,
-    titleEs: 'Cofre Real de Racha (3+ días)',
-    subtitleEs: '¡3 días seguidos dominando tus islas! Recompensa épica desbloqueada.',
+    titleEs: 'Racha Imparable',
+    subtitleEs: '3 días seguidos practicando tus islas de inglés.',
     coinsBonus: 40,
     unlockProp: 'treasure',
     unlockCatchphrase: 'Legend in the making!',
@@ -1260,8 +1260,8 @@ export const STREAK_SURPRISE_GIFTS: StreakSurpriseGift[] = [
   {
     id: 'gift-streak-7',
     minStreak: 7,
-    titleEs: 'Reliquia Astral (7+ días)',
-    subtitleEs: '¡Una semana entera de fuego encendido! El telescopio estelar es tuyo.',
+    titleEs: 'Semana Perfecta',
+    subtitleEs: 'Una semana entera con tu llama encendida junto a tu Baki.',
     coinsBonus: 65,
     unlockProp: 'telescope',
     unlockCatchphrase: 'To the stars and beyond!',

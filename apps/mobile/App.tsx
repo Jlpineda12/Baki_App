@@ -153,6 +153,17 @@ function TabsRoute() {
 function DetailRoute({ route }: NativeStackScreenProps<RootStackParamList, 'screen'>) {
   const { goBack } = useGame();
   const screen = route.params?.screen ?? { name: 'tabs' };
+  if (screen.name === 'unit') {
+    return (
+      <View style={styles.unitViewport}>
+        <View style={styles.unitInner}>
+          <ErrorBoundary variant="screen" name={`pantalla ${screen.name}`} resetKey={route.key} onExit={goBack}>
+            <DetailContent screen={screen} />
+          </ErrorBoundary>
+        </View>
+      </View>
+    );
+  }
   return (
     <ScreenFrame fullScreen>
       <ErrorBoundary variant="screen" name={`pantalla ${screen.name}`} resetKey={route.key} onExit={goBack}>
@@ -376,4 +387,6 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: THEME.bg },
   scrollContent: { alignItems: 'center' },
   maxWidth: { width: '100%', maxWidth: 640 },
+  unitViewport: { flex: 1, backgroundColor: THEME.bg, alignItems: 'center' },
+  unitInner: { flex: 1, width: '100%', maxWidth: 560 },
 });

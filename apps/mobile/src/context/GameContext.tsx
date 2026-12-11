@@ -587,6 +587,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Escribe tu nombre de jugador.' };
       }
 
+      const cleanPin = (input.pin ?? '').replace(/\D/g, '').trim();
+      if (cleanPin.length < 4) {
+        return { ok: false, error: 'Crea un PIN obligatorio de al menos 4 dígitos.' };
+      }
+
       const duplicate = accounts.find(
         (a) =>
           a.handle.toLowerCase() === cleanHandle.toLowerCase() ||
@@ -1233,6 +1238,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         registerAccount({
           playerName: config.name ?? 'Jugador',
           handle: `@${(config.name ?? 'jugador').toLowerCase()}`,
+          pin: '0000',
           level,
           pet: config,
         });
