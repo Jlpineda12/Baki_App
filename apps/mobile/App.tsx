@@ -7,6 +7,7 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useFonts } from 'expo-font';
@@ -25,6 +26,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { stopAllAudio } from './src/services/neuralTts';
 import { navigationRef, type RootStackParamList } from './src/navigation/navigationRef';
 import { CompanionTraveler, RewardToast, TabBar, TopBar } from './src/components/AppChrome';
+import { DesktopRightRail, DesktopSidebar } from './src/components/DesktopChrome';
 import { PaperTextureOverlay } from './src/components/TexturedBackdrop';
 import { SplashScreen } from './src/components/SplashScreen';
 import { GrowthCelebration } from './src/components/GrowthCelebration';
@@ -105,17 +107,23 @@ function TabContent() {
   return <HomeScreen />;
 }
 
-/** Marco común: lienzo limpio, desplazamiento vertical y ancho máximo legible. */
+/** Marco común: lienzo limpio, desplazamiento vertical y ancho máximo legible (adaptado a móvil y escritorio). */
 function ScreenFrame({ children, fullScreen = false }: { children: React.ReactNode; fullScreen?: boolean }) {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 960;
   return (
     <View style={{ flex: 1, backgroundColor: THEME.bg }}>
       <ScrollView
         style={{ flex: 1, backgroundColor: 'transparent' }}
-        contentContainerStyle={[styles.scrollContent, fullScreen && { paddingBottom: 32 }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isDesktop && styles.desktopScrollPad,
+          fullScreen && { paddingBottom: 32 },
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.maxWidth}>{children}</View>
+        <View style={[styles.maxWidth, isDesktop && styles.desktopMaxWidth]}>{children}</View>
       </ScrollView>
     </View>
   );
@@ -153,11 +161,13 @@ function TabsRoute() {
 
 function DetailRoute({ route }: NativeStackScreenProps<RootStackParamList, 'screen'>) {
   const { goBack } = useGame();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 960;
   const screen = route.params?.screen ?? { name: 'tabs' };
   if (screen.name === 'unit') {
     return (
-      <View style={styles.unitViewport}>
-        <View style={styles.unitInner}>
+      <View style={[styles.unitViewport, isDesktop && styles.unitDesktopBg]}>
+        <View style={[styles.unitInner, isDesktop && styles.unitDesktopCard]}>
           <ErrorBoundary variant="screen" name={`pantalla ${screen.name}`} resetKey={route.key} onExit={goBack}>
             <DetailContent screen={screen} />
           </ErrorBoundary>
@@ -224,6 +234,9 @@ function ScreenTransition({
 
 function Shell() {
   const { ready, currentAccount, progress, pet, streakView, syncNavigation, screen, tab } = useGame();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 960;
+  const isWideDesktop = width >= 1220;
   const [splashDone, setSplashDone] = useState(false);
 
   // Al cambiar de pestaña o pantalla, cancela de inmediato cualquier audio previo para evitar solapamientos.
@@ -324,42 +337,61 @@ function Shell() {
   }
 
   const isFullScreenFocus = screen.name !== 'tabs';
+  const showDesktopChrome = isDesktop && !isFullScreenFocus;
 
   return (
     <View style={{ flex: 1 }}>
       <StatusBar barStyle="dark-content" backgroundColor={THEME.bg} />
-      <NavigationContainer
-        key={currentAccount.id}
-        ref={navigationRef}
-        theme={navTheme}
-        onReady={syncNavigation}
-        onStateChange={syncNavigation}
-      >
-        {!isFullScreenFocus ? (
-          <ErrorBoundary name="barra superior" fallback={null}>
-            <TopBar />
+      <View style={{ flex: 1, flexDirection: showDesktopChrome ? 'row' : 'column' }}>
+        {showDesktopChrome ? (
+          <ErrorBoundary name="barra lateral escritorio" fallback={null}>
+            <DesktopSidebar />
           </ErrorBoundary>
         ) : null}
-        <View style={{ flex: 1 }}>
-          <Stack.Navigator
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: THEME.bg },
-              animation: 'slide_from_right',
-              gestureEnabled: true,
-              fullScreenGestureEnabled: true,
-            }}
+
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <NavigationContainer
+            key={currentAccount.id}
+            ref={navigationRef}
+            theme={navTheme}
+            onReady={syncNavigation}
+            onStateChange={syncNavigation}
           >
-            <Stack.Screen name="tabs" component={TabsRoute} />
-            <Stack.Screen name="screen" component={DetailRoute} />
-          </Stack.Navigator>
+            {!isFullScreenFocus && !isDesktop ? (
+              <ErrorBoundary name="barra superior" fallback={null}>
+                <TopBar />
+              </ErrorBoundary>
+            ) : null}
+            <View style={{ flex: 1 }}>
+              <Stack.Navigator
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: THEME.bg },
+                  animation: 'slide_from_right',
+                  gestureEnabled: true,
+                  fullScreenGestureEnabled: true,
+                }}
+              >
+                <Stack.Screen name="tabs" component={TabsRoute} />
+                <Stack.Screen name="screen" component={DetailRoute} />
+              </Stack.Navigator>
+            </View>
+          </NavigationContainer>
+
+          {!isFullScreenFocus && !isDesktop ? (
+            <ErrorBoundary name="barra de pestañas" fallback={null}>
+              <TabBar />
+            </ErrorBoundary>
+          ) : null}
         </View>
-      </NavigationContainer>
-      {!isFullScreenFocus ? (
-        <ErrorBoundary name="barra de pestañas" fallback={null}>
-          <TabBar />
-        </ErrorBoundary>
-      ) : null}
+
+        {showDesktopChrome && isWideDesktop ? (
+          <ErrorBoundary name="panel compañero escritorio" fallback={null}>
+            <DesktopRightRail />
+          </ErrorBoundary>
+        ) : null}
+      </View>
+
       <ErrorBoundary name="avisos" fallback={null}>
         <RewardToast />
         <StreakCelebration />
@@ -392,7 +424,18 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: THEME.bg },
   scrollContent: { alignItems: 'center' },
+  desktopScrollPad: { paddingHorizontal: 28, paddingTop: 18, paddingBottom: 36 },
   maxWidth: { width: '100%', maxWidth: 640 },
+  desktopMaxWidth: { maxWidth: 760 },
   unitViewport: { flex: 1, backgroundColor: THEME.bg, alignItems: 'center' },
+  unitDesktopBg: { backgroundColor: '#F3F1F8', paddingVertical: 20, paddingHorizontal: 24 },
   unitInner: { flex: 1, width: '100%', maxWidth: 560 },
+  unitDesktopCard: {
+    maxWidth: 680,
+    backgroundColor: THEME.bg,
+    borderRadius: 32,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: '#E8E5F0',
+  },
 });

@@ -211,15 +211,18 @@ export function TutorialOverlay() {
     finishTutorial();
   };
 
+  // Detecta si el botón señalado vive en la barra lateral de escritorio o en la barra inferior móvil.
+  const isSidebarTarget = Boolean(targetRect && width >= 960 && targetRect.x < 300 && targetRect.y < height * 0.78);
   const spotCenterX = targetRect ? targetRect.x + targetRect.width / 2 : 0;
   const badgeW = Math.min(116, Math.max(82, Math.round(width * 0.24)));
   const badgeLeft = targetRect ? Math.max(12, Math.min(width - badgeW - 12, spotCenterX - badgeW / 2)) : 0;
 
   // Espacio seguro arriba y abajo para que la tarjeta NUNCA se recorte en ningún dispositivo ni tape el botón señalado.
   const topSafe = Math.max(14, insets.top + 10);
-  const bottomSafe = targetRect
-    ? Math.max(insets.bottom + 84, Math.min(height * 0.36, Math.round(height - targetRect.y + 44)))
-    : Math.max(24, insets.bottom + 18);
+  const bottomSafe =
+    targetRect && !isSidebarTarget
+      ? Math.max(insets.bottom + 84, Math.min(height * 0.36, Math.round(height - targetRect.y + 44)))
+      : Math.max(24, insets.bottom + 18);
   const maxCardHeight = Math.max(220, height - topSafe - bottomSafe - 8);
   const spotLabel = step.tab === 'pet' ? petName : step.spotLabel;
   const buddySize = compactH || compactW ? 56 : 70;
@@ -233,8 +236,9 @@ export function TutorialOverlay() {
           {
             paddingTop: topSafe,
             paddingBottom: bottomSafe,
-            paddingHorizontal: horizontalPad,
-            justifyContent: targetRect ? 'flex-end' : 'center',
+            paddingLeft: isSidebarTarget ? Math.min(280, Math.round(targetRect!.x + targetRect!.width + 24)) : horizontalPad,
+            paddingRight: horizontalPad,
+            justifyContent: targetRect && !isSidebarTarget ? 'flex-end' : 'center',
           },
         ]}
       >
