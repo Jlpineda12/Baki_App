@@ -348,7 +348,7 @@
 .spotlight-card:hover::before {
   opacity: 1;
 }
-.spotlight-card > * {
+.spotlight-card > :not(.absolute) {
   position: relative;
   z-index: 2;
 }
