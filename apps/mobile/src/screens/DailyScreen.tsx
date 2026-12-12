@@ -365,8 +365,9 @@ function DailyItemCard({
   hasNextPending?: boolean;
 }) {
   const { locale } = useAppState();
-  const { isDoneToday, markDoneToday } = useGame();
-  const speakLockedToday = isDoneToday(`daily:speak:${item.id}`);
+  const { isDoneToday, markDoneToday, countDoneToday } = useGame();
+  const persistedSpeakTries = countDoneToday(`daily:speak:try:${item.id}:`);
+  const part1AlreadyDone = isDoneToday(`daily:quiz:p1:${item.id}`);
   const meta = DAILY_CATEGORY_META[item.category];
   const st = CATEGORY_STYLE[item.category];
   // Reto 1 (completar) + Reto 2 (construir la oración)
@@ -375,7 +376,7 @@ function DailyItemCard({
     () => buildSentenceTiles(item.examples[0] ?? item.quiz.sentence.replace('___', item.quiz.answer), `db-${item.id}`),
     [item]
   );
-  const [quizPart, setQuizPart] = useState<1 | 2>(1);
+  const [quizPart, setQuizPart] = useState<1 | 2>(part1AlreadyDone ? 2 : 1);
   const [picked, setPicked] = useState<string | null>(null);
   const [placedIds, setPlacedIds] = useState<number[]>([]);
   const [builderStatus, setBuilderStatus] = useState<'idle' | 'right' | 'wrong'>('idle');
@@ -388,7 +389,7 @@ function DailyItemCard({
   const [noTranscript, setNoTranscript] = useState(false);
   const [pron, setPron] = useState<PronunciationReport | null>(null);
   const [reviewing, setReviewing] = useState(false);
-  const [speakTries, setSpeakTries] = useState(0);
+  const [speakTries, setSpeakTries] = useState(persistedSpeakTries);
   const [speakBest, setSpeakBest] = useState<number | null>(null);
   const attemptRef = useRef(0);
   const [step, setStep] = useState<'learn' | 'quiz' | 'speak'>('learn');
@@ -399,8 +400,17 @@ function DailyItemCard({
     stopAllAudio();
   }, [step]);
 
+  const effectiveSpeakTries = Math.min(MAX_DAILY_SPEAK_ATTEMPTS, Math.max(speakTries, persistedSpeakTries));
+  const speakLockedToday =
+    isAlbumReview || isDoneToday(`daily:speak:${item.id}`) || effectiveSpeakTries >= MAX_DAILY_SPEAK_ATTEMPTS;
   const quizLocked = isAlbumReview || quizAlreadyDone || quizFinishedNow;
   const part1Correct = picked === item.quiz.answer;
+
+  const handleStepChange = (next: 'learn' | 'quiz' | 'speak') => {
+    if (next === 'quiz' && quizLocked) return;
+    if (next === 'speak' && speakLockedToday) return;
+    setStep(next);
+  };
 
   const checkBuilder = () => {
     const built = placedIds
@@ -422,16 +432,23 @@ function DailyItemCard({
       <SegmentTabs
         compact
         value={step}
-        onChange={setStep}
+        onChange={handleStepChange}
         items={[
           { id: 'learn', label: 'Aprende', icon: 'learn-lamp' },
           {
             id: 'quiz',
-            label: 'Quiz',
+            label: quizLocked ? 'Quiz ✓' : 'Quiz',
             icon: 'quiz-stars',
             done: quizLocked,
+            disabled: quizLocked && step !== 'quiz',
           },
-          { id: 'speak', label: 'Dilo', icon: 'say-wave', done: speakLockedToday || !!alignment || speakBest !== null },
+          {
+            id: 'speak',
+            label: speakLockedToday ? 'Dilo ✓' : 'Dilo',
+            icon: 'say-wave',
+            done: speakLockedToday,
+            disabled: speakLockedToday && step !== 'speak',
+          },
         ]}
       />
 
@@ -640,7 +657,11 @@ function DailyItemCard({
                 </PressableScale>
               </View>
               <View style={ui.row}>
-                <Button label="Practicar voz" icon="mic" small variant="secondary" onPress={() => setStep('speak')} style={{ flex: 1 }} />
+                {!speakLockedToday ? (
+                  <Button label="Practicar voz (3 intentos)" icon="mic" small variant="secondary" onPress={() => setStep('speak')} style={{ flex: 1 }} />
+                ) : (
+                  <Button label="Volver al inicio" icon="arrow-left" small variant="secondary" onPress={() => setStep('learn')} style={{ flex: 1 }} />
+                )}
                 {hasNextPending && onNextPending ? (
                   <Button label="Siguiente del cofre →" icon="arrow-forward" small onPress={onNextPending} style={{ flex: 1 }} />
                 ) : null}
@@ -674,6 +695,7 @@ function DailyItemCard({
                       disabled={picked !== null}
                       onPress={() => {
                         setPicked(opt);
+                        markDoneToday(`daily:quiz:p1:${item.id}`);
                       }}
                     />
                   );
@@ -794,23 +816,44 @@ function DailyItemCard({
               <Badge
                 label={
                   speakBest !== null
-                    ? `Mejor: ${speakBest}% · ${speakTries}/${MAX_DAILY_SPEAK_ATTEMPTS}`
-                    : `${speakTries}/${MAX_DAILY_SPEAK_ATTEMPTS} intentos`
+                    ? `Mejor: ${speakBest}% · ${effectiveSpeakTries}/${MAX_DAILY_SPEAK_ATTEMPTS}`
+                    : `${effectiveSpeakTries}/${MAX_DAILY_SPEAK_ATTEMPTS} intentos`
                 }
                 color={speakBest !== null ? THEME.green : THEME.violet}
                 bg={speakBest !== null ? '#EAF8EF' : PASTEL.violet}
               />
             </View>
             <Text style={[TYPE.headline, { fontSize: 18, lineHeight: 25 }]}>“{practiceSentence}”</Text>
-            {speakLockedToday || speakTries >= MAX_DAILY_SPEAK_ATTEMPTS ? (
-              <View style={{ gap: 10, alignItems: 'center', paddingVertical: 6 }}>
-                <Badge label="Pronunciación completada hoy" color={THEME.green} bg="#EAF8EF" icon="checkmark-circle" />
-                <Text style={[TYPE.footnote, { textAlign: 'center' }]}>
-                  {speakBest !== null
-                    ? `Completaste tu práctica de voz en esta frase hoy (mejor puntaje: ${speakBest}%).`
-                    : 'Ya practicaste la pronunciación de esta frase hoy. Mañana llegan nuevas expresiones.'}
-                </Text>
-                <Button label="Escuchar modelo" icon="volume-high" small variant="secondary" onPress={() => say(practiceSentence)} />
+            {speakLockedToday ? (
+              <View style={{ gap: 12, paddingVertical: 6 }}>
+                <View style={{ alignItems: 'center', gap: 8 }}>
+                  <Badge
+                    label={
+                      effectiveSpeakTries >= MAX_DAILY_SPEAK_ATTEMPTS
+                        ? '3/3 intentos usados · Cerrado hoy'
+                        : 'Pronunciación completada hoy'
+                    }
+                    color={THEME.green}
+                    bg="#EAF8EF"
+                    icon="checkmark-circle"
+                  />
+                  <Text style={[TYPE.footnote, { textAlign: 'center' }]}>
+                    {speakBest !== null
+                      ? `Tu mejor puntaje hoy fue ${speakBest}%. Solo se permiten ${MAX_DAILY_SPEAK_ATTEMPTS} intentos por expresión al día.`
+                      : 'Ya completaste tus intentos de pronunciación para esta expresión hoy. Puedes seguir repasándola en «Aprende».'}
+                  </Text>
+                </View>
+                {pron ? (
+                  <PronunciationReportView report={pron} locale={locale} reviewing={reviewing} />
+                ) : alignment ? (
+                  <AlignmentView result={alignment} />
+                ) : null}
+                <View style={ui.row}>
+                  <Button label="Volver al inicio" icon="arrow-left" small variant="secondary" onPress={() => setStep('learn')} style={{ flex: 1 }} />
+                  {hasNextPending && onNextPending ? (
+                    <Button label="Siguiente del cofre →" icon="arrow-forward" small onPress={onNextPending} style={{ flex: 1 }} />
+                  ) : null}
+                </View>
               </View>
             ) : !practicing ? (
               <View style={ui.rowWrap}>
@@ -821,15 +864,20 @@ function DailyItemCard({
                   variant="secondary"
                   onPress={() => say(practiceSentence)}
                 />
-                <Button label="Practicar pronunciación" icon="mic" small onPress={() => setPracticing(true)} />
+                <Button
+                  label={`Practicar (${MAX_DAILY_SPEAK_ATTEMPTS - effectiveSpeakTries} restantes)`}
+                  icon="mic"
+                  small
+                  onPress={() => setPracticing(true)}
+                />
               </View>
             ) : (
               <>
                 <RecorderPanel
-                  key={`daily-rec-${item.id}-${speakTries}`}
+                  key={`daily-rec-${item.id}-${effectiveSpeakTries}`}
                   locale={locale}
                   maxSeconds={25}
-                  hint={`Lee la frase en voz alta (intento ${speakTries + 1} de ${MAX_DAILY_SPEAK_ATTEMPTS})`}
+                  hint={`Lee la frase en voz alta (intento ${effectiveSpeakTries + 1} de ${MAX_DAILY_SPEAK_ATTEMPTS})`}
                   referenceText={practiceSentence}
                   onResult={(out) => {
                     const attempt = ++attemptRef.current;
@@ -846,9 +894,10 @@ function DailyItemCard({
                     setAlignment(al);
                     if (!failed) {
                       const score = out.pronunciation ? out.pronunciation.pronScore : al?.accuracy ?? 0;
-                      const nextTries = speakTries + 1;
+                      const nextTries = effectiveSpeakTries + 1;
                       setSpeakBest((prev) => (prev === null ? score : Math.max(prev, score)));
                       setSpeakTries(nextTries);
+                      markDoneToday(`daily:speak:try:${item.id}:${nextTries}`);
                       if (score >= 70 || nextTries >= MAX_DAILY_SPEAK_ATTEMPTS) {
                         markDoneToday(`daily:speak:${item.id}`);
                       }

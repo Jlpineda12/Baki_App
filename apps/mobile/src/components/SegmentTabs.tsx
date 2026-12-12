@@ -16,6 +16,8 @@ export interface SegmentItem<T extends string> {
   dot?: boolean;
   /** Paso completado (check verde). */
   done?: boolean;
+  /** Bloqueado / no clickable (ej. ya completado hoy). */
+  disabled?: boolean;
 }
 
 /**
@@ -48,10 +50,18 @@ export function SegmentTabs<T extends string>({
         return (
           <PressableScale
             key={it.id}
+            disabled={it.disabled}
             hapticKind="select"
-            onPress={() => onChange(it.id)}
+            onPress={() => {
+              if (!it.disabled) onChange(it.id);
+            }}
             scaleTo={0.96}
-            style={[styles.tab, compact && styles.tabCompact, active && styles.tabActive]}
+            style={[
+              styles.tab,
+              compact && styles.tabCompact,
+              active && styles.tabActive,
+              it.disabled && { opacity: 0.58 },
+            ]}
           >
             <View style={[styles.inner, compact && { flexDirection: 'row', gap: 6 }]}>
               {iconName ? (
