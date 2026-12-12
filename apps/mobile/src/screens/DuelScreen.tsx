@@ -27,7 +27,9 @@ import { Badge, Button, Card, ScreenHeader, ui } from '../components/ui';
 import {
   createNewDuel,
   fetchDuelLobby,
+  fetchDuelStatus,
   joinDuelCode,
+  respondDuelInvite,
   submitDuelScores,
   type DuelPlayerCard,
   type DuelRecordDTO,
@@ -46,13 +48,14 @@ const MAX_DUELS_PER_DAY = 3;
  *   + Ronda 5 final de Pronunciación con voz real.
  * - Soporta reto directo a compañeros del mismo nivel o por código de 6 caracteres.
  */
-export function DuelScreen() {
+export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
   const { goBack, setTab, currentAccount, progress, pet, petStage, completeActivity } = useGame();
   const { locale } = useAppState();
   const isEn = getUiLanguage() === 'en';
   const duelUnlocked = isDuelUnlockedForLevel(progress.level);
 
-  const [view, setView] = useState<'lobby' | 'play' | 'result'>('lobby');
+  const [view, setView] = useState<'lobby' | 'waiting' | 'countdown' | 'play' | 'result'>('lobby');
+  const [countdown, setCountdown] = useState(3);
   const [lobbyTab, setLobbyTab] = useState<'peers' | 'duels'>('peers');
   const [peers, setPeers] = useState<DuelPlayerCard[]>([]);
   const [duels, setDuels] = useState<DuelRecordDTO[]>([]);
@@ -60,6 +63,7 @@ export function DuelScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState('');
+  const initialLoadedRef = useRef<string | null>(null);
 
   // Duelo activo
   const [activeDuel, setActiveDuel] = useState<DuelRecordDTO | null>(null);
@@ -80,26 +84,35 @@ export function DuelScreen() {
   const pin = currentAccount?.pin ?? '';
   const hasCloudAuth = Boolean(handle && pin.replace(/\D/g, '').length >= 4);
 
-  const loadLobby = useCallback(async () => {
+  const loadLobby = useCallback(async (silent = false) => {
     if (!hasCloudAuth || !duelUnlocked) {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    setError(null);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     const res = await fetchDuelLobby(handle, pin);
     if (res.ok) {
       setPeers(res.data.peers);
       setDuels(res.data.duels);
-    } else {
+    } else if (!silent) {
       setError(res.error);
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, [handle, pin, hasCloudAuth, duelUnlocked]);
 
   useEffect(() => {
     void loadLobby();
   }, [loadLobby]);
+
+  // Refresco silencioso en el lobby cada 4 s para ver invitaciones entrantes en vivo
+  useEffect(() => {
+    if (view !== 'lobby' || !hasCloudAuth || !duelUnlocked) return;
+    const id = setInterval(() => void loadLobby(true), 4000);
+    return () => clearInterval(id);
+  }, [view, hasCloudAuth, duelUnlocked, loadLobby]);
 
   useEffect(() => () => stopAllAudio(), []);
 
@@ -116,7 +129,7 @@ export function DuelScreen() {
     return null;
   }, [activeDuel, handle]);
 
-  const startPlayingDuel = (duel: DuelRecordDTO) => {
+  const beginPlayNow = useCallback((duel: DuelRecordDTO, withCountdown = false) => {
     stopAllAudio();
     const isCh = duel.challenger_handle.toLowerCase() === handle.toLowerCase();
     const alreadySubmitted = isCh ? duel.challenger_score !== null : duel.opponent_score !== null;
@@ -135,8 +148,100 @@ export function DuelScreen() {
     setRoundResults([]);
     setTimeLeft(ROUND_SECONDS);
     roundStartRef.current = Date.now();
-    setView('play');
-  };
+    if (withCountdown) {
+      setCountdown(3);
+      playSfx('fanfare');
+      setView('countdown');
+    } else {
+      setView('play');
+    }
+  }, [handle]);
+
+  const startPlayingDuel = useCallback((duel: DuelRecordDTO) => {
+    stopAllAudio();
+    const isCh = duel.challenger_handle.toLowerCase() === handle.toLowerCase();
+    const alreadySubmitted = isCh ? duel.challenger_score !== null : duel.opponent_score !== null;
+    setActiveDuel(duel);
+    if (alreadySubmitted || duel.status === 'completed') {
+      setView('result');
+      return;
+    }
+    if (duel.status === 'invited' || duel.status === 'waiting') {
+      setView('waiting');
+      return;
+    }
+    beginPlayNow(duel, true);
+  }, [handle, beginPlayNow]);
+
+  // Si llegamos desde el banner global al aceptar un reto, abrimos directamente la cuenta regresiva sincronizada
+  useEffect(() => {
+    if (!initialDuelId || !hasCloudAuth || !duelUnlocked) return;
+    if (initialLoadedRef.current === initialDuelId) return;
+    initialLoadedRef.current = initialDuelId;
+    fetchDuelStatus(handle, pin, initialDuelId).then((res) => {
+      if (res.ok) beginPlayNow(res.data.duel, res.data.duel.status === 'active');
+    });
+  }, [initialDuelId, hasCloudAuth, duelUnlocked, handle, pin, beginPlayNow]);
+
+  // Sala de espera: consulta cada 2 s hasta que el rival acepte (o rechace)
+  useEffect(() => {
+    if (view !== 'waiting' || !activeDuel || !hasCloudAuth) return;
+    let alive = true;
+    const id = setInterval(async () => {
+      const res = await fetchDuelStatus(handle, pin, activeDuel.id);
+      if (!alive || !res.ok) return;
+      const fresh = res.data.duel;
+      setActiveDuel(fresh);
+      if (fresh.status === 'active') {
+        beginPlayNow(fresh, true);
+      } else if (fresh.status === 'declined') {
+        playSfx('wrong');
+      }
+    }, 2000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [view, activeDuel, hasCloudAuth, handle, pin, beginPlayNow]);
+
+  // Cuenta regresiva sincronizada 3 -> 2 -> 1 -> ¡a responder los dos al tiempo!
+  useEffect(() => {
+    if (view !== 'countdown') return;
+    if (countdown <= 0) {
+      roundStartRef.current = Date.now();
+      setTimeLeft(ROUND_SECONDS);
+      setView('play');
+      return;
+    }
+    const t = setTimeout(() => {
+      playSfx('tap');
+      setCountdown((c) => c - 1);
+    }, 850);
+    return () => clearTimeout(t);
+  }, [view, countdown]);
+
+  // En pantalla de resultado: sincroniza automáticamente cada 2.5 s hasta que ambos terminen
+  useEffect(() => {
+    if (view !== 'result' || !activeDuel || activeDuel.status === 'completed' || !hasCloudAuth) return;
+    let alive = true;
+    const id = setInterval(async () => {
+      const res = await fetchDuelStatus(handle, pin, activeDuel.id);
+      if (!alive || !res.ok) return;
+      const fresh = res.data.duel;
+      setActiveDuel(fresh);
+      if (fresh.status === 'completed') {
+        if (fresh.winner_handle?.toLowerCase() === handle.toLowerCase()) {
+          playSfx('fanfare');
+          setConfettiTick((c) => c + 1);
+        }
+        void loadLobby(true);
+      }
+    }, 2500);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [view, activeDuel, hasCloudAuth, handle, pin, loadLobby]);
 
   // Temporizador para las 4 rondas trivia
   useEffect(() => {
@@ -227,14 +332,170 @@ export function DuelScreen() {
     }
   };
 
+  const handleRespondInvite = async (duelId: string, action: 'accept' | 'decline') => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await respondDuelInvite(handle, pin, duelId, action);
+    setBusy(false);
+    if (res.ok) {
+      if (action === 'accept') {
+        beginPlayNow(res.data.duel, true);
+      } else {
+        haptic('light');
+        if (view === 'waiting') setView('lobby');
+        void loadLobby(true);
+      }
+    } else {
+      setError(res.error);
+    }
+  };
+
   const todayUtc = new Date().toISOString().slice(0, 10);
-  const duelsPlayedToday = duels.filter((d) => d.created_at.slice(0, 10) === todayUtc).length;
+  const duelsPlayedToday = duels.filter(
+    (d) => d.status !== 'declined' && d.created_at.slice(0, 10) === todayUtc
+  ).length;
   const duelLimitReached = duelsPlayedToday >= MAX_DUELS_PER_DAY;
+
+  const incomingInvites = duels.filter(
+    (d) => d.status === 'invited' && d.opponent_handle?.toLowerCase() === handle.toLowerCase()
+  );
 
   const pendingMyTurn = duels.filter((d) => {
     const isCh = d.challenger_handle.toLowerCase() === handle.toLowerCase();
-    return d.status === 'waiting' && (isCh ? d.challenger_score === null : d.opponent_score === null);
+    return (
+      (d.status === 'active' || d.status === 'waiting') &&
+      (isCh ? d.challenger_score === null : d.opponent_score === null)
+    );
   });
+
+  /* ------------------------------ VISTA 1B: SALA DE ESPERA EN VIVO ------------------------------ */
+  if (view === 'waiting' && activeDuel) {
+    const opp = activeDuel.opponent_json;
+    const declined = activeDuel.status === 'declined';
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader
+          title="Sala de Duelo"
+          subtitle={`Nivel ${activeDuel.level} · Código ${activeDuel.code}`}
+          onBack={() => setView('lobby')}
+          icon="bolt"
+        />
+        <Reveal index={0}>
+          <Card tone={declined ? 'amber' : 'purple'} style={styles.resultCard}>
+            <Badge
+              label={
+                declined
+                  ? 'Reto rechazado'
+                  : opp
+                    ? 'Esperando respuesta en vivo…'
+                    : 'Esperando a que entre con el código…'
+              }
+              bg="#FFFFFF"
+              color={declined ? THEME.red : '#6D4AFF'}
+              icon={declined ? 'close' : 'clock'}
+            />
+
+            <View style={styles.vsBigRow}>
+              <View style={styles.vsPlayerCol}>
+                <BakiBuddy
+                  config={pet}
+                  stage={petStage.stage}
+                  mood={declined ? 'oops' : 'happy'}
+                  size={84}
+                  showVoiceDots={false}
+                />
+                <Text style={styles.vsName} numberOfLines={1}>
+                  {currentAccount?.playerName ?? 'Tú'}
+                </Text>
+              </View>
+
+              <View style={styles.vsCenterBadge}>
+                <Text style={styles.vsCenterText}>VS</Text>
+              </View>
+
+              <View style={styles.vsPlayerCol}>
+                <BakiBuddy
+                  shapeId={(opp?.bakiShape as BakiShapeId) ?? 'arepa'}
+                  colorOverride={opp?.bodyColor ?? '#22B07D'}
+                  mood="happy"
+                  size={84}
+                  showVoiceDots={false}
+                />
+                <Text style={styles.vsName} numberOfLines={1}>
+                  {opp?.playerName ?? (isEn ? 'Waiting…' : 'Esperando…')}
+                </Text>
+              </View>
+            </View>
+
+            <Text style={[TYPE.subhead, { textAlign: 'center', maxWidth: 340 }]}>
+              {declined
+                ? `${opp?.playerName ?? 'Tu rival'} no pudo aceptar el duelo en este momento.`
+                : opp
+                  ? `Le enviamos una invitación en vivo a ${opp.playerName}. Apenas acepte, los dos empiezan al tiempo.`
+                  : `Comparte este código con un compañero de nivel ${activeDuel.level}. Apenas entre, ambos empiezan al tiempo:`}
+            </Text>
+
+            {!declined && !opp ? (
+              <View style={styles.codeShareBox}>
+                <Text style={styles.codeBig}>{activeDuel.code}</Text>
+              </View>
+            ) : null}
+
+            <View style={{ width: '100%' }}>
+              {declined ? (
+                <Button label="Volver a Duelos" icon="arrow-left" onPress={() => setView('lobby')} />
+              ) : (
+                <Button
+                  label="Cancelar reto"
+                  icon="close"
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => void handleRespondInvite(activeDuel.id, 'decline')}
+                />
+              )}
+            </View>
+          </Card>
+        </Reveal>
+      </View>
+    );
+  }
+
+  /* ------------------------------ VISTA 1C: CUENTA REGRESIVA SINCRONIZADA 3-2-1 ------------------------------ */
+  if (view === 'countdown' && activeDuel) {
+    const opp = myRole === 'challenger' ? activeDuel.opponent_json : activeDuel.challenger_json;
+    return (
+      <View style={styles.screen}>
+        <Reveal index={0}>
+          <Card tone="purple" style={[styles.resultCard, { paddingVertical: 32 }]}>
+            <Badge label={`¡Duelo ${activeDuel.level} listo!`} bg="#FFFFFF" color="#6D4AFF" icon="bolt" />
+            <Text style={styles.countdownTitle}>¡Empiezan al tiempo!</Text>
+            <View style={styles.vsBigRow}>
+              <View style={styles.vsPlayerCol}>
+                <BakiBuddy config={pet} stage={petStage.stage} mood="celebrate" state="celebrate" size={82} showVoiceDots={false} />
+                <Text style={styles.vsName} numberOfLines={1}>{currentAccount?.playerName ?? 'Tú'}</Text>
+              </View>
+              <View style={styles.countdownCircle}>
+                <Text style={styles.countdownNum}>{countdown > 0 ? countdown : '¡YA!'}</Text>
+              </View>
+              <View style={styles.vsPlayerCol}>
+                <BakiBuddy
+                  shapeId={(opp?.bakiShape as BakiShapeId) ?? 'arepa'}
+                  colorOverride={opp?.bodyColor ?? '#22B07D'}
+                  mood="celebrate"
+                  state="celebrate"
+                  size={82}
+                  showVoiceDots={false}
+                />
+                <Text style={styles.vsName} numberOfLines={1}>{opp?.playerName ?? 'Rival'}</Text>
+              </View>
+            </View>
+            <Text style={TYPE.subhead}>4 preguntas rápidas + 1 reto final de voz</Text>
+          </Card>
+        </Reveal>
+      </View>
+    );
+  }
 
   /* ------------------------------ VISTA 2: ARENA DE JUEGO ------------------------------ */
   if (view === 'play' && activeDuel && currentRound) {
@@ -619,6 +880,52 @@ export function DuelScreen() {
         icon="bolt"
       />
 
+      {/* Invitaciones entrantes en vivo (Aceptar / Rechazar) */}
+      {incomingInvites.length > 0 ? (
+        <Reveal index={0} style={{ gap: 10 }}>
+          {incomingInvites.map((inv) => (
+            <Card key={inv.id} style={styles.inviteCard}>
+              <View style={ui.row}>
+                <View style={styles.peerAvatar}>
+                  <BakiMiniShape
+                    shapeId={(inv.challenger_json?.bakiShape as BakiShapeId) ?? 'chocoramo'}
+                    color={inv.challenger_json?.bodyColor ?? '#EE428A'}
+                    size={32}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.inviteKicker}>RETO 1V1 EN VIVO · {inv.level}</Text>
+                  <Text style={styles.peerName}>
+                    ¡{inv.challenger_json?.playerName ?? inv.challenger_handle} te reta!
+                  </Text>
+                  <Text style={styles.peerMeta}>Si aceptas, los dos empiezan al tiempo.</Text>
+                </View>
+              </View>
+              <View style={ui.row}>
+                <Button
+                  label="Rechazar"
+                  icon="close"
+                  small
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => void handleRespondInvite(inv.id, 'decline')}
+                />
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label="Aceptar y jugar"
+                    icon="bolt"
+                    small
+                    variant="success"
+                    disabled={busy}
+                    onPress={() => void handleRespondInvite(inv.id, 'accept')}
+                  />
+                </View>
+              </View>
+            </Card>
+          ))}
+        </Reveal>
+      ) : null}
+
       {/* Banner hero compacto flat */}
       <Reveal index={0}>
         <View style={styles.heroCard}>
@@ -755,17 +1062,27 @@ export function DuelScreen() {
                   <Text style={TYPE.subhead}>Reta a un compañero de nivel {progress.level} para jugar.</Text>
                 </Card>
               ) : (
-                duels.map((d) => {
+                duels.filter((d) => d.status !== 'declined').map((d) => {
                   const isCh = d.challenger_handle.toLowerCase() === handle.toLowerCase();
                   const rival = isCh ? d.opponent_json : d.challenger_json;
-                  const myTurn = d.status === 'waiting' && (isCh ? d.challenger_score === null : d.opponent_score === null);
+                  const isIncoming = d.status === 'invited' && !isCh;
+                  const isWaitingAccept = d.status === 'invited' && isCh;
+                  const myTurn =
+                    (d.status === 'active' || d.status === 'waiting') &&
+                    (isCh ? d.challenger_score === null : d.opponent_score === null);
                   const won = d.status === 'completed' && d.winner_handle?.toLowerCase() === handle.toLowerCase();
                   return (
                     <PressableScale
                       key={d.id}
-                      onPress={() => startPlayingDuel(d)}
+                      onPress={() => {
+                        if (isIncoming) void handleRespondInvite(d.id, 'accept');
+                        else startPlayingDuel(d);
+                      }}
                       scaleTo={0.98}
-                      style={[styles.peerRow, myTurn && { borderColor: '#FF7A3D', backgroundColor: '#FFF9F5' }]}
+                      style={[
+                        styles.peerRow,
+                        (myTurn || isIncoming) && { borderColor: '#FF7A3D', backgroundColor: '#FFF9F5' },
+                      ]}
                     >
                       <View style={styles.peerAvatar}>
                         <BakiMiniShape
@@ -781,15 +1098,29 @@ export function DuelScreen() {
                         <Text style={styles.peerMeta}>
                           {d.status === 'completed'
                             ? `${d.challenger_score ?? 0} - ${d.opponent_score ?? 0} · ${won ? '¡Ganaste!' : d.winner_handle ? 'Finalizado' : 'Empate'}`
-                            : myTurn
-                              ? '¡Tu turno! Toca para jugar'
-                              : `Esperando rival · Código ${d.code}`}
+                            : isIncoming
+                              ? '¡Te retó! Toca para aceptar y jugar'
+                              : isWaitingAccept
+                                ? 'Esperando que acepte el reto…'
+                                : myTurn
+                                  ? '¡Tu turno! Toca para jugar'
+                                  : `Esperando resultado de tu rival…`}
                         </Text>
                       </View>
                       <Badge
-                        label={d.status === 'completed' ? (won ? 'Victoria' : 'Ver') : myTurn ? 'Jugar' : d.code}
-                        bg={myTurn ? '#FF7A3D' : won ? PASTEL.mint : PASTEL.violet}
-                        color={myTurn ? '#FFFFFF' : won ? THEME.green : '#6D4AFF'}
+                        label={
+                          d.status === 'completed'
+                            ? won
+                              ? 'Victoria'
+                              : 'Ver'
+                            : isIncoming
+                              ? 'Aceptar'
+                              : myTurn
+                                ? 'Jugar'
+                                : 'En espera'
+                        }
+                        bg={isIncoming ? THEME.green : myTurn ? '#FF7A3D' : won ? PASTEL.mint : PASTEL.violet}
+                        color={isIncoming || myTurn ? '#FFFFFF' : won ? THEME.green : '#6D4AFF'}
                       />
                     </PressableScale>
                   );
@@ -805,6 +1136,23 @@ export function DuelScreen() {
 
 const styles = StyleSheet.create({
   screen: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 48, gap: 14 },
+  inviteCard: {
+    gap: 12,
+    borderWidth: 2,
+    borderColor: '#EE428A',
+    backgroundColor: '#FFF8FB',
+  },
+  inviteKicker: { fontFamily: FONTS.extraBold, fontSize: 10.5, fontWeight: '800', color: '#EE428A', letterSpacing: 0.4 },
+  countdownTitle: { fontFamily: FONTS.displayBold, fontSize: 26, fontWeight: '700', color: THEME.ink },
+  countdownCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#6D4AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countdownNum: { fontFamily: FONTS.displayBold, fontSize: 28, fontWeight: '800', color: '#FFFFFF' },
   heroCard: {
     flexDirection: 'row',
     alignItems: 'center',

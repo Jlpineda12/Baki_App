@@ -4,7 +4,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerCloudAccount } from '../services/accountStore.js';
-import { createDuel, getDuelLobby, joinDuelByCode, submitDuelResult } from '../services/duelStore.js';
+import {
+  createDuel,
+  getDuelLobby,
+  getDuelStatus,
+  getPendingDuelInvites,
+  joinDuelByCode,
+  respondToDuelInvite,
+  submitDuelResult,
+} from '../services/duelStore.js';
 
 test('same-level 1v1 duels enforce CEFR level matching and complete end-to-end', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'baki-duel-test-'));
@@ -106,7 +114,7 @@ test('same-level 1v1 duels enforce CEFR level matching and complete end-to-end',
       ],
     });
     assert.equal(subAna.ok, true);
-    if (subAna.ok) assert.equal(subAna.data.status, 'waiting');
+    if (subAna.ok) assert.equal(subAna.data.status, 'active');
 
     const subMateo = await submitDuelResult({
       handle: '@mateo',
@@ -127,6 +135,32 @@ test('same-level 1v1 duels enforce CEFR level matching and complete end-to-end',
       assert.equal(subMateo.data.opponent_score, 445);
       assert.equal(subMateo.data.winner_handle, '@ana');
     }
+
+    // Direct peer invite flow: invited -> pending visible to Mateo -> decline -> re-invite -> accept -> active
+    const direct1 = await createDuel({ handle: '@ana', pin: '1234', opponentHandle: '@mateo' });
+    assert.equal(direct1.ok, true);
+    if (!direct1.ok) return;
+    assert.equal(direct1.data.status, 'invited');
+
+    const pending1 = await getPendingDuelInvites({ handle: '@mateo', pin: '5678' });
+    assert.equal(pending1.ok, true);
+    if (pending1.ok) assert.equal(pending1.data.invites.length, 1);
+
+    const declined = await respondToDuelInvite({ handle: '@mateo', pin: '5678', duelId: direct1.data.id, action: 'decline' });
+    assert.equal(declined.ok, true);
+    if (declined.ok) assert.equal(declined.data.status, 'declined');
+
+    // Declined invite disappears from pending and does NOT consume daily quota
+    const direct2 = await createDuel({ handle: '@ana', pin: '1234', opponentHandle: '@mateo' });
+    assert.equal(direct2.ok, true);
+    if (!direct2.ok) return;
+    const accepted = await respondToDuelInvite({ handle: '@mateo', pin: '5678', duelId: direct2.data.id, action: 'accept' });
+    assert.equal(accepted.ok, true);
+    if (accepted.ok) assert.equal(accepted.data.status, 'active');
+
+    const liveStatus = await getDuelStatus({ handle: '@ana', pin: '1234', duelId: direct2.data.id });
+    assert.equal(liveStatus.ok, true);
+    if (liveStatus.ok) assert.equal(liveStatus.data.status, 'active');
   } finally {
     if (prevAcc === undefined) delete process.env.ACCOUNT_STORE_FILE;
     else process.env.ACCOUNT_STORE_FILE = prevAcc;

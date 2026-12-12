@@ -25,7 +25,7 @@ export interface DuelRecord {
   code: string;
   level: string;
   seed: string;
-  status: 'waiting' | 'completed';
+  status: 'invited' | 'active' | 'declined' | 'waiting' | 'completed';
   challenger_handle: string;
   opponent_handle: string | null;
   challenger_json: PublicPlayerCard;
@@ -63,6 +63,7 @@ function countDuelsToday(duels: DuelRecord[], handle: string): number {
   const todayUtc = new Date().toISOString().slice(0, 10);
   return duels.filter(
     (d) =>
+      d.status !== 'declined' &&
       d.created_at.slice(0, 10) === todayUtc &&
       (d.challenger_handle.toLowerCase() === clean || d.opponent_handle?.toLowerCase() === clean)
   ).length;
@@ -278,7 +279,8 @@ export async function createDuel(input: {
     code: makeCode(),
     level: me.level,
     seed: `${id}-${randomBytes(4).toString('hex')}`,
-    status: 'waiting',
+    // Reto directo a un compañero → estado 'invited' para que pueda Aceptar o Rechazar y empezar al tiempo.
+    status: opponent ? 'invited' : 'waiting',
     challenger_handle: me.handle,
     opponent_handle: opponent?.handle ?? null,
     challenger_json: me,
@@ -337,12 +339,132 @@ export async function joinDuelByCode(input: {
 
   const updated: DuelRecord = {
     ...duel,
+    status: duel.status === 'completed' ? 'completed' : 'active',
     opponent_handle: me.handle,
     opponent_json: me,
     updated_at: new Date().toISOString(),
   };
   await saveDuel(updated);
   return { ok: true, data: updated };
+}
+
+/** Devuelve invitaciones entrantes activas (últimos 10 minutos) donde el usuario es el retado. */
+export async function getPendingDuelInvites(input: {
+  handle?: unknown;
+  pin?: unknown;
+}): Promise<DuelStoreResult<{ invites: DuelRecord[] }>> {
+  const auth = await verifyAccountCredentials(input.handle, input.pin);
+  if (!auth.ok) return auth;
+  const me = auth.data;
+  if (!isDuelUnlocked(me.level)) return { ok: true, data: { invites: [] } };
+
+  const all = await listDuelsForPlayer(me.handle);
+  const cutoffMs = Date.now() - 10 * 60 * 1000;
+  const myHandleLower = me.handle.toLowerCase();
+  const invites = all.filter(
+    (d) =>
+      d.status === 'invited' &&
+      d.opponent_handle?.toLowerCase() === myHandleLower &&
+      Date.parse(d.created_at) >= cutoffMs
+  );
+  return { ok: true, data: { invites } };
+}
+
+/** Acepta o rechaza un reto (el retador también puede cancelar su propia invitación pendiente). */
+export async function respondToDuelInvite(input: {
+  handle?: unknown;
+  pin?: unknown;
+  duelId?: unknown;
+  action?: unknown;
+}): Promise<DuelStoreResult<DuelRecord>> {
+  const auth = await verifyAccountCredentials(input.handle, input.pin);
+  if (!auth.ok) return auth;
+  const me = auth.data;
+  if (!isDuelUnlocked(me.level)) return DUEL_LOCKED_ERR;
+
+  const action = input.action === 'accept' ? 'accept' : input.action === 'decline' ? 'decline' : null;
+  if (!action) {
+    return { ok: false, status: 400, code: 'invalid_action', error: 'Acción inválida.' };
+  }
+
+  const duel = await findDuelById(String(input.duelId ?? '').trim());
+  if (!duel) {
+    return { ok: false, status: 404, code: 'duel_not_found', error: 'Duelo no encontrado.' };
+  }
+
+  const isChallenger = duel.challenger_handle.toLowerCase() === me.handle.toLowerCase();
+  const isOpponent = duel.opponent_handle?.toLowerCase() === me.handle.toLowerCase();
+
+  if (action === 'accept') {
+    if (!isOpponent) {
+      return { ok: false, status: 403, code: 'not_invited', error: 'Solo el jugador retado puede aceptar.' };
+    }
+    if (duel.status === 'declined') {
+      return { ok: false, status: 409, code: 'duel_declined', error: 'Esta invitación ya fue cancelada.' };
+    }
+    if (duel.level !== me.level) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'level_mismatch',
+        error: `Este duelo es para nivel ${duel.level}. Solo puedes retar a compañeros de tu nivel (${me.level}).`,
+      };
+    }
+    const existingDuels = await listDuelsForPlayer(me.handle);
+    if (countDuelsToday(existingDuels.filter((d) => d.id !== duel.id), me.handle) >= MAX_DUELS_PER_DAY) {
+      return {
+        ok: false,
+        status: 429,
+        code: 'daily_duel_limit',
+        error: `Ya alcanzaste tu cupo de ${MAX_DUELS_PER_DAY} duelos por hoy. ¡Vuelve mañana por más retos!`,
+      };
+    }
+    const updated: DuelRecord = {
+      ...duel,
+      status: 'active',
+      opponent_json: me,
+      updated_at: new Date().toISOString(),
+    };
+    await saveDuel(updated);
+    return { ok: true, data: updated };
+  }
+
+  // decline / cancel
+  if (!isOpponent && !isChallenger) {
+    return { ok: false, status: 403, code: 'not_participant', error: 'No eres parte de este duelo.' };
+  }
+  if (duel.status === 'completed') {
+    return { ok: true, data: duel };
+  }
+  const updated: DuelRecord = {
+    ...duel,
+    status: 'declined',
+    updated_at: new Date().toISOString(),
+  };
+  await saveDuel(updated);
+  return { ok: true, data: updated };
+}
+
+/** Devuelve el estado actualizado de un duelo específico (usado en sala de espera y sincronización en vivo). */
+export async function getDuelStatus(input: {
+  handle?: unknown;
+  pin?: unknown;
+  duelId?: unknown;
+}): Promise<DuelStoreResult<DuelRecord>> {
+  const auth = await verifyAccountCredentials(input.handle, input.pin);
+  if (!auth.ok) return auth;
+  const me = auth.data;
+
+  const duel = await findDuelById(String(input.duelId ?? '').trim());
+  if (!duel) {
+    return { ok: false, status: 404, code: 'duel_not_found', error: 'Duelo no encontrado.' };
+  }
+  const isChallenger = duel.challenger_handle.toLowerCase() === me.handle.toLowerCase();
+  const isOpponent = duel.opponent_handle?.toLowerCase() === me.handle.toLowerCase();
+  if (!isChallenger && !isOpponent) {
+    return { ok: false, status: 403, code: 'not_participant', error: 'No eres parte de este duelo.' };
+  }
+  return { ok: true, data: duel };
 }
 
 export async function submitDuelResult(input: {

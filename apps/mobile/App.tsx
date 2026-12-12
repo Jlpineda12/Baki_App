@@ -26,6 +26,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { stopAllAudio } from './src/services/neuralTts';
 import { navigationRef, type RootStackParamList } from './src/navigation/navigationRef';
 import { CompanionTraveler, RewardToast, TabBar, TopBar } from './src/components/AppChrome';
+import { DuelInviteBanner } from './src/components/DuelInviteBanner';
 import { DesktopRightRail, DesktopSidebar } from './src/components/DesktopChrome';
 import { PaperTextureOverlay } from './src/components/TexturedBackdrop';
 import { SplashScreen } from './src/components/SplashScreen';
@@ -100,7 +101,7 @@ function DetailContent({ screen }: { screen: Screen }) {
     case 'mistakes':
       return <MistakeVaultScreen />;
     case 'duel':
-      return <DuelScreen />;
+      return <DuelScreen initialDuelId={screen.duelId} />;
     case 'settings':
       return <SettingsScreen />;
     case 'privacy':
@@ -411,6 +412,7 @@ function Shell() {
       </View>
 
       <ErrorBoundary name="avisos" fallback={null}>
+        <DuelInviteBanner />
         <RewardToast />
         <StreakCelebration />
         <GrowthCelebration />

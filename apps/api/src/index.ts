@@ -62,7 +62,10 @@ import {
 import {
   createDuel,
   getDuelLobby,
+  getDuelStatus,
+  getPendingDuelInvites,
   joinDuelByCode,
+  respondToDuelInvite,
   submitDuelResult,
 } from './services/duelStore.js';
 
@@ -440,6 +443,44 @@ const server = createServer(async (req, res) => {
       }
       const body = await readJsonBody<Record<string, unknown>>(req);
       const out = await joinDuelByCode(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, duel: out.data });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/duels/pending') {
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await getPendingDuelInvites(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, ...out.data });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/duels/respond') {
+      if (!accountLimiter.allow(`duel:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await respondToDuelInvite(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, duel: out.data });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/duels/status') {
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await getDuelStatus(body);
       if (!out.ok) {
         sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
         return;

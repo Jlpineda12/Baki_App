@@ -15,7 +15,7 @@ export interface DuelRecordDTO {
   code: string;
   level: PracticeLevel;
   seed: string;
-  status: 'waiting' | 'completed';
+  status: 'invited' | 'active' | 'declined' | 'waiting' | 'completed';
   challenger_handle: string;
   opponent_handle: string | null;
   challenger_json: DuelPlayerCard;
@@ -82,4 +82,16 @@ export function joinDuelCode(handle: string, pin: string, code: string) {
 
 export function submitDuelScores(handle: string, pin: string, duelId: string, rounds: DuelRoundResult[]) {
   return postDuel<{ duel: DuelRecordDTO }>('/api/duels/submit', { handle, pin, duelId, rounds });
+}
+
+export function fetchPendingDuelInvites(handle: string, pin: string) {
+  return postDuel<{ invites: DuelRecordDTO[] }>('/api/duels/pending', { handle, pin });
+}
+
+export function respondDuelInvite(handle: string, pin: string, duelId: string, action: 'accept' | 'decline') {
+  return postDuel<{ duel: DuelRecordDTO }>('/api/duels/respond', { handle, pin, duelId, action });
+}
+
+export function fetchDuelStatus(handle: string, pin: string, duelId: string) {
+  return postDuel<{ duel: DuelRecordDTO }>('/api/duels/status', { handle, pin, duelId });
 }

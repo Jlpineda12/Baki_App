@@ -192,7 +192,7 @@ export type Screen =
   | { name: 'league' }
   | { name: 'unit'; unitId: string }
   | { name: 'mistakes' }
-  | { name: 'duel' }
+  | { name: 'duel'; duelId?: string }
   | { name: 'settings' }
   | { name: 'privacy' };
 
