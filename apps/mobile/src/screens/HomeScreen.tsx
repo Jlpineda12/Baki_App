@@ -7,6 +7,7 @@ import {
   CEFR_LEVEL_META,
   getDailyDrop,
   getDailyPractice,
+  isDuelUnlockedForLevel,
   seededShuffle,
   SPANGLISH_TRAPS,
   weekStartKey,
@@ -536,10 +537,24 @@ export function HomeScreen() {
             onPress={() => openScreen({ name: 'duel' })}
             scaleTo={0.96}
             hapticKind="select"
-            style={styles.duelQuickPill}
+            style={[
+              styles.duelQuickPill,
+              !isDuelUnlockedForLevel(progress.level) && { backgroundColor: '#ECEAF3' },
+            ]}
           >
-            <FlatIcon name="bolt" size={14} color="#FFFFFF" />
-            <Text style={styles.duelQuickText}>Duelo 1v1 · {progress.level}</Text>
+            <FlatIcon
+              name={isDuelUnlockedForLevel(progress.level) ? 'bolt' : 'lock'}
+              size={14}
+              color={isDuelUnlockedForLevel(progress.level) ? '#FFFFFF' : THEME.ink3}
+            />
+            <Text
+              style={[
+                styles.duelQuickText,
+                !isDuelUnlockedForLevel(progress.level) && { color: THEME.ink2 },
+              ]}
+            >
+              {isDuelUnlockedForLevel(progress.level) ? `Duelo 1v1 · ${progress.level}` : 'Duelo 1v1 · B1+'}
+            </Text>
           </PressableScale>
         </View>
       </Reveal>

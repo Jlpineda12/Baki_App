@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { accent } from '@lingopulse/shared';
+import { accent, isDuelUnlockedForLevel } from '@lingopulse/shared';
 import { getUiLanguage, Text } from '../i18n';
 import { useGame, type TabId } from '../context/GameContext';
 import { displayPetName, levelFromXp } from '../game/pet';
@@ -108,8 +108,19 @@ export function DesktopSidebar() {
         <View style={styles.divider} />
 
         <PressableScale onPress={() => openScreen({ name: 'duel' })} style={styles.utilItem} hapticKind="select">
-          <FlatIcon name="bolt" size={18} color="#EE428A" />
-          <Text style={[styles.utilLabel, { color: '#EE428A' }]}>Duelo 1v1</Text>
+          <FlatIcon
+            name={isDuelUnlockedForLevel(progress.level) ? 'bolt' : 'lock'}
+            size={18}
+            color={isDuelUnlockedForLevel(progress.level) ? '#EE428A' : THEME.ink3}
+          />
+          <Text
+            style={[
+              styles.utilLabel,
+              { color: isDuelUnlockedForLevel(progress.level) ? '#EE428A' : THEME.ink3 },
+            ]}
+          >
+            {isDuelUnlockedForLevel(progress.level) ? 'Duelo 1v1' : 'Duelo 1v1 (B1+)'}
+          </Text>
         </PressableScale>
 
         <PressableScale onPress={() => openScreen({ name: 'settings' })} style={styles.utilItem} hapticKind="select">

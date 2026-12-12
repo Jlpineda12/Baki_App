@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { BakiShapeId } from '@lingopulse/shared';
+import { isDuelUnlockedForLevel, type BakiShapeId } from '@lingopulse/shared';
 import { Text } from '../i18n';
 import { useGame } from '../context/GameContext';
 import { BakiMiniShape } from '../components/BakiBuddy';
@@ -109,22 +109,47 @@ export function LeagueScreen() {
         </View>
       </Reveal>
 
-      {/* Acceso directo a Duelos 1v1 contra compañeros del mismo nivel */}
+      {/* Acceso directo a Duelos 1v1 contra compañeros del mismo nivel (activo desde B1) */}
       <Reveal index={1}>
         <PressableScale
           onPress={() => openScreen({ name: 'duel' })}
           scaleTo={0.98}
           hapticKind="select"
-          style={styles.duelBanner}
+          style={[
+            styles.duelBanner,
+            !isDuelUnlockedForLevel(progress.level) && { backgroundColor: '#F3F2F8', borderColor: '#E5E2EE' },
+          ]}
         >
-          <View style={styles.duelBannerIcon}>
-            <FlatIcon name="bolt" size={18} color="#FFFFFF" />
+          <View
+            style={[
+              styles.duelBannerIcon,
+              !isDuelUnlockedForLevel(progress.level) && { backgroundColor: '#8D89A0' },
+            ]}
+          >
+            <FlatIcon name={isDuelUnlockedForLevel(progress.level) ? 'bolt' : 'lock'} size={18} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.duelBannerTitle}>Duelo 1v1 · Nivel {progress.level}</Text>
-            <Text style={styles.duelBannerSub}>Reta a un compañero a 4 preguntas + reto de voz</Text>
+            <Text style={styles.duelBannerTitle}>
+              {isDuelUnlockedForLevel(progress.level)
+                ? `Duelo 1v1 · Nivel ${progress.level}`
+                : 'Duelo 1v1 · Disponible en B1'}
+            </Text>
+            <Text
+              style={[
+                styles.duelBannerSub,
+                !isDuelUnlockedForLevel(progress.level) && { color: THEME.ink2 },
+              ]}
+            >
+              {isDuelUnlockedForLevel(progress.level)
+                ? 'Reta a un compañero a 4 preguntas + reto de voz'
+                : 'Llega al nivel B1 para desbloquear duelos 1v1 del mismo nivel'}
+            </Text>
           </View>
-          <FlatIcon name="chevron-right" size={16} color="#EE428A" />
+          <FlatIcon
+            name="chevron-right"
+            size={16}
+            color={isDuelUnlockedForLevel(progress.level) ? '#EE428A' : THEME.ink3}
+          />
         </PressableScale>
       </Reveal>
 

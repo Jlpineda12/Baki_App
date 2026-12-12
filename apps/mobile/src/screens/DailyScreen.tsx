@@ -37,6 +37,7 @@ import {
   type IconName,
 } from '../components/ui';
 import { sayEnglish, stopAllAudio } from '../services/neuralTts';
+import { playSfx } from '../services/sfx';
 import { applyReview } from '../services/transcribe';
 import { collectedDates, WordAlbum } from '../components/WordAlbum';
 import { FONTS, PASTEL, RADIUS, SHADOW, THEME, TYPE, type GradientKey } from '../theme/colors';
@@ -391,8 +392,8 @@ function DailyItemCard({
     const expected = builder.target.join(' ').trim();
     const ok = built.toLowerCase() === expected.toLowerCase();
     setBuilderStatus(ok ? 'right' : 'wrong');
+    playSfx(ok ? 'correct' : 'wrong');
     if (ok) {
-      say(expected);
       setQuizFinishedNow(true);
       setRewarded(onQuizAnswered(part1Correct));
     }
@@ -614,9 +615,6 @@ function DailyItemCard({
                       disabled={picked !== null}
                       onPress={() => {
                         setPicked(opt);
-                        if (opt === item.quiz.answer) {
-                          say(item.quiz.sentence.replace('___', item.quiz.answer));
-                        }
                       }}
                     />
                   );

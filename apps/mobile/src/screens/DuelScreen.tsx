@@ -4,6 +4,7 @@ import {
   alignWords,
   buildDuelMatch,
   DUEL_CATEGORY_META,
+  isDuelUnlockedForLevel,
   scoreDuelMcRound,
   scoreDuelPronRound,
   type BakiShapeId,
@@ -42,9 +43,10 @@ const MAX_DUELS_PER_DAY = 3;
  * - Soporta reto directo a compañeros del mismo nivel o por código de 6 caracteres.
  */
 export function DuelScreen() {
-  const { goBack, currentAccount, progress, pet, petStage, completeActivity } = useGame();
+  const { goBack, setTab, currentAccount, progress, pet, petStage, completeActivity } = useGame();
   const { locale } = useAppState();
   const isEn = getUiLanguage() === 'en';
+  const duelUnlocked = isDuelUnlockedForLevel(progress.level);
 
   const [view, setView] = useState<'lobby' | 'play' | 'result'>('lobby');
   const [lobbyTab, setLobbyTab] = useState<'peers' | 'duels'>('peers');
@@ -73,7 +75,7 @@ export function DuelScreen() {
   const hasCloudAuth = Boolean(handle && pin.replace(/\D/g, '').length >= 4);
 
   const loadLobby = useCallback(async () => {
-    if (!hasCloudAuth) {
+    if (!hasCloudAuth || !duelUnlocked) {
       setLoading(false);
       return;
     }
@@ -87,7 +89,7 @@ export function DuelScreen() {
       setError(res.error);
     }
     setLoading(false);
-  }, [handle, pin, hasCloudAuth]);
+  }, [handle, pin, hasCloudAuth, duelUnlocked]);
 
   useEffect(() => {
     void loadLobby();
@@ -340,7 +342,6 @@ export function DuelScreen() {
                         onPress={() => {
                           setPickedElapsed(Date.now() - roundStartRef.current);
                           setPicked(idx);
-                          haptic(isAns ? 'success' : 'error');
                         }}
                       />
                     );
@@ -545,6 +546,45 @@ export function DuelScreen() {
                   }}
                 />
               </View>
+            </View>
+          </Card>
+        </Reveal>
+      </View>
+    );
+  }
+
+  /* ------------------------------ BLOQUEO A1/A2 (SOLO DESDE B1) ------------------------------ */
+  if (!duelUnlocked) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader
+          title="Duelo 1v1"
+          subtitle="Disponible desde nivel B1"
+          onBack={goBack}
+          icon="lock"
+        />
+        <Reveal index={0}>
+          <Card style={{ alignItems: 'center', gap: 14, paddingVertical: 24, borderRadius: 28 }}>
+            <Badge label={`Tu nivel actual: ${progress.level} · Se abre en B1`} bg={PASTEL.violet} color="#6D4AFF" icon="lock" />
+            <BakiBuddy
+              config={pet}
+              stage={petStage.stage}
+              mood="happy"
+              size={94}
+              showVoiceDots={false}
+            />
+            <Text style={[TYPE.title2, { textAlign: 'center' }]}>¡Duelos 1v1 desde nivel B1!</Text>
+            <Text style={[TYPE.subhead, { textAlign: 'center', maxWidth: 340 }]}>
+              En A1 y A2 fortaleces tus bases primero. Al llegar al nivel B1 se desbloquea la arena 1v1 para retar a compañeros de tu mismo nivel con preguntas y pronunciación.
+            </Text>
+            <View style={{ width: '100%' }}>
+              <Button
+                label="Seguir subiendo en Islas"
+                icon="compass"
+                onPress={() => {
+                  setTab('practice');
+                }}
+              />
             </View>
           </Card>
         </Reveal>

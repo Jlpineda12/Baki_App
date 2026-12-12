@@ -6,6 +6,14 @@ import type { PracticeLevel } from './types.js';
 
 export type DuelCategory = 'vocab' | 'grammar' | 'spanglish' | 'situations' | 'pronunciation';
 
+/** Los Duelos 1v1 se activan únicamente a partir del nivel B1 (A1 y A2 consolidan bases primero). */
+export const DUEL_MIN_LEVEL: PracticeLevel = 'B1';
+const DUEL_ALLOWED_LEVELS: ReadonlySet<string> = new Set(['B1', 'B2', 'C1', 'C2']);
+
+export function isDuelUnlockedForLevel(level: string): boolean {
+  return DUEL_ALLOWED_LEVELS.has(level.toUpperCase());
+}
+
 export interface DuelMcRound {
   index: number;
   kind: 'mc';

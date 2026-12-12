@@ -118,13 +118,6 @@ export function QuizRunner({
   const answered = isMatch ? matchFinished : isBlocks ? blockChecked !== 'idle' : picked !== undefined;
   const isRightNow = isMatch ? matchErrors <= 1 : isBlocks ? blockChecked === 'right' : picked === item?.a;
 
-  // Auto-reproduce el audio al entrar en una ronda `audio-blocks`
-  useEffect(() => {
-    if (!finished && isAudioBlocks && item?.speak) {
-      sayEnglish(item.speak, locale);
-    }
-  }, [finished, isAudioBlocks, item?.speak, idx, round, locale]);
-
   useEffect(() => {
     if (answered) {
       drawerAnim.setValue(0);
@@ -178,11 +171,9 @@ export function QuizRunner({
     const expected = item.blocks.join(' ').trim();
     const ok = built.toLowerCase() === expected.toLowerCase();
     haptic(ok ? 'success' : 'error');
-    playSfx(ok ? 'correct' : 'wrong');
     setBlockChecked(ok ? 'right' : 'wrong');
     registerOutcome(ok, ok ? undefined : built);
     game?.recordQuizOutcome(ok);
-    if (item.speak) sayEnglish(item.speak, locale);
   };
 
   const isLast = idx === valid.length - 1;
@@ -330,9 +321,6 @@ export function QuizRunner({
     if (!item.pairs) return;
     if (l === rOrig) {
       haptic('success');
-      playSfx('correct');
-      const pair = item.pairs[l];
-      if (pair) sayEnglish(pair.left, locale);
       const nextMatched = [...matchedLeft, l];
       setMatchedLeft(nextMatched);
       setSelLeft(null);
@@ -344,7 +332,6 @@ export function QuizRunner({
       }
     } else {
       haptic('error');
-      playSfx('wrong');
       setMatchErrors((e) => e + 1);
       setWrongPair({ l, r: rOrig });
       setTimeout(() => {
@@ -461,7 +448,6 @@ export function QuizRunner({
                   hapticKind="select"
                   scaleTo={0.96}
                   onPress={() => {
-                    sayEnglish(p.left, locale);
                     if (selRight !== null) tryMatch(lIdx, selRight);
                     else setSelLeft(selected ? null : lIdx);
                   }}

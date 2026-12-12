@@ -45,6 +45,26 @@ test('same-level 1v1 duels enforce CEFR level matching and complete end-to-end',
       pet: { name: 'Donita', bakiShape: 'dona', bodyColor: '#EE428A' },
       stats: { fullness: 90, energy: 90, happiness: 90, lastUpdated: 1 },
     });
+    await registerCloudAccount({
+      handle: '@santi',
+      playerName: 'Santi',
+      pin: '4321',
+      account: { id: 'p4', playerName: 'Santi', handle: '@santi' },
+      progress: { xp: 40, level: 'A2', onboarded: true },
+      pet: { name: 'Arepita', bakiShape: 'arepa', bodyColor: '#22B07D' },
+      stats: { fullness: 90, energy: 90, happiness: 90, lastUpdated: 1 },
+    });
+
+    // A1/A2 students are locked out of 1v1 Duels (B1+ only)
+    const a2Lobby = await getDuelLobby({ handle: '@santi', pin: '4321' });
+    assert.equal(a2Lobby.ok, false);
+    if (!a2Lobby.ok) {
+      assert.equal(a2Lobby.status, 403);
+      assert.equal(a2Lobby.code, 'duel_level_locked');
+    }
+    const a2Create = await createDuel({ handle: '@santi', pin: '4321' });
+    assert.equal(a2Create.ok, false);
+    if (!a2Create.ok) assert.equal(a2Create.code, 'duel_level_locked');
 
     // Lobby only lists same-level peers (Ana sees Mateo [B1], NOT Valeria [C1])
     const lobby = await getDuelLobby({ handle: '@ana', pin: '1234' });

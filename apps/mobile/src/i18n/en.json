@@ -2326,5 +2326,15 @@
   "Cupo diario completo (3/3)": "Daily limit reached (3/3)",
   "3/3 hoy": "3/3 today",
   "Ya alcanzaste tu cupo de {0} duelos por hoy. ¡Vuelve mañana por más retos!": "You reached your limit of {0} duels for today. Come back tomorrow for more challenges!",
-  "{0} (Cupo diario: {1}/2)": "{0} (Daily quota: {1}/2)"
+  "{0} (Cupo diario: {1}/2)": "{0} (Daily quota: {1}/2)",
+  "Duelo 1v1 · B1+": "1v1 Duel · B1+",
+  "Duelo 1v1 (B1+)": "1v1 Duel (B1+)",
+  "Duelo 1v1 · Disponible en B1": "1v1 Duel · Unlocks at B1",
+  "Llega al nivel B1 para desbloquear duelos 1v1 del mismo nivel": "Reach level B1 to unlock same-level 1v1 duels",
+  "Disponible desde nivel B1": "Available from level B1",
+  "Tu nivel actual: {0} · Se abre en B1": "Your current level: {0} · Unlocks at B1",
+  "¡Duelos 1v1 desde nivel B1!": "1v1 Duels unlock at level B1!",
+  "En A1 y A2 fortaleces tus bases primero. Al llegar al nivel B1 se desbloquea la arena 1v1 para retar a compañeros de tu mismo nivel con preguntas y pronunciación.": "In A1 and A2 you build your core foundations first. Once you reach B1, the 1v1 arena unlocks so you can challenge peers at your level in trivia and pronunciation.",
+  "Seguir subiendo en Islas": "Keep leveling up in Islands",
+  "Los Duelos 1v1 se desbloquean a partir del nivel B1.": "1v1 Duels unlock starting at level B1."
 }

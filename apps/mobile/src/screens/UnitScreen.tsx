@@ -85,17 +85,13 @@ function Question({
   const [placed, setPlaced] = useState<number[]>([]);
   const answered = picked !== undefined;
 
-  useEffect(() => {
-    if (isAudioBlocks && q.speak) sayEnglish(q.speak, locale);
-  }, [isAudioBlocks, q.speak, locale]);
-
   if (isBlocks && q.blocks) {
     const right = picked === q.a;
     const check = () => {
       const built = placed.map((i) => q.opts[i] ?? '').join(' ').trim();
       const expected = q.blocks!.join(' ').trim();
       const ok = built.toLowerCase() === expected.toLowerCase();
-      if (q.speak) sayEnglish(q.speak, locale);
+      playSfx(ok ? 'correct' : 'wrong');
       onPick(ok ? q.a : -1);
     };
     return (

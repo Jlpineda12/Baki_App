@@ -618,7 +618,6 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
                 if (right) {
                   haptic('success');
                   pop.pop();
-                  sayEnglish(round.answer, locale);
                 } else {
                   haptic('error');
                   shake.shake();

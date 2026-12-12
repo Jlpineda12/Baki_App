@@ -45,6 +45,18 @@ export type DuelStoreResult<T> =
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_DUELS_PER_DAY = 3;
+const DUEL_ALLOWED_LEVELS = new Set(['B1', 'B2', 'C1', 'C2']);
+
+function isDuelUnlocked(level: string): boolean {
+  return DUEL_ALLOWED_LEVELS.has(level.toUpperCase());
+}
+
+const DUEL_LOCKED_ERR = {
+  ok: false as const,
+  status: 403,
+  code: 'duel_level_locked',
+  error: 'Los Duelos 1v1 se desbloquean a partir del nivel B1.',
+};
 
 function countDuelsToday(duels: DuelRecord[], handle: string): number {
   const clean = normalizeHandle(handle).toLowerCase();
@@ -211,6 +223,7 @@ export async function getDuelLobby(input: {
   const auth = await verifyAccountCredentials(input.handle, input.pin);
   if (!auth.ok) return auth;
   const me = auth.data;
+  if (!isDuelUnlocked(me.level)) return DUEL_LOCKED_ERR;
   const [peers, duels] = await Promise.all([
     listPeersByLevel(me.level, me.handle),
     listDuelsForPlayer(me.handle),
@@ -226,6 +239,7 @@ export async function createDuel(input: {
   const auth = await verifyAccountCredentials(input.handle, input.pin);
   if (!auth.ok) return auth;
   const me = auth.data;
+  if (!isDuelUnlocked(me.level)) return DUEL_LOCKED_ERR;
 
   const existingDuels = await listDuelsForPlayer(me.handle);
   if (countDuelsToday(existingDuels, me.handle) >= MAX_DUELS_PER_DAY) {
@@ -289,6 +303,7 @@ export async function joinDuelByCode(input: {
   const auth = await verifyAccountCredentials(input.handle, input.pin);
   if (!auth.ok) return auth;
   const me = auth.data;
+  if (!isDuelUnlocked(me.level)) return DUEL_LOCKED_ERR;
 
   const duel = await findDuelByCode(String(input.code ?? ''));
   if (!duel) {
