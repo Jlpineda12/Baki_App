@@ -2336,5 +2336,13 @@
   "¡Duelos 1v1 desde nivel B1!": "1v1 Duels unlock at level B1!",
   "En A1 y A2 fortaleces tus bases primero. Al llegar al nivel B1 se desbloquea la arena 1v1 para retar a compañeros de tu mismo nivel con preguntas y pronunciación.": "In A1 and A2 you build your core foundations first. Once you reach B1, the 1v1 arena unlocks so you can challenge peers at your level in trivia and pronunciation.",
   "Seguir subiendo en Islas": "Keep leveling up in Islands",
-  "Los Duelos 1v1 se desbloquean a partir del nivel B1.": "1v1 Duels unlock starting at level B1."
+  "Los Duelos 1v1 se desbloquean a partir del nivel B1.": "1v1 Duels unlock starting at level B1.",
+  "No pudimos escuchar tu voz con claridad. Acércate al micrófono e intenta de nuevo.": "We couldn't hear your voice clearly. Move closer to the mic and try again.",
+  "No pudimos calificar tu respuesta en este momento. Intenta otra vez.": "We couldn't grade your answer right now. Please try again.",
+  "Calificando tu voz y buscando errores": "Grading your voice and checking for errors",
+  "Lo que escuchamos:": "What we heard:",
+  "¡Excelente respuesta hablada!": "Excellent spoken response!",
+  "¡Bien dicho! Revisa los ajustes abajo": "Well said! Check the tips below",
+  "Buen intento · Revisa tus errores abajo": "Good try · Check your mistakes below",
+  "Di al menos 3 palabras en inglés para poder calificarte y mostrarte errores.": "Say at least 3 words in English so we can grade you and show errors."
 }

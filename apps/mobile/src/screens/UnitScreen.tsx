@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import {
@@ -15,6 +15,8 @@ import {
   unitsForLevel,
   unitStars,
   UNIT_STEPS,
+  type CoachFeedback,
+  type PronunciationReport,
   type Unit,
   type UnitLesson,
   type UnitQuestion,
@@ -23,11 +25,16 @@ import {
 import { Text } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
 import { useGame, type UnitQuizResult } from '../context/GameContext';
+import { AiThinking } from '../components/AiThinking';
+import { FeedbackView } from '../components/FeedbackView';
 import { OptionButton } from '../components/MultipleChoice';
+import { PronunciationReportView } from '../components/PronunciationReportView';
 import { QuizRunner, type QuizItem } from '../components/QuizRunner';
-import { AnimatedBar, PressableScale, Reveal } from '../components/motion';
+import { AnimatedBar, PressableScale, Reveal, ScoreRing } from '../components/motion';
 import { RecorderPanel, type RecorderOutput } from '../components/RecorderPanel';
 import { Badge, Body, Button, Card, Eyebrow, Muted, ProgressBar, ScreenHeader, Title, ui } from '../components/ui';
+import { getCoachFeedback } from '../services/coach';
+import { applyReview } from '../services/transcribe';
 import { playSfx } from '../services/sfx';
 import { BakiBuddy } from '../components/BakiBuddy';
 import { ConfettiBurst } from '../components/ConfettiBurst';
@@ -517,6 +524,8 @@ function GrammarStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; d
 
 type SituationSub = 'phrases' | 'dialogue' | 'quiz';
 
+const MAX_SITUATION_SPEAK_TRIES = 2;
+
 function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
   const { locale } = useAppState();
   const showEs = uiLanguageFor(unit.level) === 'es';
@@ -528,6 +537,15 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
   const [playing, setPlaying] = useState(false);
   const [showScript, setShowScript] = useState(profile.transcript === 'always');
   const [said, setSaid] = useState<RecorderOutput | null>(null);
+  const [sayPron, setSayPron] = useState<PronunciationReport | null>(null);
+  const [sayReviewing, setSayReviewing] = useState(false);
+  const [sayLoading, setSayLoading] = useState(false);
+  const [sayFeedback, setSayFeedback] = useState<CoachFeedback | null>(null);
+  const [sayError, setSayError] = useState<string | null>(null);
+  const [sayTries, setSayTries] = useState(0);
+  const [sayBest, setSayBest] = useState<number | null>(null);
+  const [sayRecKey, setSayRecKey] = useState(0);
+  const sayAttemptRef = useRef(0);
 
   const [attempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
   const lesson: UnitLesson | undefined = lessons[idx];
@@ -542,13 +560,75 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
 
   if (!lesson) return null;
 
+  const resetSayState = () => {
+    sayAttemptRef.current += 1;
+    setSaid(null);
+    setSayPron(null);
+    setSayReviewing(false);
+    setSayLoading(false);
+    setSayFeedback(null);
+    setSayError(null);
+    setSayRecKey((k) => k + 1);
+  };
+
   const switchLesson = (nextIdx: number) => {
     stopAllAudio();
     setPlaying(false);
     setIdx(nextIdx);
     setSub('phrases');
     setShowScript(profile.transcript === 'always');
-    setSaid(null);
+    setSayTries(0);
+    setSayBest(null);
+    resetSayState();
+  };
+
+  const handleSituationSpeak = async (out: RecorderOutput) => {
+    const attemptId = ++sayAttemptRef.current;
+    setSaid(out);
+    setSayError(null);
+    setSayFeedback(null);
+    setSayPron(out.pronunciation);
+
+    const text = out.transcript.trim();
+    if (!text && !out.pronunciation) {
+      setSayError('No pudimos escuchar tu voz con claridad. Acércate al micrófono e intenta de nuevo.');
+      playSfx('wrong');
+      return;
+    }
+
+    if (out.review) {
+      setSayReviewing(true);
+      out.review.then((review) => {
+        if (attemptId !== sayAttemptRef.current) return;
+        setSayReviewing(false);
+        if (review) setSayPron((prev) => applyReview(prev, review));
+      });
+    }
+
+    setSayLoading(true);
+    try {
+      const fb = await getCoachFeedback({
+        skill: 'speaking',
+        level: unit.level,
+        promptEn: lesson.task,
+        text,
+        targetWords: lesson.phrases.map((p) => p.en),
+        minWords: 4,
+        audio: out.typed ? undefined : out.metrics,
+        pronunciation: out.typed ? null : out.pronunciation,
+      });
+      if (attemptId !== sayAttemptRef.current) return;
+      setSayFeedback(fb);
+      setSayTries((n) => n + 1);
+      setSayBest((prev) => (prev === null ? fb.overallScore : Math.max(prev, fb.overallScore)));
+      playSfx(fb.overallScore >= 65 ? 'correct' : 'wrong');
+    } catch {
+      if (attemptId !== sayAttemptRef.current) return;
+      setSayError('No pudimos calificar tu respuesta en este momento. Intenta otra vez.');
+      playSfx('wrong');
+    } finally {
+      if (attemptId === sayAttemptRef.current) setSayLoading(false);
+    }
   };
 
   const play = () => {
@@ -619,7 +699,7 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
                 <View key={ph.en} style={styles.phraseRow}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.phraseEn}>{ph.en}</Text>
-                    <Text style={styles.phraseEs}>{ph.es}</Text>
+                    {showEs ? <Text style={styles.phraseEs}>{ph.es}</Text> : null}
                   </View>
                   <Speaker text={ph.en} />
                 </View>
@@ -647,10 +727,86 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
               <Muted>Escucha primero el diálogo; el texto aparecerá al terminar.</Muted>
             )}
             <View style={styles.sayBox}>
-              <Text style={styles.sayLabel}>Ahora dilo tú</Text>
+              <View style={ui.rowBetween}>
+                <Text style={styles.sayLabel}>Ahora dilo tú</Text>
+                <Badge
+                  label={
+                    sayBest !== null
+                      ? `Mejor: ${sayBest}% · ${sayTries}/${MAX_SITUATION_SPEAK_TRIES}`
+                      : `${sayTries}/${MAX_SITUATION_SPEAK_TRIES} intentos`
+                  }
+                  color={sayBest !== null ? THEME.green : '#0EA5A0'}
+                  bg="#FFFFFF"
+                />
+              </View>
               <Text style={styles.sayTask}>{lesson.task}</Text>
-              <RecorderPanel locale={locale} hint="Grábate usando una expresión clave" onResult={setSaid} />
-              {said?.transcript ? <Text style={styles.exampleText}>“{said.transcript}”</Text> : null}
+              <View style={ui.rowWrap}>
+                {lesson.phrases.slice(0, 4).map((ph) => {
+                  const used = Boolean(sayFeedback?.targetWordsUsed.includes(ph.en));
+                  return (
+                    <Badge
+                      key={ph.en}
+                      label={`${used ? '✓ ' : ''}${ph.en}`}
+                      color={used ? THEME.green : '#0EA5A0'}
+                      bg={used ? '#EAF8EF' : '#FFFFFF'}
+                    />
+                  );
+                })}
+              </View>
+
+              {!sayFeedback && sayTries < MAX_SITUATION_SPEAK_TRIES ? (
+                <RecorderPanel
+                  key={`sit-rec-${idx}-${sayRecKey}`}
+                  locale={locale}
+                  maxSeconds={25}
+                  hint="Grábate usando una expresión clave"
+                  onResult={(out) => void handleSituationSpeak(out)}
+                />
+              ) : null}
+
+              {sayLoading ? <AiThinking label="Calificando tu voz y buscando errores" /> : null}
+              {sayError ? (
+                <Text style={[TYPE.footnote, { color: THEME.red, fontWeight: '700' }]}>{sayError}</Text>
+              ) : null}
+
+              {said?.transcript ? (
+                <View style={{ gap: 4 }}>
+                  <Text style={[TYPE.caption, { color: THEME.ink3 }]}>Lo que escuchamos:</Text>
+                  <Text style={styles.exampleText}>“{said.transcript}”</Text>
+                </View>
+              ) : null}
+
+              {sayPron ? (
+                <PronunciationReportView report={sayPron} locale={locale} reviewing={sayReviewing} />
+              ) : null}
+
+              {sayFeedback ? (
+                <View style={{ gap: 10 }}>
+                  <View style={[ui.row, { gap: 12 }]}>
+                    <ScoreRing score={sayFeedback.overallScore} size={58} stroke={6} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[TYPE.headline, { color: sayFeedback.overallScore >= 65 ? THEME.green : THEME.ink }]}>
+                        {sayFeedback.overallScore >= 80
+                          ? '¡Excelente respuesta hablada!'
+                          : sayFeedback.overallScore >= 65
+                            ? '¡Bien dicho! Revisa los ajustes abajo'
+                            : 'Buen intento · Revisa tus errores abajo'}
+                      </Text>
+                      <Text style={TYPE.footnote}>{sayFeedback.summaryEs}</Text>
+                    </View>
+                  </View>
+                  <FeedbackView feedback={sayFeedback} onSpeak={(t) => sayEnglish(t, locale)} />
+                  {sayTries < MAX_SITUATION_SPEAK_TRIES ? (
+                    <Button
+                      label={`Intentar mejorar (${MAX_SITUATION_SPEAK_TRIES - sayTries} rest.)`}
+                      icon="refresh"
+                      small
+                      variant="secondary"
+                      onPress={resetSayState}
+                    />
+                  ) : null}
+                </View>
+              ) : null}
             </View>
           </View>
         ) : null}

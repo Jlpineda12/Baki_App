@@ -126,8 +126,10 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
     );
   }
 
-  const analyze = async () => {
-    if (!recording || loading) return;
+  const analyzeWith = async (rec: RecorderOutput, rawText: string) => {
+    if (loading) return;
+    const clean = rawText.trim();
+    if (clean.split(/\s+/).filter(Boolean).length < 3) return;
     stopAllAudio();
     setLoading(true);
     let fb: CoachFeedback;
@@ -136,11 +138,11 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
         skill: 'speaking',
         level: topic.level,
         promptEn: question,
-        text: transcript.trim(),
+        text: clean,
         targetWords: topic.targetWords,
         minWords: Math.round(topic.suggestedSeconds * 1.2),
-        audio: recording.typed ? undefined : recording.metrics,
-        pronunciation: recording.typed ? null : recording.pronunciation,
+        audio: rec.typed ? undefined : rec.metrics,
+        pronunciation: rec.typed ? null : rec.pronunciation,
       });
     } catch {
       setLoading(false);
@@ -158,8 +160,13 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
       title: topic.title,
       refId: topic.id,
       score: topScore,
-      speakingSec: recording.typed ? 0 : recording.metrics.voicedMs / 1000,
+      speakingSec: rec.typed ? 0 : rec.metrics.voicedMs / 1000,
     });
+  };
+
+  const analyze = () => {
+    if (!recording) return;
+    void analyzeWith(recording, transcript);
   };
 
   return (
@@ -235,6 +242,10 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
                 const attempt = ++attemptRef.current;
                 setRecording(out);
                 setTranscript(out.transcript);
+                // Califica automáticamente al terminar de hablar si dijo al menos 3 palabras (sin paso extra obligatorio).
+                if (out.transcript.trim().split(/\s+/).filter(Boolean).length >= 3) {
+                  void analyzeWith(out, out.transcript);
+                }
                 if (!out.review) return;
                 // La revisión de IA llega después: afina la pronunciación y trae la transcripción literal.
                 setReviewing(true);
@@ -299,16 +310,23 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
               <PronunciationReportView report={recording.pronunciation} locale={locale} reviewing={reviewing} />
             ) : null}
 
-            {!feedback ? (
-              <View style={ui.row}>
-                <Button
-                  label={loading ? 'Analizando…' : 'Analizar respuesta'}
-                  icon="sparkles"
-                  onPress={analyze}
-                  disabled={loading || transcript.trim().split(/\s+/).length < 3}
-                  style={{ flex: 1 }}
-                />
-                <Button label="Repetir" icon="refresh" variant="secondary" onPress={reset} disabled={loading} />
+            {!feedback && !loading ? (
+              <View style={{ gap: 8 }}>
+                {transcript.trim().split(/\s+/).filter(Boolean).length < 3 ? (
+                  <Text style={[TYPE.footnote, { color: THEME.red, fontWeight: '700' }]}>
+                    Di al menos 3 palabras en inglés para poder calificarte y mostrarte errores.
+                  </Text>
+                ) : null}
+                <View style={ui.row}>
+                  <Button
+                    label="Analizar respuesta"
+                    icon="sparkles"
+                    onPress={analyze}
+                    disabled={loading || transcript.trim().split(/\s+/).filter(Boolean).length < 3}
+                    style={{ flex: 1 }}
+                  />
+                  <Button label="Repetir" icon="refresh" variant="secondary" onPress={reset} disabled={loading} />
+                </View>
               </View>
             ) : null}
             {loading ? <AiThinking label="Analizando con IA" /> : null}

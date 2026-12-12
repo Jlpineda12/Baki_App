@@ -7,16 +7,20 @@ import {
   isDuelUnlockedForLevel,
   scoreDuelMcRound,
   scoreDuelPronRound,
+  type AlignmentResult,
   type BakiShapeId,
   type DuelRoundResult,
+  type PronunciationReport,
 } from '@lingopulse/shared';
 import { getUiLanguage, Text, TextInput } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { BakiBuddy, BakiMiniShape } from '../components/BakiBuddy';
 import { ConfettiBurst } from '../components/ConfettiBurst';
+import { AlignmentView } from '../components/FeedbackView';
 import { FlatIcon } from '../components/FlatIcons';
 import { OptionButton } from '../components/MultipleChoice';
+import { PronunciationReportView } from '../components/PronunciationReportView';
 import { RecorderPanel } from '../components/RecorderPanel';
 import { haptic, PressableScale, Reveal } from '../components/motion';
 import { Badge, Button, Card, ScreenHeader, ui } from '../components/ui';
@@ -65,6 +69,8 @@ export function DuelScreen() {
   const [pickedElapsed, setPickedElapsed] = useState(0);
   const [voiceScore, setVoiceScore] = useState<number | null>(null);
   const [voiceTried, setVoiceTried] = useState(false);
+  const [voicePron, setVoicePron] = useState<PronunciationReport | null>(null);
+  const [voiceAlign, setVoiceAlign] = useState<AlignmentResult | null>(null);
   const [roundResults, setRoundResults] = useState<DuelRoundResult[]>([]);
   const [confettiTick, setConfettiTick] = useState(0);
   const roundStartRef = useRef(Date.now());
@@ -124,6 +130,8 @@ export function DuelScreen() {
     setPickedElapsed(0);
     setVoiceScore(null);
     setVoiceTried(false);
+    setVoicePron(null);
+    setVoiceAlign(null);
     setRoundResults([]);
     setTimeLeft(ROUND_SECONDS);
     roundStartRef.current = Date.now();
@@ -183,6 +191,8 @@ export function DuelScreen() {
     setPickedElapsed(0);
     setVoiceScore(null);
     setVoiceTried(false);
+    setVoicePron(null);
+    setVoiceAlign(null);
     setTimeLeft(ROUND_SECONDS);
     roundStartRef.current = Date.now();
   };
@@ -407,15 +417,22 @@ export function DuelScreen() {
                           ? Math.round(al.accuracy)
                           : 0;
                       setVoiceScore(score);
+                      setVoicePron(out.pronunciation);
+                      setVoiceAlign(al);
                       setVoiceTried(true);
-                      playSfx(score >= 60 ? 'fanfare' : 'correct');
+                      playSfx(score >= 60 ? 'fanfare' : 'wrong');
                     }}
                   />
                 ) : (
-                  <View style={[styles.roundFeedback, styles.fbRight]}>
-                    <Text style={[styles.fbTitle, { color: '#147A52' }]}>
+                  <View style={[styles.roundFeedback, (voiceScore ?? 0) >= 60 ? styles.fbRight : styles.fbWrong]}>
+                    <Text style={[styles.fbTitle, { color: (voiceScore ?? 0) >= 60 ? '#147A52' : '#B81F3D' }]}>
                       Pronunciación: {voiceScore ?? 0}% → +{scoreDuelPronRound(voiceScore ?? 0)} pts
                     </Text>
+                    {voicePron ? (
+                      <PronunciationReportView report={voicePron} locale={locale} />
+                    ) : voiceAlign ? (
+                      <AlignmentView result={voiceAlign} />
+                    ) : null}
                     <Button
                       label={busy ? 'Enviando duelo…' : 'Terminar y ver resultado'}
                       icon="trophy"
