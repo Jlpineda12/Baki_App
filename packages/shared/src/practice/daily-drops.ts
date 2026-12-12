@@ -1,6 +1,8 @@
 import type { DailyCategory, DailyItem, PracticeLevel } from './types.js';
 import { EXPERIENCE_DAILY_ITEMS } from './experience-bank.js';
 import { UNIT_DAILY_ITEMS } from '../units/index.js';
+import { EXPANDED_DAILY_ITEMS } from './banks/expanded-daily.js';
+import { pickNonRepeatingByDay } from './daily-rotation.js';
 import { uiLanguageFor } from './language.js';
 
 export const DAILY_CATEGORY_META: Record<
@@ -1683,7 +1685,7 @@ export function getDailyDrop(dateKey: string = localDateKey(), level?: PracticeL
   const pick = (pool: DailyItem[], seed: string, idx: number): DailyItem | null => {
     const free = pool.filter((it) => !chosen.has(it.id));
     if (!free.length) return null;
-    const item = free[(day + (hashString(seed) % free.length) + idx) % free.length]!;
+    const item = pickNonRepeatingByDay(free, dateKey, `drop-${level ?? 'all'}-${seed}-${idx}`);
     chosen.add(item.id);
     return item;
   };
@@ -1706,3 +1708,4 @@ export function findDailyItem(id: string): DailyItem | undefined {
 // Contenido del Banco de Aprendizaje Experiencial (BancodeVocabulario.txt), ver experience-bank.ts.
 DAILY_ITEMS.push(...EXPERIENCE_DAILY_ITEMS.filter((item) => !DAILY_ITEMS.some((d) => d.term.toLowerCase() === item.term.toLowerCase())));
 DAILY_ITEMS.push(...UNIT_DAILY_ITEMS.filter((item) => !DAILY_ITEMS.some((d) => d.term.toLowerCase() === item.term.toLowerCase())));
+DAILY_ITEMS.push(...EXPANDED_DAILY_ITEMS.filter((item) => !DAILY_ITEMS.some((d) => d.term.toLowerCase() === item.term.toLowerCase())));

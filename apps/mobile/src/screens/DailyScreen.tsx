@@ -10,6 +10,7 @@ import {
   findDailyItem,
   getDailyDrop,
   getItemsForLevel,
+  isDailyChestQuizDoneToday,
   seededShuffle,
   type AlignmentResult,
   type DailyCategory,
@@ -96,10 +97,17 @@ export function DailyScreen() {
   const [view, setView] = useState<'today' | 'library'>('today');
 
   useEffect(() => {
+    setSelectedId(drop.featured.id);
+    setLibraryItem(null);
+  }, [drop.dateKey, drop.featured.id]);
+
+  useEffect(() => {
     stopAllAudio();
   }, [selectedId, libraryItem, view]);
   const done = progress.dailyQuizDone[todayKey] ?? [];
-  const dropDone = drop.items.filter((i) => done.includes(i.id)).length;
+  const dropDone = drop.items.filter((i) =>
+    isDailyChestQuizDoneToday(i.id, todayKey, progress.dailyQuizDone, progress.dailyCompleted)
+  ).length;
 
   // Completar los 6 quizzes del día cuenta como actividad (una vez por día).
   useEffect(() => {
@@ -277,16 +285,24 @@ export function DailyScreen() {
             item={item}
             saved={progress.savedWordIds.includes(item.id)}
             onToggleSave={() => toggleSavedWord(item.id)}
-            quizAlreadyDone={done.includes(item.id)}
+            isAlbumReview={Boolean(libraryItem)}
+            quizAlreadyDone={isDailyChestQuizDoneToday(item.id, todayKey, progress.dailyQuizDone, progress.dailyCompleted)}
             onQuizAnswered={(correct) => awardDailyQuiz(item.id, correct)}
             onNextPending={() => {
-              const next = drop.items.find((d) => d.id !== item.id && !done.includes(d.id));
+              const next = drop.items.find(
+                (d) => d.id !== item.id && !isDailyChestQuizDoneToday(d.id, todayKey, progress.dailyQuizDone, progress.dailyCompleted)
+              );
               if (next) {
                 setLibraryItem(null);
                 setSelectedId(next.id);
               }
             }}
-            hasNextPending={!libraryItem && drop.items.some((d) => d.id !== item.id && !done.includes(d.id))}
+            hasNextPending={
+              !libraryItem &&
+              drop.items.some(
+                (d) => d.id !== item.id && !isDailyChestQuizDoneToday(d.id, todayKey, progress.dailyQuizDone, progress.dailyCompleted)
+              )
+            }
           />
         </>
       ) : (
@@ -333,6 +349,7 @@ function DailyItemCard({
   item,
   saved,
   onToggleSave,
+  isAlbumReview = false,
   quizAlreadyDone,
   onQuizAnswered,
   onNextPending,
@@ -341,6 +358,7 @@ function DailyItemCard({
   item: DailyItem;
   saved: boolean;
   onToggleSave: () => void;
+  isAlbumReview?: boolean;
   quizAlreadyDone: boolean;
   onQuizAnswered: (correct: boolean) => boolean;
   onNextPending?: () => void;
@@ -381,7 +399,7 @@ function DailyItemCard({
     stopAllAudio();
   }, [step]);
 
-  const quizLocked = quizAlreadyDone || quizFinishedNow;
+  const quizLocked = isAlbumReview || quizAlreadyDone || quizFinishedNow;
   const part1Correct = picked === item.quiz.answer;
 
   const checkBuilder = () => {
@@ -413,7 +431,7 @@ function DailyItemCard({
             icon: 'quiz-stars',
             done: quizLocked,
           },
-          { id: 'speak', label: 'Dilo', icon: 'say-wave', done: !!alignment || speakBest !== null },
+          { id: 'speak', label: 'Dilo', icon: 'say-wave', done: speakLockedToday || !!alignment || speakBest !== null },
         ]}
       />
 
@@ -540,12 +558,51 @@ function DailyItemCard({
               ) : null}
             </View>
           </View>
-          <Button
-            label="Siguiente: quiz"
-            icon="arrow-forward"
-            onPress={() => setStep('quiz')}
-            style={{ marginTop: 12 }}
-          />
+          {isAlbumReview ? (
+            <Button
+              label="Escuchar oración de repaso"
+              icon="volume-high"
+              variant="secondary"
+              onPress={() => say(practiceSentence)}
+              style={{ marginTop: 12 }}
+            />
+          ) : quizLocked ? (
+            <View style={[ui.row, { marginTop: 12 }]}>
+              {!speakLockedToday ? (
+                <Button
+                  label="Practicar voz (Dilo)"
+                  icon="mic"
+                  variant="secondary"
+                  onPress={() => setStep('speak')}
+                  style={{ flex: 1 }}
+                />
+              ) : null}
+              {hasNextPending && onNextPending ? (
+                <Button
+                  label="Siguiente del cofre →"
+                  icon="arrow-forward"
+                  onPress={onNextPending}
+                  style={{ flex: 1 }}
+                />
+              ) : (
+                <Button
+                  label="¡Completado hoy! ✓"
+                  icon="checkmark-circle"
+                  variant="success"
+                  disabled
+                  onPress={() => {}}
+                  style={{ flex: 1 }}
+                />
+              )}
+            </View>
+          ) : (
+            <Button
+              label="Siguiente: quiz"
+              icon="arrow-forward"
+              onPress={() => setStep('quiz')}
+              style={{ marginTop: 12 }}
+            />
+          )}
         </Reveal>
       ) : null}
 
@@ -565,10 +622,12 @@ function DailyItemCard({
                 ) : null}
               </View>
               <Text style={[TYPE.headline, { fontSize: 19, color: THEME.ink }]}>
-                ¡Ya dominaste “{item.term}” hoy!
+                {isAlbumReview ? `Modo repaso · “${item.term}”` : `¡Ya dominaste “${item.term}” hoy!`}
               </Text>
               <Text style={TYPE.footnote}>
-                Cada categoría del Cofre Diario se completa una vez al día. Mañana llegan expresiones nuevas, y siempre puedes repasarla en «Aprende» o practicar tu voz en «Dilo».
+                {isAlbumReview
+                  ? 'Las palabras del álbum son para repasar y escuchar cuando quieras. Los retos diarios con XP están en la pestaña «Hoy» del Cofre.'
+                  : 'Cada categoría del Cofre Diario (slang, phrasal verb, verbo, adjetivo, expresión y vocabulario) se completa una sola vez al día. Mañana llegan expresiones nuevas.'}
               </Text>
               <View style={styles.example}>
                 <PressableScale onPress={() => say(practiceSentence)} scaleTo={0.98}>

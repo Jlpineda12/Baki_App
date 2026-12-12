@@ -62,7 +62,7 @@ const BAND_ORDER: readonly LeagueBandId[] = ['A1-A2', 'B1-B2', 'C1-C2'];
  * - Ordenadas por XP semanal real (desempate por XP total y racha).
  * - Muestra avatares reales de cada Baki, nivel, racha y posición en vivo.
  */
-export function LeagueScreen() {
+export function LeagueScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const { goBack, currentAccount, progress, pet, todayKey, openScreen } = useGame();
   const myBand = leagueBandFor(progress.level);
   const weekKey = isoWeekKey(todayKey);
@@ -137,13 +137,15 @@ export function LeagueScreen() {
   const myBandTotal = mergedBands[myBand].length;
 
   return (
-    <View style={styles.screen}>
-      <ScreenHeader
-        title={activeMeta.title}
-        subtitle={`En vivo · Termina en ${left.days} d ${left.hours} h`}
-        onBack={goBack}
-        icon="trophy"
-      />
+    <View style={[styles.screen, embedded && { paddingHorizontal: 0, paddingTop: 4 }]}>
+      {embedded ? null : (
+        <ScreenHeader
+          title={activeMeta.title}
+          subtitle={`En vivo · Termina en ${left.days} d ${left.hours} h`}
+          onBack={goBack}
+          icon="trophy"
+        />
+      )}
 
       {/* Tarjeta limpia de tu posición real en tu liga */}
       <Reveal index={0}>

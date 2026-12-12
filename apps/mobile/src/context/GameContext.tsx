@@ -178,7 +178,7 @@ export const DAILY_GOAL = 3;
 
 /* ----------------------------- Navegación ----------------------------- */
 
-export type TabId = 'home' | 'daily' | 'practice' | 'pet';
+export type TabId = 'home' | 'daily' | 'practice' | 'compete' | 'pet';
 
 export type Screen =
   | { name: 'tabs' }
@@ -1112,13 +1112,21 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       recordQuizOutcome(correct);
       const key = localDateKey();
       const done = progressRef.current.dailyQuizDone[key] ?? [];
-      if (done.includes(itemId)) return false;
-      setProgress((p) => ({
-        ...p,
-        dailyQuizDone: { ...p.dailyQuizDone, [key]: [...(p.dailyQuizDone[key] ?? []), itemId] },
-        xp: p.xp + (correct ? 5 : 2),
-        coins: p.coins + (correct ? 2 : 0),
-      }));
+      const doneKeys = progressRef.current.dailyCompleted?.[key] ?? [];
+      const lockKey = `daily:quiz:${itemId}`;
+      if (done.includes(itemId) || doneKeys.includes(lockKey)) return false;
+      const next: Progress = {
+        ...progressRef.current,
+        dailyQuizDone: { ...progressRef.current.dailyQuizDone, [key]: [...done, itemId] },
+        dailyCompleted: {
+          ...(progressRef.current.dailyCompleted ?? {}),
+          [key]: [...doneKeys, lockKey],
+        },
+        xp: progressRef.current.xp + (correct ? 5 : 2),
+        coins: progressRef.current.coins + (correct ? 2 : 0),
+      };
+      progressRef.current = next;
+      setProgress(next);
       return true;
     },
     [recordQuizOutcome]

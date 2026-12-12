@@ -22,7 +22,7 @@ import { FlatIcon } from '../components/FlatIcons';
 import { OptionButton } from '../components/MultipleChoice';
 import { PronunciationReportView } from '../components/PronunciationReportView';
 import { RecorderPanel } from '../components/RecorderPanel';
-import { haptic, PressableScale, Reveal } from '../components/motion';
+import { AnimatedBar, haptic, PressableScale, Reveal } from '../components/motion';
 import { Badge, Button, Card, ScreenHeader, ui } from '../components/ui';
 import {
   createNewDuel,
@@ -48,7 +48,7 @@ const MAX_DUELS_PER_DAY = 3;
  *   + Ronda 5 final de Pronunciación con voz real.
  * - Soporta reto directo a compañeros del mismo nivel o por código de 6 caracteres.
  */
-export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
+export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?: string; embedded?: boolean } = {}) {
   const { goBack, setTab, currentAccount, progress, pet, petStage, completeActivity } = useGame();
   const { locale } = useAppState();
   const isEn = getUiLanguage() === 'en';
@@ -360,6 +360,8 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
     (d) => d.status !== 'declined' && d.created_at.slice(0, 10) === todayUtc
   ).length;
   const duelLimitReached = duelsPlayedToday >= MAX_DUELS_PER_DAY;
+  const completedDuels = duels.filter((d) => d.status === 'completed');
+  const totalWins = completedDuels.filter((d) => d.winner_handle?.toLowerCase() === handle.toLowerCase()).length;
 
   const incomingInvites = duels.filter(
     (d) => d.status === 'invited' && d.opponent_handle?.toLowerCase() === handle.toLowerCase()
@@ -570,27 +572,44 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
         </View>
 
         <Reveal key={`duel-r-${roundIdx}`} index={0}>
-          <Card style={{ gap: 14 }}>
-            <View style={ui.rowBetween}>
-              <View style={[styles.catPill, { backgroundColor: meta.soft }]}>
-                <FlatIcon
-                  name={currentRound.kind === 'pronunciation' ? 'mic' : 'sparkle'}
-                  size={14}
-                  color={meta.color}
-                />
-                <Text style={[styles.catPillText, { color: meta.color }]}>
-                  {roundIdx + 1}/5 · {isEn ? currentRound.categoryLabelEn : currentRound.categoryLabelEs}
+          <Card style={{ gap: 14, overflow: 'hidden', paddingTop: 0, paddingHorizontal: 0 }}>
+            {/* Banda de categoría color-coded estilo Preguntados */}
+            <View style={[styles.roundHeaderBand, { backgroundColor: meta.color }]}>
+              <View style={ui.row}>
+                <View style={styles.roundHeaderIcon}>
+                  <FlatIcon name={currentRound.kind === 'pronunciation' ? 'mic' : 'bolt'} size={15} color="#FFFFFF" />
+                </View>
+                <Text style={styles.roundHeaderTitle}>
+                  Ronda {roundIdx + 1}/5 · {isEn ? currentRound.categoryLabelEn : currentRound.categoryLabelEs}
                 </Text>
               </View>
               {currentRound.kind === 'mc' ? (
-                <View style={[styles.timerPill, timeLeft <= 5 && { backgroundColor: PASTEL.blush }]}>
-                  <FlatIcon name="clock" size={14} color={timeLeft <= 5 ? THEME.red : THEME.ink2} />
-                  <Text style={[styles.timerText, timeLeft <= 5 && { color: THEME.red }]}>{timeLeft}s</Text>
+                <View style={[styles.roundTimerChip, timeLeft <= 5 && { backgroundColor: '#FFFFFF' }]}>
+                  <FlatIcon name="clock" size={13} color={timeLeft <= 5 ? '#EE428A' : '#FFFFFF'} />
+                  <Text style={[styles.roundTimerText, timeLeft <= 5 && { color: '#EE428A' }]}>{timeLeft}s</Text>
                 </View>
               ) : (
-                <Badge label="Hasta 150 pts" bg={PASTEL.blush} color="#EE428A" />
+                <View style={styles.roundTimerChip}>
+                  <Text style={styles.roundTimerText}>150 pts</Text>
+                </View>
               )}
             </View>
+
+            <View style={{ paddingHorizontal: 18, gap: 13 }}>
+              {currentRound.kind === 'mc' ? (
+                <AnimatedBar
+                  value={timeLeft / ROUND_SECONDS}
+                  colors={
+                    timeLeft <= 5
+                      ? ['#EE428A', '#FF375F']
+                      : timeLeft <= 10
+                        ? ['#F2A318', '#FF7A3D']
+                        : ['#22B07D', '#22B07D']
+                  }
+                  height={7}
+                  track="#ECEAF3"
+                />
+              ) : null}
 
             {currentRound.kind === 'mc' ? (
               <>
@@ -717,6 +736,7 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
                 )}
               </View>
             )}
+            </View>
           </Card>
         </Reveal>
       </View>
@@ -814,6 +834,35 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
               </View>
             ) : null}
 
+            {/* Desglose visual ronda por ronda cuando el duelo está finalizado */}
+            {completed && (activeDuel.challenger_rounds?.length || activeDuel.opponent_rounds?.length) ? (
+              <View style={styles.breakdownBox}>
+                <Text style={styles.breakdownTitle}>Comparativa por ronda</Text>
+                {[0, 1, 2, 3, 4].map((idx) => {
+                  const myRounds = myRole === 'opponent' ? activeDuel.opponent_rounds : activeDuel.challenger_rounds;
+                  const oppRounds = myRole === 'opponent' ? activeDuel.challenger_rounds : activeDuel.opponent_rounds;
+                  const myPts = myRounds?.[idx]?.score ?? 0;
+                  const oppPts = oppRounds?.[idx]?.score ?? 0;
+                  const cat = rounds[idx]?.category ?? 'vocab';
+                  const m = DUEL_CATEGORY_META[cat];
+                  return (
+                    <View key={idx} style={styles.breakdownRow}>
+                      <Text style={[styles.breakdownPts, myPts >= oppPts && { color: '#147A52' }]}>{myPts}</Text>
+                      <View style={styles.breakdownCenter}>
+                        <View style={[styles.breakdownDot, { backgroundColor: m.color }]} />
+                        <Text style={styles.breakdownLabel} numberOfLines={1}>
+                          R{idx + 1} · {isEn ? m.labelEn : m.labelEs}
+                        </Text>
+                      </View>
+                      <Text style={[styles.breakdownPts, { textAlign: 'right' }, oppPts > myPts && { color: '#EE428A' }]}>
+                        {oppPts}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+
             <View style={[ui.row, { width: '100%' }]}>
               <Button
                 label="Actualizar"
@@ -849,13 +898,15 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
   /* ------------------------------ BLOQUEO A1/A2 (SOLO DESDE B1) ------------------------------ */
   if (!duelUnlocked) {
     return (
-      <View style={styles.screen}>
-        <ScreenHeader
-          title="Duelo 1v1"
-          subtitle="Disponible desde nivel B1"
-          onBack={goBack}
-          icon="lock"
-        />
+      <View style={[styles.screen, embedded && { paddingHorizontal: 0, paddingTop: 4 }]}>
+        {embedded ? null : (
+          <ScreenHeader
+            title="Duelo 1v1"
+            subtitle="Disponible desde nivel B1"
+            onBack={goBack}
+            icon="lock"
+          />
+        )}
         <Reveal index={0}>
           <Card style={{ alignItems: 'center', gap: 14, paddingVertical: 24, borderRadius: 28 }}>
             <Badge label={`Tu nivel actual: ${progress.level} · Se abre en B1`} bg={PASTEL.violet} color="#6D4AFF" icon="lock" />
@@ -887,13 +938,15 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
 
   /* ------------------------------ VISTA 1: LOBBY DE DUELOS ------------------------------ */
   return (
-    <View style={styles.screen}>
-      <ScreenHeader
-        title="Duelo 1v1"
-        subtitle={`Solo contra nivel ${progress.level}`}
-        onBack={goBack}
-        icon="bolt"
-      />
+    <View style={[styles.screen, embedded && { paddingHorizontal: 0, paddingTop: 4 }]}>
+      {embedded ? null : (
+        <ScreenHeader
+          title="Duelo 1v1"
+          subtitle={`Solo contra nivel ${progress.level}`}
+          onBack={goBack}
+          icon="bolt"
+        />
+      )}
 
       {/* Invitaciones entrantes en vivo (Aceptar / Rechazar) */}
       {incomingInvites.length > 0 ? (
@@ -941,22 +994,32 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
         </Reveal>
       ) : null}
 
-      {/* Banner hero compacto flat */}
+      {/* Banner hero compacto flat + métricas en vivo */}
       <Reveal index={0}>
         <View style={styles.heroCard}>
-          <View style={{ flex: 1, gap: 6 }}>
+          <View style={{ flex: 1, gap: 8 }}>
             <View style={styles.heroTag}>
               <FlatIcon name="crown" size={12} color="#FFFFFF" />
               <Text style={styles.heroTagText}>
                 Nivel {progress.level} · {Math.min(MAX_DUELS_PER_DAY, duelsPlayedToday)}/{MAX_DUELS_PER_DAY} hoy
               </Text>
             </View>
-            <Text style={styles.heroTitle}>Reto Preguntados + Voz</Text>
+            <Text style={styles.heroTitle}>Arena 1v1 · Preguntados + Voz</Text>
             <Text style={styles.heroSub}>
-              4 preguntas rápidas de tu nivel + 1 duelo final de pronunciación.
+              4 rondas rápidas contra tu mismo nivel + reto final de pronunciación.
             </Text>
+            <View style={styles.heroStatsRow}>
+              <View style={styles.heroStatPill}>
+                <FlatIcon name="trophy" size={13} color="#FFCA3A" />
+                <Text style={styles.heroStatText}>{totalWins} {totalWins === 1 ? 'victoria' : 'victorias'}</Text>
+              </View>
+              <View style={styles.heroStatPill}>
+                <FlatIcon name="bolt" size={13} color="#FFFFFF" />
+                <Text style={styles.heroStatText}>{completedDuels.length} jugados</Text>
+              </View>
+            </View>
           </View>
-          <BakiBuddy config={pet} stage={petStage.stage} mood="celebrate" size={76} showVoiceDots={false} />
+          <BakiBuddy config={pet} stage={petStage.stage} mood="celebrate" size={78} showVoiceDots={false} />
         </View>
       </Reveal>
 
@@ -1349,4 +1412,57 @@ const styles = StyleSheet.create({
   },
   codeShareLabel: { fontFamily: FONTS.semi, fontSize: 12.5, color: THEME.ink2, textAlign: 'center' },
   codeBig: { fontFamily: FONTS.displayBold, fontSize: 28, fontWeight: '700', letterSpacing: 4, color: '#6D4AFF' },
+  heroStatsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  heroStatPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  heroStatText: { fontFamily: FONTS.extraBold, fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' },
+  roundHeaderBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  roundHeaderIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roundHeaderTitle: { fontFamily: FONTS.displayBold, fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
+  roundTimerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  roundTimerText: { fontFamily: FONTS.extraBold, fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' },
+  breakdownBox: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 14,
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+  },
+  breakdownTitle: { fontFamily: FONTS.extraBold, fontSize: 12, fontWeight: '800', color: THEME.ink3, textTransform: 'uppercase', letterSpacing: 0.6 },
+  breakdownRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 4 },
+  breakdownPts: { width: 42, fontFamily: FONTS.displayBold, fontSize: 15, fontWeight: '700', color: THEME.ink },
+  breakdownCenter: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  breakdownDot: { width: 8, height: 8, borderRadius: 4 },
+  breakdownLabel: { fontFamily: FONTS.bold, fontSize: 13, fontWeight: '700', color: THEME.ink2 },
 });

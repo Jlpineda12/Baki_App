@@ -543,12 +543,16 @@ export function unitLockState(
   todayKey: string = dayKeyOf(Date.now())
 ): UnitLockReason {
   const idx = units.findIndex((u) => u.id === unitId);
-  if (idx <= 0) return 'open';
-  // Si ya se empezó (o terminó) esta isla, sigue abierta aunque se haya cambiado la regla.
-  if ((all[unitId]?.done.length ?? 0) > 0) return 'open';
+  // Si ya se empezó (o terminó) esta isla, siempre se puede continuar o repasar.
+  if ((all[unitId]?.done.length ?? 0) > 0 || unitStars(all[unitId]) > 0) return 'open';
+  // Regla global: máximo 1 isla conquistada al día (aplica incluso si cambia de nivel o es la isla #1 de otro nivel).
+  const conqueredToday = Object.entries(all).some(
+    ([id, prog]) => id !== unitId && Boolean(prog?.completedAt) && dayKeyOf(prog!.completedAt!) >= todayKey
+  );
+  if (idx <= 0) return conqueredToday ? 'tomorrow' : 'open';
   const prev = all[units[idx - 1]!.id];
   if (unitStars(prev) === 0) return 'previous_not_done';
-  if (prev?.completedAt && dayKeyOf(prev.completedAt) >= todayKey) return 'tomorrow';
+  if (conqueredToday || (prev?.completedAt && dayKeyOf(prev.completedAt) >= todayKey)) return 'tomorrow';
   return 'open';
 }
 

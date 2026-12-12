@@ -6,6 +6,7 @@ import type {
   WritingPrompt,
 } from './types.js';
 import { dayNumberFromKey, localDateKey } from './daily-drops.js';
+import { pickNonRepeatingByDay } from './daily-rotation.js';
 import { EXPERIENCE_LISTENING_TRACKS, EXPERIENCE_SPEAKING_TOPICS, EXPERIENCE_WRITING_PROMPTS } from './experience-bank.js';
 import { UNIT_LISTENING_TRACKS, UNIT_READING_PASSAGES, UNIT_SPEAKING_TOPICS, UNIT_WRITING_PROMPTS } from '../units/index.js';
 
@@ -1288,10 +1289,9 @@ function pickByDay<T extends { level?: PracticeLevel }>(
   dateKey: string,
   level?: PracticeLevel
 ): T {
-  const day = dayNumberFromKey(dateKey);
   const filtered = level ? list.filter((item) => item.level === level) : list;
   const pool = filtered.length > 0 ? filtered : list;
-  return pool[(day + salt) % pool.length]!;
+  return pickNonRepeatingByDay(pool, dateKey, `practice-${level ?? 'all'}-${salt}`);
 }
 
 /** Sugerencias del día (una por habilidad), deterministas por fecha y adaptadas al nivel del jugador. */

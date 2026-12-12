@@ -12,6 +12,7 @@ import {
   QUIZ_PASS,
   uiLanguageFor,
   unitActivityId,
+  unitLockState,
   unitsForLevel,
   unitStars,
   UNIT_STEPS,
@@ -26,6 +27,7 @@ import { Text } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
 import { useGame, type UnitQuizResult } from '../context/GameContext';
 import { AiThinking } from '../components/AiThinking';
+import { DailyDoneCard } from '../components/DailyDoneCard';
 import { FeedbackView } from '../components/FeedbackView';
 import { OptionButton } from '../components/MultipleChoice';
 import { PronunciationReportView } from '../components/PronunciationReportView';
@@ -1040,7 +1042,7 @@ function QuizStep({ unit }: { unit: Unit }) {
 /* ------------------------------ Pantalla principal de Isla a pantalla completa ------------------------------ */
 
 export function UnitScreen({ unitId }: { unitId: string }) {
-  const { progress, goBack, markUnitStep, pet, petStage, petThePet } = useGame();
+  const { progress, todayKey, goBack, markUnitStep, pet, petStage, petThePet } = useGame();
   const unit = getUnit(unitId);
   const up = progress.units?.[unitId];
   const done = up?.done ?? [];
@@ -1058,6 +1060,26 @@ export function UnitScreen({ unitId }: { unitId: string }) {
     return (
       <View style={styles.viewport}>
         <ScreenHeader title="Isla no encontrada" onBack={goBack} icon="map" gradient="lesson" />
+      </View>
+    );
+  }
+
+  const lockState = unitLockState(unitsForLevel(unit.level), unit.id, progress.units ?? {}, todayKey);
+  if (lockState !== 'open') {
+    return (
+      <View style={[styles.viewport, { padding: 18, gap: 14 }]}>
+        <ScreenHeader title={`Isla ${unit.n} · ${unit.title}`} subtitle={`Nivel ${unit.level}`} onBack={goBack} icon="lock" gradient="lesson" />
+        <DailyDoneCard
+          title={lockState === 'tomorrow' ? '¡Isla del día completada!' : 'Isla bloqueada todavía'}
+          subtitle={
+            lockState === 'tomorrow'
+              ? `Ya conquistaste una isla hoy. “${unit.title}” se desbloquea mañana para consolidar lo que aprendiste.`
+              : `Completa y aprueba la Isla ${Math.max(1, unit.n - 1)} primero para desbloquear esta parada.`
+          }
+          badge={lockState === 'tomorrow' ? '1/1 isla hoy' : `Isla ${unit.n}`}
+          onBack={goBack}
+          backLabel="Volver al mapa de islas"
+        />
       </View>
     );
   }

@@ -1,5 +1,6 @@
 import { unitsForLevel } from '../units/index.js';
 import { seededShuffle, unitQuestionBank } from '../units/engine.js';
+import { EXTRA_DUEL_PRONUNCIATION, EXTRA_DUEL_QUESTIONS } from './banks/expanded-duel-bank.js';
 import { uiLanguageFor } from './language.js';
 import { SPANGLISH_TRAPS } from './placement-test.js';
 import type { PracticeLevel } from './types.js';
@@ -122,9 +123,30 @@ export function buildDuelMatch(level: PracticeLevel, seed: string): DuelRound[] 
   const units = unitsForLevel(level);
   const allBank = units.flatMap((u) => unitQuestionBank(u)).filter((q) => !q.kind || q.kind === 'mc');
 
-  const vocabPool = allBank.filter((q) => /^(¿Qué significa|Which word matches|Completa:|Complete:|En “|In “|¿Cómo se dice)/.test(q.q));
-  const grammarPool = allBank.filter((q) => /^(Gramática|Grammar) ·/.test(q.q));
-  const situationPool = allBank.filter((q) => /^(Función|Function|Situación|Expression) ·/.test(q.q));
+  const extraForLevel = EXTRA_DUEL_QUESTIONS.filter((q) => q.level === level).map((q, qi) => {
+    const indexed = q.opts.map((text, idx) => ({ text, isAnswer: idx === q.a }));
+    const mixed = seededShuffle(indexed, `${seed}-extra-${qi}`);
+    return {
+      category: q.category,
+      q: q.q,
+      opts: mixed.map((m) => m.text),
+      a: mixed.findIndex((m) => m.isAnswer),
+      why: q.why,
+    };
+  });
+
+  const vocabPool = [
+    ...allBank.filter((q) => /^(¿Qué significa|Which word matches|Completa:|Complete:|En “|In “|¿Cómo se dice)/.test(q.q)),
+    ...extraForLevel.filter((q) => q.category === 'vocab'),
+  ];
+  const grammarPool = [
+    ...allBank.filter((q) => /^(Gramática|Grammar) ·/.test(q.q)),
+    ...extraForLevel.filter((q) => q.category === 'grammar'),
+  ];
+  const situationPool = [
+    ...allBank.filter((q) => /^(Función|Function|Situación|Expression) ·/.test(q.q)),
+    ...extraForLevel.filter((q) => q.category === 'situations'),
+  ];
 
   const levelTraps = SPANGLISH_TRAPS.filter((t) => t.level === level);
   const trapPool = (levelTraps.length > 0 ? levelTraps : SPANGLISH_TRAPS).map((t, ti): Omit<DuelMcRound, 'index'> => {
@@ -171,7 +193,10 @@ export function buildDuelMatch(level: PracticeLevel, seed: string): DuelRound[] 
   const r3 = seededShuffle(trapPool, `${seed}-r3`)[0] ?? pickFrom(allBank, allBank, 'spanglish', 'r3');
   const r4 = pickFrom(situationPool, allBank, 'situations', 'r4');
 
-  const voicePool = PRONUNCIATION_SENTENCES[level] ?? PRONUNCIATION_SENTENCES.B1;
+  const voicePool = [
+    ...(PRONUNCIATION_SENTENCES[level] ?? PRONUNCIATION_SENTENCES.B1),
+    ...(EXTRA_DUEL_PRONUNCIATION[level] ?? []),
+  ];
   const sentence = seededShuffle(voicePool, `${seed}-voice`)[0]!;
 
   const r5: DuelPronunciationRound = {

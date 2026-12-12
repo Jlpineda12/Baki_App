@@ -1,5 +1,6 @@
 import type { PracticeLevel } from './types.js';
 import { EXPERIENCE_SPANGLISH_TRAPS } from './experience-bank.js';
+import { EXPANDED_SPANGLISH_TRAPS } from './banks/expanded-spanglish.js';
 
 export interface CefrLevelInfo {
   id: PracticeLevel;
@@ -619,3 +620,4 @@ export const QUICK_ROLEPLAY_MISSIONS: QuickRoleplayMission[] = [
 
 // Contenido del Banco de Aprendizaje Experiencial (BancodeVocabulario.txt), ver experience-bank.ts.
 SPANGLISH_TRAPS.push(...EXPERIENCE_SPANGLISH_TRAPS);
+SPANGLISH_TRAPS.push(...EXPANDED_SPANGLISH_TRAPS);

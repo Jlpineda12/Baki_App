@@ -43,6 +43,7 @@ import { checkSchoolAccess, type SchoolGateState } from './src/services/schoolAc
 import { HomeScreen } from './src/screens/HomeScreen';
 import { DailyScreen } from './src/screens/DailyScreen';
 import { PracticeHubScreen } from './src/screens/PracticeHubScreen';
+import { CompiteScreen } from './src/screens/CompiteScreen';
 import { PetScreen } from './src/screens/PetScreen';
 import { SpeakingScreen } from './src/screens/SpeakingScreen';
 import { ListeningScreen } from './src/screens/ListeningScreen';
@@ -115,6 +116,7 @@ function TabContent() {
   const { tab } = useGame();
   if (tab === 'daily') return <DailyScreen />;
   if (tab === 'practice') return <PracticeHubScreen />;
+  if (tab === 'compete') return <CompiteScreen />;
   if (tab === 'pet') return <PetScreen />;
   return <HomeScreen />;
 }

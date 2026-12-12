@@ -484,6 +484,13 @@ const TABS: Array<{
     activeBg: accent.green.soft,
   },
   {
+    id: 'compete',
+    icon: 'trophy',
+    label: 'Compite',
+    activeColor: '#EE428A',
+    activeBg: '#FFEBF3',
+  },
+  {
     id: 'pet',
     icon: 'cake',
     label: 'Baki',

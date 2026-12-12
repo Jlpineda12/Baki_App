@@ -7,6 +7,7 @@ import {
   CEFR_LEVEL_META,
   getDailyDrop,
   getDailyPractice,
+  getDailyVoiceArenaTheme,
   isDuelUnlockedForLevel,
   seededShuffle,
   SPANGLISH_TRAPS,
@@ -152,7 +153,7 @@ export function HomeScreen() {
   const { width } = useWindowDimensions();
   const isDesktopGrid = width >= 820;
   const isWideDesktop = width >= 1220;
-  const { locale, babbleWithPip, lesson } = useAppState();
+  const { locale, babbleWithPip } = useAppState();
   const {
     pet,
     mood,
@@ -183,9 +184,11 @@ export function HomeScreen() {
   const [trapOpen, setTrapOpen] = useState(false);
   const [bakiState, setBakiState] = useState<BakiState>('greet');
   const [greetIdx, setGreetIdx] = useState(0);
+  const [dailyNotice, setDailyNotice] = useState<string | null>(null);
 
   const drop = useMemo(() => getDailyDrop(todayKey, progress.level), [todayKey, progress.level]);
   const practice = useMemo(() => getDailyPractice(todayKey, progress.level), [todayKey, progress.level]);
+  const arenaTheme = useMemo(() => getDailyVoiceArenaTheme(todayKey, progress.level), [todayKey, progress.level]);
   const levelInfo = CEFR_LEVEL_META[progress.level];
   const petName = displayPetName(pet.name);
   const greeting = moodMessage(petName, mood, pet.catchphrase);
@@ -216,6 +219,16 @@ export function HomeScreen() {
     });
   }, [progress.activityLog, todayKey]);
 
+  const speakingDoneToday = isDoneToday(`speaking:${practice.speaking.id}`) || todayActivities.some((a) => a.kind === 'speaking');
+  const listeningDoneToday = isDoneToday(`listening:${practice.listening.id}`) || todayActivities.some((a) => a.kind === 'listening');
+  const readingDoneToday = isDoneToday(`reading:${practice.reading.id}`) || todayActivities.some((a) => a.kind === 'reading') || todayActivities.some((a) => a.kind === 'writing');
+  const arenaDoneToday = isDoneToday('arena:daily') || todayActivities.some((a) => a.kind === 'lesson');
+
+  const notifyAlreadyDone = (label: string) => {
+    haptic('light');
+    setDailyNotice(`¡Ya completaste «${label}» hoy! Mañana llega un reto nuevo.`);
+  };
+
   const pathNodes: PathNodeDef[] = [
     {
       id: 'word',
@@ -225,7 +238,10 @@ export function HomeScreen() {
       color: '#6D4AFF',
       soft: PASTEL.violet,
       done: todayActivities.some((a) => a.kind === 'daily'),
-      onPress: () => setTab('daily'),
+      onPress: () => {
+        setDailyNotice(null);
+        setTab('daily');
+      },
     },
     {
       id: 'speaking',
@@ -234,8 +250,15 @@ export function HomeScreen() {
       icon: 'mic',
       color: '#FF7A3D',
       soft: PASTEL.peach,
-      done: todayActivities.some((a) => a.kind === 'speaking'),
-      onPress: () => openScreen({ name: 'speaking', topicId: practice.speaking.id }),
+      done: speakingDoneToday,
+      onPress: () => {
+        if (speakingDoneToday) {
+          notifyAlreadyDone(`Habla con ${petName}`);
+          return;
+        }
+        setDailyNotice(null);
+        openScreen({ name: 'speaking', topicId: practice.speaking.id });
+      },
     },
     {
       id: 'listening',
@@ -244,8 +267,15 @@ export function HomeScreen() {
       icon: 'headphones',
       color: '#1B6EF3',
       soft: PASTEL.sky,
-      done: todayActivities.some((a) => a.kind === 'listening'),
-      onPress: () => openScreen({ name: 'listening', trackId: practice.listening.id }),
+      done: listeningDoneToday,
+      onPress: () => {
+        if (listeningDoneToday) {
+          notifyAlreadyDone('Escucha');
+          return;
+        }
+        setDailyNotice(null);
+        openScreen({ name: 'listening', trackId: practice.listening.id });
+      },
     },
     {
       id: 'reading',
@@ -254,28 +284,45 @@ export function HomeScreen() {
       icon: 'book',
       color: '#22B07D',
       soft: PASTEL.mint,
-      done: todayActivities.some((a) => a.kind === 'reading') || todayActivities.some((a) => a.kind === 'writing'),
-      onPress: () => openScreen({ name: 'reading', passageId: practice.reading.id }),
+      done: readingDoneToday,
+      onPress: () => {
+        if (readingDoneToday) {
+          notifyAlreadyDone('Lectura');
+          return;
+        }
+        setDailyNotice(null);
+        openScreen({ name: 'reading', passageId: practice.reading.id });
+      },
     },
     {
       id: 'arena',
       label: 'Voice Arena',
-      sub: lesson.title,
+      sub: arenaTheme,
       icon: 'crown',
       color: '#EE428A',
       soft: PASTEL.blush,
-      done: isDoneToday('arena:daily') || todayActivities.some((a) => a.kind === 'lesson'),
-      onPress: () => openScreen({ name: 'lesson' }),
+      done: arenaDoneToday,
+      onPress: () => {
+        if (arenaDoneToday) {
+          notifyAlreadyDone('Voice Arena');
+          return;
+        }
+        setDailyNotice(null);
+        openScreen({ name: 'lesson' });
+      },
     },
     {
       id: 'worlds',
       label: 'Explorar islas',
-      sub: `Nivel ${progress.level}`,
+      sub: `Nivel ${progress.level} · 1 isla/día`,
       icon: 'compass',
       color: '#F2A318',
       soft: PASTEL.butter,
       done: false,
-      onPress: () => setTab('practice'),
+      onPress: () => {
+        setDailyNotice(null);
+        setTab('practice');
+      },
     },
   ];
 
@@ -320,7 +367,7 @@ export function HomeScreen() {
                 {currentAccount ? `Hola, ${currentAccount.playerName}` : 'Tu ruta diaria'}
               </Text>
               <Text style={styles.unitSub}>
-                {levelInfo.titleEs} · {LEVEL_DIFFICULTY_ES[progress.level]}
+                {levelInfo.titleEs} · {LEVEL_DIFFICULTY_ES[progress.level]} · Cambia cada día
               </Text>
             </View>
             <PressableScale onPress={() => setTab('practice')} hapticKind="select" style={styles.unitGuideBtn}>
@@ -364,6 +411,30 @@ export function HomeScreen() {
           </View>
         </View>
       </Reveal>
+
+      {dailyNotice ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            backgroundColor: '#EAFBF1',
+            borderWidth: 1.5,
+            borderColor: '#B5EAD0',
+            borderRadius: 18,
+            paddingHorizontal: 14,
+            paddingVertical: 11,
+          }}
+        >
+          <FlatIcon name="check-circle" size={18} color={THEME.green} />
+          <Text style={{ flex: 1, fontFamily: FONTS.bold, fontSize: 13.5, color: '#147A52' }}>
+            {dailyNotice}
+          </Text>
+          <PressableScale onPress={() => setDailyNotice(null)} hapticKind="light">
+            <FlatIcon name="close" size={15} color="#147A52" />
+          </PressableScale>
+        </View>
+      ) : null}
 
       {/* En escritorio: cuadrícula limpia de 2 columnas sin saturar; en móvil: camino serpenteante estilo Duolingo */}
       <Reveal index={1}>

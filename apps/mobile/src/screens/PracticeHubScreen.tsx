@@ -8,6 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   CEFR_LEVEL_META,
   CEFR_LEVELS,
+  completedIslandToday,
   LISTENING_TRACKS,
   PLACEMENT_QUESTIONS,
   QUICK_ROLEPLAY_MISSIONS,
@@ -325,6 +326,7 @@ export function PracticeHubScreen() {
 
     const currentUnit = units[currentIdx] ?? units[0];
     const currentUnitOpen = currentUnit ? unitLockState(units, currentUnit.id, all, todayKey) === 'open' : false;
+    const islandDoneTodayId = completedIslandToday(all, todayKey);
     return (
       <View style={{ gap: 18 }}>
         {/* Banner vibrante de mapa (estilo Duolingo × Headspace) */}
@@ -333,7 +335,9 @@ export function PracticeHubScreen() {
             <View style={{ flex: 1, gap: 5 }}>
               <Text style={styles.islandBannerTitle}>Mapa de islas · {progress.level}</Text>
               <Text style={styles.islandBannerSub}>
-                Una isla nueva cada día · {conquered}/{units.length} completadas
+                {islandDoneTodayId
+                  ? `¡Isla del día conquistada! Mañana se abre la siguiente · ${conquered}/${units.length}`
+                  : `Continúa tu camino (1 isla al día) · ${conquered}/${units.length} completadas`}
               </Text>
               <View style={styles.islandStatRow}>
                 <View style={styles.islandStatPill}>
@@ -359,6 +363,15 @@ export function PracticeHubScreen() {
             {!isDesktopGrid ? <BakiBuddy config={pet} stage={petStage.stage} size={74} showVoiceDots={false} /> : null}
           </View>
         </Reveal>
+
+        {islandDoneTodayId ? (
+          <View style={[styles.lockedBanner, { backgroundColor: '#EAFBF1', borderColor: '#B5EAD0' }]}>
+            <FlatIcon name="check-circle" size={17} color={THEME.green} />
+            <Text style={[styles.lockedBannerText, { color: '#147A52' }]}>
+              ¡Ya completaste tu isla de hoy! Tu siguiente isla se desbloquea mañana; hoy puedes repasar islas abiertas o el Cofre Diario.
+            </Text>
+          </View>
+        ) : null}
 
         {lockedHint ? (
           <View style={styles.lockedBanner}>

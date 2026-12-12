@@ -7,7 +7,7 @@ export interface TargetRect {
   height: number;
 }
 
-export type TutorialTargetId = 'tab:home' | 'tab:daily' | 'tab:practice' | 'tab:pet';
+export type TutorialTargetId = 'tab:home' | 'tab:daily' | 'tab:practice' | 'tab:compete' | 'tab:pet';
 
 type Measurer = () => Promise<TargetRect | null>;
 
