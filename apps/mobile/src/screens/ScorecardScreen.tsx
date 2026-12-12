@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
+import { useGame } from '../context/GameContext';
 import { COLORS } from '../theme/colors';
 
 export function ScorecardScreen() {
@@ -11,6 +12,11 @@ export function ScorecardScreen() {
     speakWithPip,
     totalVoicedMsToday,
   } = useAppState();
+  const { goBack, markDoneToday } = useGame();
+
+  useEffect(() => {
+    if (lastScorecard) markDoneToday('arena:daily');
+  }, [lastScorecard, markDoneToday]);
 
   if (!lastScorecard) {
     return (
@@ -168,11 +174,14 @@ export function ScorecardScreen() {
         </View>
 
         <Pressable
-          onPress={() => setActiveStep('anatomy')}
+          onPress={() => {
+            setActiveStep('anatomy');
+            goBack();
+          }}
           style={styles.primaryBtn}
         >
           <Text style={styles.primaryBtnText}>
-            Volver al Inicio de la Lección ↺
+            Finalizar sesión de hoy ✓
           </Text>
         </Pressable>
       </View>

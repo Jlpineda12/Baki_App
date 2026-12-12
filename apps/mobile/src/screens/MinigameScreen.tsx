@@ -14,6 +14,7 @@ import { currentEvent } from '../game/events';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
+import { DailyDoneCard } from '../components/DailyDoneCard';
 import { FlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { OptionButton } from '../components/MultipleChoice';
 import { AnimatedBar, haptic, PressableScale, Reveal, usePop, useShake } from '../components/motion';
@@ -105,7 +106,28 @@ export function MinigameScreen({ initialGame }: { initialGame?: GameId }) {
   const [game, setGame] = useState<GameId | null>(initialGame ?? null);
   const todayBest = progress.minigameLog?.[localDateKey()] ?? {};
 
-  if (game) return <GamePlayer gameId={game} onExit={() => (initialGame ? goBack() : setGame(null))} />;
+  if (game) {
+    if (initialGame && todayBest[game] !== undefined) {
+      return (
+        <View style={styles.screen}>
+          <View style={styles.topBar}>
+            <PressableScale onPress={goBack} style={styles.roundBtn} accessibilityLabel="Volver">
+              <FlatIcon name="arrow-left" size={19} color={THEME.ink} />
+            </PressableScale>
+            <Text style={styles.topTitle}>Minijuegos</Text>
+            <View style={{ width: 42 }} />
+          </View>
+          <DailyDoneCard
+            title="¡Minijuego completado hoy!"
+            subtitle="Ya jugaste este minijuego hoy y guardamos tus estrellas. Mañana se desbloquea una nueva partida."
+            badge="Hecho hoy"
+            onBack={goBack}
+          />
+        </View>
+      );
+    }
+    return <GamePlayer gameId={game} onExit={() => (initialGame ? goBack() : setGame(null))} />;
+  }
 
   return (
     <View style={styles.screen}>
@@ -131,19 +153,33 @@ export function MinigameScreen({ initialGame }: { initialGame?: GameId }) {
         </View>
       </Reveal>
 
-      {/* Tarjetas pastel limpias (sin bordes 3D ni emojis) */}
+      {/* Tarjetas pastel limpias (1 partida diaria por minijuego para cuidar hábito y API de audio) */}
       <View style={{ gap: 12 }}>
         {GAMES.map((g, i) => {
           const best = todayBest[g.id];
+          const doneToday = best !== undefined;
           return (
             <Reveal key={g.id} index={i + 1}>
-              <PressableScale onPress={() => setGame(g.id)} scaleTo={0.97} style={[styles.gameCard, { backgroundColor: g.bg }]}>
-                <View style={styles.gameIconTile}>
-                  <FlatIcon name={g.icon} size={26} color={g.accent} />
+              <PressableScale
+                disabled={doneToday}
+                onPress={() => {
+                  if (!doneToday) setGame(g.id);
+                }}
+                scaleTo={doneToday ? 1 : 0.97}
+                style={[
+                  styles.gameCard,
+                  { backgroundColor: doneToday ? '#F6FDF9' : g.bg },
+                  doneToday && { borderWidth: 1.5, borderColor: '#B8EBD4', opacity: 0.9 },
+                ]}
+              >
+                <View style={[styles.gameIconTile, doneToday && { backgroundColor: THEME.green }]}>
+                  <FlatIcon name={doneToday ? 'check' : g.icon} size={26} color={doneToday ? '#FFFFFF' : g.accent} />
                 </View>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={styles.gameTitle}>{g.title}</Text>
-                  <Text style={styles.gameDesc}>{g.desc}</Text>
+                  <Text style={styles.gameDesc}>
+                    {doneToday ? 'Completado hoy · Vuelve mañana por más estrellas.' : g.desc}
+                  </Text>
                   <View style={styles.starsRow}>
                     {[1, 2, 3].map((n) => (
                       <FlatIcon
@@ -153,10 +189,16 @@ export function MinigameScreen({ initialGame }: { initialGame?: GameId }) {
                         color={best !== undefined && best >= n ? '#F2A318' : 'rgba(24,25,32,0.16)'}
                       />
                     ))}
-                    <Text style={styles.bestText}>{best !== undefined ? 'mejor de hoy' : `${g.rounds} rondas`}</Text>
+                    <Text style={[styles.bestText, doneToday && { color: THEME.green }]}>
+                      {doneToday ? 'Hecho hoy' : `${g.rounds} rondas`}
+                    </Text>
                   </View>
                 </View>
-                <FlatIcon name="chevron-right" size={18} color={g.accent} />
+                {doneToday ? (
+                  <FlatIcon name="lock" size={16} color={THEME.green} />
+                ) : (
+                  <FlatIcon name="chevron-right" size={18} color={g.accent} />
+                )}
               </PressableScale>
             </Reveal>
           );

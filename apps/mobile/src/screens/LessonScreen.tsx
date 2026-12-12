@@ -5,6 +5,7 @@ import { derivePipEnergyState } from '@lingopulse/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
+import { DailyDoneCard } from '../components/DailyDoneCard';
 import { FlatIcon } from '../components/FlatIcons';
 import { PhaseStepper } from '../components/PhaseStepper';
 import { AnimatedBar } from '../components/motion';
@@ -20,10 +21,23 @@ import { FONTS, PASTEL, THEME } from '../theme/colors';
 /** Ruta guiada Voice Arena (100% flat con tu compañero Baki, cero 3D). */
 export function LessonScreen() {
   const { activeStep, syllabus, totalVoicedMsToday, engineSource } = useAppState();
-  const { goBack, pet, petStage } = useGame();
+  const { goBack, pet, petStage, isDoneToday } = useGame();
   const energy = derivePipEnergyState(totalVoicedMsToday);
   const petName = displayPetName(pet.name);
   const voicedSec = Math.round(totalVoicedMsToday / 1000);
+
+  if (isDoneToday('arena:daily') && activeStep !== 'scorecard') {
+    return (
+      <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32, gap: 14 }}>
+        <ScreenHeader title="Voice Arena" subtitle="Práctica diaria con IA" onBack={goBack} />
+        <DailyDoneCard
+          title="¡Voice Arena completada hoy!"
+          subtitle="Ya completaste tu sesión guiada con IA hoy. Tu progreso quedó guardado; mañana se desbloquea una nueva sesión."
+          badge="1/1 hoy"
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={{ paddingBottom: 32, gap: 12 }}>

@@ -12,14 +12,17 @@ import {
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { AlignmentView } from '../components/FeedbackView';
+import { DailyDoneCard } from '../components/DailyDoneCard';
 import { MultipleChoice } from '../components/MultipleChoice';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ScreenHeader, ui } from '../components/ui';
 import { stopAllAudio } from '../services/neuralTts';
 import { speakSequence } from '../services/speech';
 import { COLORS } from '../theme/colors';
 
+const MAX_DAILY_LISTENING = 2;
+
 export function ListeningScreen({ trackId, embedded = false }: { trackId?: string; embedded?: boolean }) {
-  const { goBack, completeActivity, progress } = useGame();
+  const { goBack, completeActivity, progress, isDoneToday, countDoneToday } = useGame();
   const { locale } = useAppState();
   const [track, setTrack] = useState<ListeningTrack>(
     () =>
@@ -102,6 +105,27 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
     setFinished(false);
     setAttempt(0);
   };
+
+  const listeningDoneCount = countDoneToday('listening:');
+  const alreadyDoneToday = !embedded && !finished && isDoneToday(`listening:${track.id}`);
+  const dailyCapReached = !embedded && !finished && listeningDoneCount >= MAX_DAILY_LISTENING;
+
+  if (alreadyDoneToday || dailyCapReached) {
+    return (
+      <View style={ui.screen}>
+        <ScreenHeader title={track.title} subtitle={`Listening · ${track.level}`} onBack={goBack} icon="headset" gradient="listening" />
+        <DailyDoneCard
+          title={alreadyDoneToday ? '¡Escucha completada hoy!' : 'Cupo diario de Listening completado'}
+          subtitle={
+            alreadyDoneToday
+              ? 'Ya completaste este audio hoy. Tu progreso quedó guardado; mañana vuelve una nueva práctica.'
+              : `Ya completaste tus ${MAX_DAILY_LISTENING} prácticas diarias de Listening hoy. Mañana se desbloquean nuevos audios.`
+          }
+          badge={`${Math.min(MAX_DAILY_LISTENING, listeningDoneCount)}/${MAX_DAILY_LISTENING} hoy`}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={ui.screen}>
@@ -279,12 +303,22 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
       ) : (
         <Card tone="green">
           <Text style={styles.done}>Listening completado</Text>
-          <Muted>Prueba otro audio:</Muted>
-          <View style={ui.rowWrap}>
-            {LISTENING_TRACKS.filter((t) => t.id !== track.id && t.level === track.level).slice(0, 8).map((t) => (
-              <Chip key={t.id} label={t.title} icon="headset" onPress={() => switchTrack(t)} />
-            ))}
-          </View>
+          {countDoneToday('listening:') < MAX_DAILY_LISTENING ? (
+            <>
+              <Muted>Prueba otro audio:</Muted>
+              <View style={ui.rowWrap}>
+                {LISTENING_TRACKS.filter(
+                  (t) => t.id !== track.id && t.level === track.level && !isDoneToday(`listening:${t.id}`)
+                )
+                  .slice(0, 8)
+                  .map((t) => (
+                    <Chip key={t.id} label={t.title} icon="headset" onPress={() => switchTrack(t)} />
+                  ))}
+              </View>
+            </>
+          ) : (
+            <Muted>Completaste tus {MAX_DAILY_LISTENING} audios diarios de hoy. ¡Vuelve mañana por más!</Muted>
+          )}
         </Card>
       )}
     </View>

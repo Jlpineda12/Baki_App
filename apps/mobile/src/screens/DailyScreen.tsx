@@ -346,6 +346,8 @@ function DailyItemCard({
   hasNextPending?: boolean;
 }) {
   const { locale } = useAppState();
+  const { isDoneToday, markDoneToday } = useGame();
+  const speakLockedToday = isDoneToday(`daily:speak:${item.id}`);
   const meta = DAILY_CATEGORY_META[item.category];
   const st = CATEGORY_STYLE[item.category];
   // Reto 1 (completar) + Reto 2 (construir la oración)
@@ -743,10 +745,13 @@ function DailyItemCard({
               />
             </View>
             <Text style={[TYPE.headline, { fontSize: 18, lineHeight: 25 }]}>“{practiceSentence}”</Text>
-            {speakTries >= MAX_DAILY_SPEAK_ATTEMPTS ? (
+            {speakLockedToday || speakTries >= MAX_DAILY_SPEAK_ATTEMPTS ? (
               <View style={{ gap: 10, alignItems: 'center', paddingVertical: 6 }}>
+                <Badge label="Pronunciación completada hoy" color={THEME.green} bg="#EAF8EF" icon="checkmark-circle" />
                 <Text style={[TYPE.footnote, { textAlign: 'center' }]}>
-                  Completaste tus {MAX_DAILY_SPEAK_ATTEMPTS} intentos en esta frase y guardamos tu mejor puntaje ({speakBest ?? 0}%).
+                  {speakBest !== null
+                    ? `Completaste tu práctica de voz en esta frase hoy (mejor puntaje: ${speakBest}%).`
+                    : 'Ya practicaste la pronunciación de esta frase hoy. Mañana llegan nuevas expresiones.'}
                 </Text>
                 <Button label="Escuchar modelo" icon="volume-high" small variant="secondary" onPress={() => say(practiceSentence)} />
               </View>
@@ -784,8 +789,12 @@ function DailyItemCard({
                     setAlignment(al);
                     if (!failed) {
                       const score = out.pronunciation ? out.pronunciation.pronScore : al?.accuracy ?? 0;
+                      const nextTries = speakTries + 1;
                       setSpeakBest((prev) => (prev === null ? score : Math.max(prev, score)));
-                      setSpeakTries((n) => n + 1);
+                      setSpeakTries(nextTries);
+                      if (score >= 70 || nextTries >= MAX_DAILY_SPEAK_ATTEMPTS) {
+                        markDoneToday(`daily:speak:${item.id}`);
+                      }
                     }
                   }}
                 />

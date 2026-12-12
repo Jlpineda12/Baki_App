@@ -32,6 +32,7 @@ import { playSfx } from '../services/sfx';
 import { FONTS, PASTEL, RADIUS, THEME, TYPE } from '../theme/colors';
 
 const ROUND_SECONDS = 20;
+const MAX_DUELS_PER_DAY = 3;
 
 /**
  * Duelo 1v1 estilo Preguntados (100% flat marca Baki):
@@ -213,6 +214,10 @@ export function DuelScreen() {
       setError(res.error);
     }
   };
+
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  const duelsPlayedToday = duels.filter((d) => d.created_at.slice(0, 10) === todayUtc).length;
+  const duelLimitReached = duelsPlayedToday >= MAX_DUELS_PER_DAY;
 
   const pendingMyTurn = duels.filter((d) => {
     const isCh = d.challenger_handle.toLowerCase() === handle.toLowerCase();
@@ -563,7 +568,9 @@ export function DuelScreen() {
           <View style={{ flex: 1, gap: 6 }}>
             <View style={styles.heroTag}>
               <FlatIcon name="crown" size={12} color="#FFFFFF" />
-              <Text style={styles.heroTagText}>Nivel {progress.level} · 5 rondas</Text>
+              <Text style={styles.heroTagText}>
+                Nivel {progress.level} · {Math.min(MAX_DUELS_PER_DAY, duelsPlayedToday)}/{MAX_DUELS_PER_DAY} hoy
+              </Text>
             </View>
             <Text style={styles.heroTitle}>Reto Preguntados + Voz</Text>
             <Text style={styles.heroSub}>
@@ -589,9 +596,9 @@ export function DuelScreen() {
               <View style={ui.row}>
                 <View style={{ flex: 1 }}>
                   <Button
-                    label={busy ? 'Creando…' : 'Crear código de reto'}
+                    label={duelLimitReached ? 'Cupo diario completo (3/3)' : busy ? 'Creando…' : 'Crear código de reto'}
                     icon="bolt"
-                    disabled={busy}
+                    disabled={busy || duelLimitReached}
                     onPress={() => void handleChallengePeer()}
                   />
                 </View>
@@ -673,10 +680,10 @@ export function DuelScreen() {
                       </Text>
                     </View>
                     <Button
-                      label="Retar"
+                      label={duelLimitReached ? '3/3 hoy' : 'Retar'}
                       icon="bolt"
                       small
-                      disabled={busy}
+                      disabled={busy || duelLimitReached}
                       onPress={() => void handleChallengePeer(p.handle)}
                     />
                   </View>

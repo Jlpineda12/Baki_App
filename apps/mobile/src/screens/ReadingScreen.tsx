@@ -6,9 +6,12 @@ import { READING_PASSAGES, seededShuffle, type ReadingPassage } from '@lingopuls
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { MultipleChoice } from '../components/MultipleChoice';
+import { DailyDoneCard } from '../components/DailyDoneCard';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ScreenHeader, ui } from '../components/ui';
 import { sayEnglish, stopAllAudio } from '../services/neuralTts';
 import { COLORS } from '../theme/colors';
+
+const MAX_DAILY_READING = 2;
 
 type Piece = { text: string; term?: string };
 
@@ -32,7 +35,7 @@ function splitByGlossary(paragraph: string, terms: string[]): Piece[] {
 }
 
 export function ReadingScreen({ passageId, embedded = false }: { passageId?: string; embedded?: boolean }) {
-  const { goBack, completeActivity, openScreen, progress } = useGame();
+  const { goBack, completeActivity, openScreen, progress, isDoneToday, countDoneToday } = useGame();
   const { locale } = useAppState();
   const [passage, setPassage] = useState<ReadingPassage>(
     () =>
@@ -90,6 +93,27 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
     setRetrySeed((s) => s + 1);
     startedAt.current = Date.now();
   };
+
+  const readingDoneCount = countDoneToday('reading:');
+  const alreadyDoneToday = !embedded && !finished && isDoneToday(`reading:${passage.id}`);
+  const dailyCapReached = !embedded && !finished && readingDoneCount >= MAX_DAILY_READING;
+
+  if (alreadyDoneToday || dailyCapReached) {
+    return (
+      <View style={ui.screen}>
+        <ScreenHeader title={passage.title} subtitle={`Reading · ${passage.level}`} onBack={goBack} icon="reader" gradient="reading" />
+        <DailyDoneCard
+          title={alreadyDoneToday ? '¡Lectura completada hoy!' : 'Cupo diario de Lectura completado'}
+          subtitle={
+            alreadyDoneToday
+              ? 'Ya completaste esta lectura hoy. Tu progreso quedó guardado; mañana se desbloquea una nueva historia.'
+              : `Ya completaste tus ${MAX_DAILY_READING} lecturas diarias hoy. Mañana se desbloquean nuevas historias.`
+          }
+          badge={`${Math.min(MAX_DAILY_READING, readingDoneCount)}/${MAX_DAILY_READING} hoy`}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={ui.screen}>
@@ -217,14 +241,24 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
               }
             />
           </Card>
-          <Card>
-            <Muted>Otras lecturas:</Muted>
-            <View style={ui.rowWrap}>
-              {READING_PASSAGES.filter((p) => p.id !== passage.id && p.level === passage.level).slice(0, 8).map((p) => (
-                <Chip key={p.id} label={p.title} icon="reader" onPress={() => switchPassage(p)} />
-              ))}
-            </View>
-          </Card>
+          {countDoneToday('reading:') < MAX_DAILY_READING ? (
+            <Card>
+              <Muted>Otras lecturas:</Muted>
+              <View style={ui.rowWrap}>
+                {READING_PASSAGES.filter(
+                  (p) => p.id !== passage.id && p.level === passage.level && !isDoneToday(`reading:${p.id}`)
+                )
+                  .slice(0, 8)
+                  .map((p) => (
+                    <Chip key={p.id} label={p.title} icon="reader" onPress={() => switchPassage(p)} />
+                  ))}
+              </View>
+            </Card>
+          ) : (
+            <Card tone="green">
+              <Muted>Completaste tus {MAX_DAILY_READING} lecturas diarias de hoy. ¡Vuelve mañana por más!</Muted>
+            </Card>
+          )}
         </>
       ) : null}
     </View>

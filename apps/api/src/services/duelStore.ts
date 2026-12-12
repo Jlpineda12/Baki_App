@@ -44,6 +44,17 @@ export type DuelStoreResult<T> =
   | { ok: false; status: number; code: string; error: string };
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const MAX_DUELS_PER_DAY = 3;
+
+function countDuelsToday(duels: DuelRecord[], handle: string): number {
+  const clean = normalizeHandle(handle).toLowerCase();
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  return duels.filter(
+    (d) =>
+      d.created_at.slice(0, 10) === todayUtc &&
+      (d.challenger_handle.toLowerCase() === clean || d.opponent_handle?.toLowerCase() === clean)
+  ).length;
+}
 
 function makeCode(): string {
   const bytes = randomBytes(6);
@@ -216,6 +227,16 @@ export async function createDuel(input: {
   if (!auth.ok) return auth;
   const me = auth.data;
 
+  const existingDuels = await listDuelsForPlayer(me.handle);
+  if (countDuelsToday(existingDuels, me.handle) >= MAX_DUELS_PER_DAY) {
+    return {
+      ok: false,
+      status: 429,
+      code: 'daily_duel_limit',
+      error: `Ya alcanzaste tu cupo de ${MAX_DUELS_PER_DAY} duelos por hoy. ¡Vuelve mañana por más retos!`,
+    };
+  }
+
   let opponent: PublicPlayerCard | null = null;
   const rawOpp = String(input.opponentHandle ?? '').trim();
   if (rawOpp) {
@@ -286,6 +307,17 @@ export async function joinDuelByCode(input: {
   }
   if (duel.opponent_handle && duel.opponent_handle.toLowerCase() !== me.handle.toLowerCase()) {
     return { ok: false, status: 409, code: 'duel_full', error: 'Este duelo ya tiene retador.' };
+  }
+  if (!duel.opponent_handle) {
+    const existingDuels = await listDuelsForPlayer(me.handle);
+    if (countDuelsToday(existingDuels, me.handle) >= MAX_DUELS_PER_DAY) {
+      return {
+        ok: false,
+        status: 429,
+        code: 'daily_duel_limit',
+        error: `Ya alcanzaste tu cupo de ${MAX_DUELS_PER_DAY} duelos por hoy. ¡Vuelve mañana por más retos!`,
+      };
+    }
   }
 
   const updated: DuelRecord = {

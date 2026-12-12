@@ -12,12 +12,14 @@ import {
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { FeedbackView } from '../components/FeedbackView';
+import { DailyDoneCard } from '../components/DailyDoneCard';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ProgressBar, ScreenHeader, ui } from '../components/ui';
 import { getCoachFeedback } from '../services/coach';
 import { sayEnglish, stopAllAudio } from '../services/neuralTts';
 import { COLORS, THEME } from '../theme/colors';
 
 const MAX_WRITING_ATTEMPTS = 3;
+const MAX_DAILY_WRITING = 2;
 
 export function WritingScreen({
   promptId,
@@ -29,7 +31,7 @@ export function WritingScreen({
   /** Dentro de una isla: sin cabecera y sin cambiar de consigna. */
   embedded?: boolean;
 }) {
-  const { goBack, completeActivity, progress } = useGame();
+  const { goBack, completeActivity, progress, isDoneToday, countDoneToday } = useGame();
   const { locale } = useAppState();
   const initial: WritingPrompt = custom
     ? {
@@ -98,6 +100,27 @@ export function WritingScreen({
     completeActivity({ kind: 'writing', title: prompt.title, score: top, refId: prompt.id });
     setAttempt((a) => a + 1);
   };
+
+  const writingDoneCount = countDoneToday('writing:');
+  const alreadyDoneToday = !embedded && attempt === 0 && isDoneToday(`writing:${prompt.id}`);
+  const dailyCapReached = !embedded && attempt === 0 && writingDoneCount >= MAX_DAILY_WRITING;
+
+  if (alreadyDoneToday || dailyCapReached) {
+    return (
+      <View style={ui.screen}>
+        <ScreenHeader title={prompt.title} subtitle={`Writing · ${prompt.level}`} onBack={goBack} icon="create" gradient="writing" />
+        <DailyDoneCard
+          title={alreadyDoneToday ? '¡Redacción completada hoy!' : 'Cupo diario de Writing completado'}
+          subtitle={
+            alreadyDoneToday
+              ? 'Ya enviaste y corregiste esta redacción hoy. Tu puntaje quedó guardado; mañana puedes practicar de nuevo.'
+              : `Ya completaste tus ${MAX_DAILY_WRITING} redacciones diarias con corrección IA hoy. Mañana se desbloquean nuevas consignas.`
+          }
+          badge={`${Math.min(MAX_DAILY_WRITING, writingDoneCount)}/${MAX_DAILY_WRITING} hoy`}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={ui.screen}>
@@ -196,14 +219,19 @@ export function WritingScreen({
                 style={{ flex: 1 }}
               />
             ) : null}
-            {embedded ? null : (
+            {embedded || countDoneToday('writing:') >= MAX_DAILY_WRITING ? null : (
               <Button
                 label="Otra consigna"
                 icon="shuffle"
                 onPress={() => {
                   stopAllAudio();
-                  const sameLevel = WRITING_PROMPTS.filter((p) => p.id !== prompt.id && p.level === prompt.level);
-                  const pool = sameLevel.length ? sameLevel : WRITING_PROMPTS.filter((p) => p.id !== prompt.id);
+                  const sameLevel = WRITING_PROMPTS.filter(
+                    (p) => p.id !== prompt.id && p.level === prompt.level && !isDoneToday(`writing:${p.id}`)
+                  );
+                  const pool = sameLevel.length
+                    ? sameLevel
+                    : WRITING_PROMPTS.filter((p) => p.id !== prompt.id && !isDoneToday(`writing:${p.id}`));
+                  if (!pool.length) return;
                   setPrompt(pool[Math.floor(Math.random() * pool.length)]!);
                   setText('');
                   setPasteBlocked(false);

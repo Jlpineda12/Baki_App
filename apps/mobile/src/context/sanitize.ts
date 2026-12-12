@@ -110,6 +110,11 @@ export function sanitizeProgress(raw: unknown, fallback: Progress): Progress {
     mistakesClearedLog: optional(p.mistakesClearedLog, isObj(p.mistakesClearedLog), () =>
       record(p.mistakesClearedLog, (x): x is number => typeof x === 'number' && Number.isFinite(x))
     ),
+    dailyCompleted: optional(p.dailyCompleted, isObj(p.dailyCompleted), () =>
+      Object.fromEntries(
+        Object.entries(p.dailyCompleted as Record<string, unknown>).map(([day, ids]) => [day, strArr(ids)])
+      )
+    ),
     reminders: optional(p.reminders, isObj(p.reminders), () => {
       const r = p.reminders as Record<string, unknown>;
       return { enabled: r.enabled === true, hour: Math.max(0, Math.min(23, Math.round(num(r.hour, 19)))) };

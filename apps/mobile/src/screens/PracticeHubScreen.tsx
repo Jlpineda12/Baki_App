@@ -3,6 +3,7 @@ import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-
 import { getUiLanguage, Text } from '../i18n';
 import { FlatIcon, resolveFlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
+import { DailyDoneCard } from '../components/DailyDoneCard';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   CEFR_LEVEL_META,
@@ -113,7 +114,18 @@ export function PracticeHubScreen() {
   const { width } = useWindowDimensions();
   const isDesktopGrid = width >= 820;
   const { locale } = useAppState();
-  const { progress, setLevel, openScreen, completeActivity, todayKey, pet, petStage } = useGame();
+  const {
+    progress,
+    setLevel,
+    openScreen,
+    completeActivity,
+    todayKey,
+    pet,
+    petStage,
+    isDoneToday,
+    markDoneToday,
+    countDoneToday,
+  } = useGame();
   const [activeTab, setActiveTab] = useState<HubCategory>('topics');
   const [lockedHint, setLockedHint] = useState<string | null>(null);
   const [levelPickerOpen, setLevelPickerOpen] = useState(false);
@@ -208,13 +220,14 @@ export function PracticeHubScreen() {
 
     const firstPendingIdx = filteredIslands.findIndex((it) => !completedTitles.has(it.title.toLowerCase()));
     const activeSkillIdx = firstPendingIdx >= 0 ? firstPendingIdx : 0;
+    const doneTodayCount = countDoneToday(`${catKey}:`);
 
     return (
       <View style={{ gap: 14 }}>
         <Reveal index={2}>
           <WorldBiomeHeader
             biomeKey={catKey}
-            description={section.desc}
+            description={`${section.desc} (Cupo diario: ${Math.min(2, doneTodayCount)}/2)`}
             totalCount={filteredIslands.length}
           />
         </Reveal>
@@ -222,7 +235,8 @@ export function PracticeHubScreen() {
         {isDesktopGrid ? (
           <View style={styles.desktopGrid}>
             {filteredIslands.map((item, idx) => {
-              const isDone = completedTitles.has(item.title.toLowerCase());
+              const doneToday = isDoneToday(`${catKey}:${item.id}`);
+              const isDone = doneToday || completedTitles.has(item.title.toLowerCase());
               const isCurrent = idx === activeSkillIdx;
               const palette = BIOME_PALETTES[catKey];
               return (
@@ -252,7 +266,7 @@ export function PracticeHubScreen() {
                     </View>
                     <View style={[styles.desktopMiniTag, { backgroundColor: isDone ? PASTEL.mint : PASTEL.violet }]}>
                       <Text style={[styles.desktopMiniTagText, { color: isDone ? THEME.green : '#6D4AFF' }]}>
-                        {isDone ? 'Completada' : `+${item.xpReward} XP`}
+                        {doneToday ? 'Hecho hoy' : isDone ? 'Completada' : `+${item.xpReward} XP`}
                       </Text>
                     </View>
                   </View>
@@ -685,6 +699,8 @@ export function PracticeHubScreen() {
     const missions = QUICK_ROLEPLAY_MISSIONS.filter(
       (m) => m.level === progress.level
     );
+    const roleplayDoneToday = isDoneToday('roleplay:daily');
+    const arenaDoneToday = isDoneToday('arena:daily');
 
     if (selectedMission) {
       // Conversación real con IA (o el guion si no hay conexión): ya no se "supera" con un botón.
@@ -700,6 +716,8 @@ export function PracticeHubScreen() {
             }}
             onFinish={({ score, speakingSec }) => {
               setMissionStage(2);
+              markDoneToday('roleplay:daily');
+              markDoneToday(`roleplay:${selectedMission.id}`);
               completeActivity({
                 kind: 'speaking',
                 title: `Roleplay: ${selectedMission.title}`,
@@ -728,21 +746,32 @@ export function PracticeHubScreen() {
             >
               <View style={ui.rowBetween}>
                 <Badge
-                  label="ISLA JEFE · SCORECARD EN VIVO"
+                  label={arenaDoneToday ? 'HECHO HOY ✓ · 1/1' : 'ISLA JEFE · SCORECARD EN VIVO'}
                   bg="rgba(255, 255, 255, 0.22)"
                   color="#FFFFFF"
                   icon="sparkles"
                 />
-                <FlatIcon name="arrow-right" size={24} color="#FFCA3A" />
+                <FlatIcon name={arenaDoneToday ? 'check' : 'arrow-right'} size={24} color="#FFCA3A" />
               </View>
               <Text style={styles.arenaTitle}> Santuario Voice Arena</Text>
               <Text style={styles.arenaSub}>
-                Anatomía léxica + Input + Writing + Roleplay de voz en tiempo real con métricas WPM y pronunciación.
+                {arenaDoneToday
+                  ? 'Ya completaste tu sesión diaria de Voice Arena hoy. Mañana se desbloquea una nueva.'
+                  : 'Anatomía léxica + Input + Writing + Roleplay de voz en tiempo real con métricas WPM y pronunciación.'}
               </Text>
             </LinearGradient>
           </PressableScale>
         </Reveal>
 
+        {roleplayDoneToday ? (
+          <DailyDoneCard
+            title="¡Roleplay IA completado hoy!"
+            subtitle="Ya completaste tu conversación diaria con IA hoy. Mañana se desbloquea una nueva misión."
+            badge="1/1 hoy"
+            onBack={() => setActiveTab('topics')}
+            backLabel="Ir a Islas Tema"
+          />
+        ) : (
         <IslandSkyBackdrop>
           {missions.map((m, idx) => {
             const firstUserIdx = missions.findIndex(
@@ -774,6 +803,7 @@ export function PracticeHubScreen() {
             );
           })}
         </IslandSkyBackdrop>
+        )}
       </View>
     );
   };

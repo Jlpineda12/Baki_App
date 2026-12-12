@@ -169,9 +169,15 @@ export function HomeScreen() {
     recordMistake,
     dailyQuests,
     claimDailyQuest,
+    completeActivity,
+    isDoneToday,
+    markDoneToday,
   } = useGame();
 
+  const SPANGLISH_DAILY_COUNT = 5;
+  const spanglishDoneToday = isDoneToday('spanglish:daily');
   const [trapIdx, setTrapIdx] = useState(0);
+  const [trapRight, setTrapRight] = useState(0);
   const [trapPicked, setTrapPicked] = useState<number | null>(null);
   const [trapOpen, setTrapOpen] = useState(false);
   const [bakiState, setBakiState] = useState<BakiState>('greet');
@@ -257,7 +263,7 @@ export function HomeScreen() {
       icon: 'crown',
       color: '#EE428A',
       soft: PASTEL.blush,
-      done: todayActivities.some((a) => a.kind === 'lesson'),
+      done: isDoneToday('arena:daily') || todayActivities.some((a) => a.kind === 'lesson'),
       onPress: () => openScreen({ name: 'lesson' }),
     },
     {
@@ -277,8 +283,9 @@ export function HomeScreen() {
 
   const levelTraps = useMemo(() => {
     const matching = SPANGLISH_TRAPS.filter((t) => t.level === progress.level);
-    return matching.length > 0 ? matching : SPANGLISH_TRAPS;
-  }, [progress.level]);
+    const pool = matching.length > 0 ? matching : SPANGLISH_TRAPS;
+    return seededShuffle(pool, `spanglish-day-${todayKey}-${progress.level}`).slice(0, SPANGLISH_DAILY_COUNT);
+  }, [progress.level, todayKey]);
   const currentTrapRaw = levelTraps[trapIdx % levelTraps.length]!;
   const currentTrap = useMemo(() => {
     const indexed = currentTrapRaw.options.map((text, idx) => ({
@@ -592,17 +599,29 @@ export function HomeScreen() {
               trapOpen && { borderWidth: 2, borderColor: THEME.green },
             ]}
           >
-            <View style={styles.extraIcon}>
-              <FlatIcon name="bolt" size={20} color={THEME.green} />
+            <View style={[styles.extraIcon, spanglishDoneToday && { backgroundColor: THEME.green }]}>
+              <FlatIcon name={spanglishDoneToday ? 'check' : 'bolt'} size={20} color={spanglishDoneToday ? '#FFFFFF' : THEME.green} />
             </View>
             <Text style={styles.extraTitle}>Spanglish</Text>
-            <Text style={styles.extraSub}>{trapOpen ? 'Cerrar' : 'Caza el error'}</Text>
+            <Text style={styles.extraSub}>
+              {spanglishDoneToday ? 'Hecho hoy ✓' : trapOpen ? 'Cerrar' : `${SPANGLISH_DAILY_COUNT} retos hoy`}
+            </Text>
           </PressableScale>
         </View>
       </Reveal>
 
       {trapOpen ? (
         <Reveal index={0}>
+          {spanglishDoneToday ? (
+            <View style={[styles.trapCard, { alignItems: 'center', gap: 10, paddingVertical: 20 }]}>
+              <Badge label="Completado hoy · 5/5" color={THEME.green} bg={PASTEL.mint} icon="checkmark-circle" />
+              <Text style={styles.trapTitle}>¡Spanglish de hoy dominado!</Text>
+              <Text style={[TYPE.subhead, { textAlign: 'center' }]}>
+                Ya completaste tus {SPANGLISH_DAILY_COUNT} retos de Spanglish hoy. Mañana llegan 5 expresiones nuevas.
+              </Text>
+              <Button label="Cerrar" small variant="secondary" onPress={() => setTrapOpen(false)} />
+            </View>
+          ) : (
           <View style={styles.trapCard}>
             <View style={styles.trapHead}>
               <View style={styles.trapHeadIcon}>
@@ -610,7 +629,9 @@ export function HomeScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.trapTitle}>Cazador de Spanglish</Text>
-                <Text style={styles.trapSub}>Elige cómo lo diría un nativo</Text>
+                <Text style={styles.trapSub}>
+                  Reto {Math.min(trapIdx + 1, levelTraps.length)} de {levelTraps.length} · Elige cómo lo diría un nativo
+                </Text>
               </View>
               <Badge label={currentTrap.level} bg="#FFFFFF" color="#6D4AFF" />
             </View>
@@ -644,7 +665,9 @@ export function HomeScreen() {
                     disabled={trapPicked !== null}
                     onPress={() => {
                       setTrapPicked(idx);
-                      if (idx !== currentTrap.answerIndex) {
+                      if (idx === currentTrap.answerIndex) {
+                        setTrapRight((c) => c + 1);
+                      } else {
                         recordMistake({
                           source: 'spanglish',
                           q: `Spanglish · Evita “${currentTrap.spanglishSentence}”. ¿Cómo lo diría un nativo?`,
@@ -678,17 +701,31 @@ export function HomeScreen() {
                 </View>
                 <Text style={TYPE.footnote}>{currentTrap.whyEs}</Text>
                 <Button
-                  label="Siguiente reto"
-                  icon="arrow-right"
+                  label={trapIdx + 1 >= levelTraps.length ? 'Terminar reto de hoy' : 'Siguiente reto'}
+                  icon={trapIdx + 1 >= levelTraps.length ? 'checkmark-circle' : 'arrow-right'}
                   small
                   onPress={() => {
-                    setTrapPicked(null);
-                    setTrapIdx((i) => i + 1);
+                    if (trapIdx + 1 >= levelTraps.length) {
+                      const pct = Math.round((trapRight / Math.max(1, levelTraps.length)) * 100);
+                      markDoneToday('spanglish:daily');
+                      completeActivity({
+                        kind: 'daily',
+                        title: `Cazador de Spanglish (${levelTraps.length}/${levelTraps.length})`,
+                        score: pct,
+                      });
+                      setTrapPicked(null);
+                      setTrapIdx(0);
+                      setTrapRight(0);
+                    } else {
+                      setTrapPicked(null);
+                      setTrapIdx((i) => i + 1);
+                    }
                   }}
                 />
               </View>
             ) : null}
           </View>
+          )}
         </Reveal>
       ) : null}
 

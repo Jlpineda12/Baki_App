@@ -133,6 +133,8 @@ export interface Progress {
   claimedQuests?: Record<string, string[]>;
   /** Errores limpiados por fecha (alimenta las misiones diarias). */
   mistakesClearedLog?: Record<string, number>;
+  /** Claves de prácticas ya completadas hoy (YYYY-MM-DD -> string[]) para no repetir en el mismo día. */
+  dailyCompleted?: Record<string, string[]>;
 }
 
 export interface PlayerAccount {
@@ -321,6 +323,11 @@ interface GameContextValue {
   /** Misiones diarias competitivas con cofres reclamables. */
   dailyQuests: Array<DailyQuestItem & { claimed: boolean }>;
   claimDailyQuest: (questId: string) => { ok: boolean; coins?: number; xp?: number };
+  /** Bloqueo diario de prácticas completadas hoy (protege hábito diario y cuota de APIs). */
+  todayDoneKeys: string[];
+  isDoneToday: (key: string) => boolean;
+  markDoneToday: (key: string) => void;
+  countDoneToday: (prefix: string) => number;
   completeOnboarding: (config: Partial<PetConfig>, level: PracticeLevel) => void;
   registerAccount: (input: RegisterAccountInput) => { ok: boolean; error?: string; account?: PlayerAccount };
   loginWithAccount: (accountId: string, pin?: string) => { ok: boolean; error?: string };
@@ -1036,6 +1043,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const ev = currentEvent(key);
       const evProgress = p.eventProgress?.[ev.weekKey] ?? EMPTY_EVENT_PROGRESS;
 
+      const autoDoneKeys = [...(p.dailyCompleted?.[key] ?? [])];
+      if (refId && !unitRef) {
+        const k = `${kind}:${refId}`;
+        if (!autoDoneKeys.includes(k)) autoDoneKeys.push(k);
+      }
+      if (kind === 'lesson' && !autoDoneKeys.includes('arena:daily')) {
+        autoDoneKeys.push('arena:daily');
+      }
+
       const next: Progress = {
         ...p,
         xp: p.xp + xp,
@@ -1056,6 +1072,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         activityLog: {
           ...p.activityLog,
           [key]: [...today, { kind, title, score, xp, at: Date.now() }],
+        },
+        dailyCompleted: {
+          ...(p.dailyCompleted ?? {}),
+          [key]: autoDoneKeys,
         },
       };
       progressRef.current = next;
@@ -1583,6 +1603,24 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         triggerPetEmotion('celebrate', 3600);
         return { ok: true, coins: q.rewardCoins, xp: q.rewardXp };
       },
+      todayDoneKeys: progress.dailyCompleted?.[todayKey] ?? [],
+      isDoneToday: (key: string) => (progress.dailyCompleted?.[todayKey] ?? []).includes(key),
+      markDoneToday: (key: string) => {
+        const day = localDateKey();
+        setProgress((p) => {
+          const curr = p.dailyCompleted?.[day] ?? [];
+          if (curr.includes(key)) return p;
+          const nextCompleted = { ...(p.dailyCompleted ?? {}), [day]: [...curr, key] };
+          // Mantener últimos 14 días para no inflar el payload en Supabase
+          const keys = Object.keys(nextCompleted).sort();
+          if (keys.length > 14) {
+            for (const old of keys.slice(0, keys.length - 14)) delete nextCompleted[old];
+          }
+          return { ...p, dailyCompleted: nextCompleted };
+        });
+      },
+      countDoneToday: (prefix: string) =>
+        (progress.dailyCompleted?.[todayKey] ?? []).filter((k) => k.startsWith(prefix)).length,
       completeOnboarding: (config, level) => {
         registerAccount({
           playerName: config.name ?? 'Jugador',

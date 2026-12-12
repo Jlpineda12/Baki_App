@@ -17,6 +17,7 @@ import {
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { AlignmentView, FeedbackView } from '../components/FeedbackView';
+import { DailyDoneCard } from '../components/DailyDoneCard';
 import { PronunciationReportView } from '../components/PronunciationReportView';
 import { RecorderPanel, type RecorderOutput } from '../components/RecorderPanel';
 import { Reveal, ScoreRing } from '../components/motion';
@@ -29,6 +30,8 @@ import { THEME, TYPE } from '../theme/colors';
 
 /** Máximo de intentos evaluados con IA por tema/frase: protege cuota de APIs y guarda siempre el mayor puntaje. */
 const MAX_SPEAKING_ATTEMPTS = 3;
+const MAX_DAILY_SPEAKING_TOPICS = 2;
+const MAX_DAILY_READALOUD_PHRASES = 3;
 
 type Mode = 'topic' | 'readaloud';
 
@@ -54,7 +57,7 @@ export function SpeakingScreen({ topicId, embedded = false }: { topicId?: string
 
 function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: string; embedded?: boolean }) {
   const { locale } = useAppState();
-  const { progress, completeActivity } = useGame();
+  const { progress, completeActivity, isDoneToday, countDoneToday } = useGame();
   const initial =
     SPEAKING_TOPICS.find((t) => t.id === initialTopicId) ??
     SPEAKING_TOPICS.find((t) => t.level === progress.level) ??
@@ -91,9 +94,12 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
 
   const nextTopic = () => {
     stopAllAudio();
-    const sameLevel = SPEAKING_TOPICS.filter((t) => t.level === topic.level);
-    const pool = sameLevel.length > 1 ? sameLevel : SPEAKING_TOPICS;
-    const next = pool[(pool.indexOf(topic) + 1) % pool.length]!;
+    const sameLevel = SPEAKING_TOPICS.filter(
+      (t) => t.level === topic.level && t.id !== topic.id && !isDoneToday(`speaking:${t.id}`)
+    );
+    const pool = sameLevel.length ? sameLevel : SPEAKING_TOPICS.filter((t) => t.id !== topic.id && !isDoneToday(`speaking:${t.id}`));
+    if (!pool.length) return;
+    const next = pool[0]!;
     setTopic(next);
     setQuestion(next.promptEn);
     setAttemptsUsed(0);
@@ -102,6 +108,23 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
   };
 
   const canTryAgain = attemptsUsed < MAX_SPEAKING_ATTEMPTS;
+  const speakingDoneCount = countDoneToday('speaking:');
+  const alreadyDoneToday = !embedded && attemptsUsed === 0 && isDoneToday(`speaking:${topic.id}`);
+  const dailyCapReached = !embedded && attemptsUsed === 0 && speakingDoneCount >= MAX_DAILY_SPEAKING_TOPICS;
+
+  if (alreadyDoneToday || dailyCapReached) {
+    return (
+      <DailyDoneCard
+        title={alreadyDoneToday ? '¡Tema de voz completado hoy!' : 'Cupo diario de Speaking completado'}
+        subtitle={
+          alreadyDoneToday
+            ? 'Ya grabaste y evaluaste este tema hoy. Guardamos tu mejor puntaje; mañana vuelve una nueva práctica.'
+            : `Ya completaste tus ${MAX_DAILY_SPEAKING_TOPICS} sesiones diarias de Speaking con IA hoy. Mañana se desbloquean nuevos temas.`
+        }
+        badge={`${Math.min(MAX_DAILY_SPEAKING_TOPICS, speakingDoneCount)}/${MAX_DAILY_SPEAKING_TOPICS} hoy`}
+      />
+    );
+  }
 
   const analyze = async () => {
     if (!recording || loading) return;
@@ -324,7 +347,7 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
                 onPress={reset}
                 style={{ flex: 1 }}
               />
-            ) : !embedded ? (
+            ) : !embedded && countDoneToday('speaking:') < MAX_DAILY_SPEAKING_TOPICS ? (
               <Button label="Probar otro tema" variant="secondary" icon="shuffle" onPress={nextTopic} style={{ flex: 1 }} />
             ) : null}
             {feedback.followUpQuestion && canTryAgain ? (
@@ -358,7 +381,7 @@ function Metric({ icon, label, value }: { icon: IconName; label: string; value: 
 
 function ReadAloudPractice() {
   const { locale } = useAppState();
-  const { todayKey, completeActivity, progress } = useGame();
+  const { todayKey, completeActivity, progress, markDoneToday, countDoneToday } = useGame();
   const sentences = useMemo(() => {
     const drop = getDailyDrop(todayKey, progress.level);
     return [...drop.items.map((i) => i.examples[0]!).filter(Boolean), ...LISTENING_TRACKS.filter((t) => t.level === progress.level).flatMap((t) => t.dictation)];
@@ -396,8 +419,12 @@ function ReadAloudPractice() {
     setResult(r);
     const currentScore = out.pronunciation ? out.pronunciation.pronScore : r.accuracy;
     const bestForPhrase = phraseBest === null ? currentScore : Math.max(phraseBest, currentScore);
+    const nextTries = phraseTries + 1;
     setPhraseBest(bestForPhrase);
-    setPhraseTries((n) => n + 1);
+    setPhraseTries(nextTries);
+    if (bestForPhrase >= 60 || nextTries >= MAX_SPEAKING_ATTEMPTS) {
+      markDoneToday(`readaloud:${idx % Math.max(1, sentences.length)}`);
+    }
     const next = [...attempts, bestForPhrase];
     setAttempts(next);
     if (next.length >= 3 && !rewarded) {
@@ -410,6 +437,17 @@ function ReadAloudPractice() {
       });
     }
   };
+
+  const readAloudDoneCount = countDoneToday('readaloud:');
+  if (readAloudDoneCount >= MAX_DAILY_READALOUD_PHRASES && phraseTries === 0) {
+    return (
+      <DailyDoneCard
+        title="Pronunciación diaria completada"
+        subtitle={`Ya practicaste tus ${MAX_DAILY_READALOUD_PHRASES} frases de pronunciación con IA hoy. Mañana se desbloquean frases nuevas.`}
+        badge={`${MAX_DAILY_READALOUD_PHRASES}/${MAX_DAILY_READALOUD_PHRASES} hoy`}
+      />
+    );
+  }
 
   return (
     <View style={{ gap: 14 }}>
