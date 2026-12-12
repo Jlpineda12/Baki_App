@@ -13,6 +13,7 @@ import {
   READING_PASSAGES,
   scorePlacementTest,
   SPEAKING_TOPICS,
+  UNIT_STEPS,
   unitLockState,
   unitsForLevel,
   unitStars,
@@ -33,7 +34,7 @@ import {
   type IslandBiomeKey,
 } from '../components/GameIslands';
 import { OptionButton } from '../components/MultipleChoice';
-import { PressableScale, Reveal } from '../components/motion';
+import { AnimatedBar, PressableScale, Reveal } from '../components/motion';
 import {
   Badge,
   Button,
@@ -301,10 +302,16 @@ export function PracticeHubScreen() {
     const currentIdx = Math.max(0, units.findIndex((u) => unitStars(all[u.id]) === 0));
     const conquered = units.filter((u) => unitStars(all[u.id]) > 0).length;
     const totalStars = units.reduce((a, u) => a + unitStars(all[u.id]), 0);
+    const CHAPTERS = [
+      { id: 'c1', label: 'SECCIÓN 1', title: 'Bases y vocabulario clave', color: '#6D4AFF', soft: PASTEL.violet, start: 0, end: 4 },
+      { id: 'c2', label: 'SECCIÓN 2', title: 'Conversación y situaciones reales', color: '#22B07D', soft: PASTEL.mint, start: 4, end: 8 },
+      { id: 'c3', label: 'SECCIÓN 3', title: 'Fluidez y dominio del nivel', color: '#FF7A3D', soft: PASTEL.peach, start: 8, end: 12 },
+    ] as const;
+
     const currentUnit = units[currentIdx] ?? units[0];
     const currentUnitOpen = currentUnit ? unitLockState(units, currentUnit.id, all, todayKey) === 'open' : false;
     return (
-      <View style={{ gap: 16 }}>
+      <View style={{ gap: 18 }}>
         {/* Banner vibrante de mapa (estilo Duolingo × Headspace) */}
         <Reveal index={2}>
           <View style={styles.islandBanner}>
@@ -351,182 +358,229 @@ export function PracticeHubScreen() {
           </Card>
         ) : null}
 
-        {/* En escritorio: cuadrícula limpia de 2 columnas; en móvil: camino serpenteante */}
-        {isDesktopGrid ? (
-          <View style={styles.desktopGrid}>
-            {units.map((u, idx) => {
-              const stars = unitStars(all[u.id]);
-              const lock = unitLockState(units, u.id, all, todayKey);
-              const unlocked = lock === 'open';
-              const isCurrent = idx === currentIdx && unlocked;
-              const tone = ISLAND_COLORS[idx % ISLAND_COLORS.length]!;
-              const iconName = ISLAND_ICONS[idx % ISLAND_ICONS.length]!;
-              const badgeBg = stars > 0 ? THEME.green : isCurrent ? tone.solid : unlocked ? tone.soft : '#ECEAE4';
-              const iconColor = stars > 0 || isCurrent ? '#FFFFFF' : unlocked ? tone.solid : THEME.ink3;
-              const statusText =
-                stars > 0
-                  ? `${stars}/3 estrellas`
-                  : isCurrent
-                    ? 'Isla actual'
-                    : unlocked
-                      ? 'Disponible'
-                      : lock === 'tomorrow'
-                        ? 'Abre mañana'
-                        : 'Bloqueada';
-              return (
-                <PressableScale
-                  key={u.id}
-                  scaleTo={0.97}
-                  hapticKind={unlocked ? 'medium' : 'light'}
-                  onPress={() => {
-                    if (!unlocked) {
-                      setLockedHint(
-                        lock === 'tomorrow'
-                          ? `“${u.title}” abre mañana. Hoy puedes repasar en Práctica extra o el Cofre Diario.`
-                          : `“${u.title}” se abre cuando conquistes la isla ${u.n - 1}.`,
-                      );
-                      playSfx('wrong');
-                      return;
-                    }
-                    setLockedHint(null);
-                    openScreen({ name: 'unit', unitId: u.id });
-                  }}
-                  style={[
-                    styles.desktopIslandCard,
-                    isCurrent && { borderColor: tone.solid, backgroundColor: '#FFFFFF' },
-                    stars > 0 && { borderColor: '#B8EBD4', backgroundColor: '#F6FDF9' },
-                    !unlocked && { opacity: 0.68 },
-                  ]}
-                >
-                  <View style={[styles.desktopIslandIcon, { backgroundColor: badgeBg }]}>
-                    <FlatIcon name={stars > 0 ? 'check' : unlocked ? iconName : 'lock'} size={22} color={iconColor} />
-                  </View>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <View style={ui.rowBetween}>
-                      <Text style={styles.desktopIslandNum}>ISLA {u.n}</Text>
-                      <View
-                        style={[
-                          styles.desktopMiniTag,
-                          {
-                            backgroundColor:
-                              stars > 0 ? PASTEL.mint : isCurrent ? tone.soft : '#F2F0F7',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.desktopMiniTagText,
-                            { color: stars > 0 ? THEME.green : isCurrent ? tone.solid : THEME.ink3 },
-                          ]}
-                        >
-                          {statusText}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.desktopCardTitle} numberOfLines={1}>
-                      {u.title}
-                    </Text>
-                    <Text style={styles.desktopCardSub} numberOfLines={1}>
-                      {u.titleEs}
-                    </Text>
-                    <View style={styles.desktopStarRow}>
-                      {[1, 2, 3].map((s) => (
-                        <FlatIcon
-                          key={s}
-                          name="star"
-                          size={14}
-                          color={s <= stars ? '#F2A318' : '#E3E0EC'}
-                        />
-                      ))}
-                    </View>
-                  </View>
-                </PressableScale>
-              );
-            })}
-          </View>
-        ) : (
-        <View style={styles.islandPath}>
-          {units.map((u, idx) => {
-            const stars = unitStars(all[u.id]);
-            const lock = unitLockState(units, u.id, all, todayKey);
-            const unlocked = lock === 'open';
-            const isCurrent = idx === currentIdx && unlocked;
-            const rawOffset = ISLAND_OFFSETS[idx % ISLAND_OFFSETS.length]!;
-            const offset = isCurrent && rawOffset === 0 ? -56 : rawOffset;
-            const tone = ISLAND_COLORS[idx % ISLAND_COLORS.length]!;
-            const iconName = ISLAND_ICONS[idx % ISLAND_ICONS.length]!;
-            const bakiSide = offset <= 0 ? 'right' : 'left';
-            const badgeBg = stars > 0 ? THEME.green : isCurrent ? tone.solid : unlocked ? tone.soft : '#ECEAE4';
-            const iconColor = stars > 0 || isCurrent ? '#FFFFFF' : unlocked ? tone.solid : THEME.ink3;
-
-            return (
-              <Reveal key={u.id} index={3 + Math.min(idx, 7)}>
-                <View style={styles.islandPathRow}>
-                  {isCurrent ? (
-                    <View style={[styles.islandBakiSide, bakiSide === 'left' ? { left: 4 } : { right: 4 }]}>
-                      <BakiSpeechBubble text="¡Vamos por esta!" pointer="bottom" style={{ maxWidth: 132, marginBottom: 2 }} />
-                      <BakiBuddy config={pet} stage={petStage.stage} state="greet" mood="happy" size={82} showVoiceDots={false} />
-                    </View>
-                  ) : null}
-
-                  <View style={[styles.islandNodeAnchor, { transform: [{ translateX: offset }] }]}>
-                    {isCurrent ? (
-                      <View style={styles.islandBeacon}>
-                        <Text style={[styles.islandBeaconText, { color: tone.solid }]}>ISLA {u.n}</Text>
-                      </View>
-                    ) : null}
-
-                    <PressableScale
-                      scaleTo={0.92}
-                      hapticKind={unlocked ? 'medium' : 'light'}
-                      onPress={() => {
-                        if (!unlocked) {
-                          setLockedHint(
-                            lock === 'tomorrow'
-                              ? `“${u.title}” abre mañana. Hoy puedes repasar en Práctica extra o el Cofre Diario.`
-                              : `“${u.title}” se abre cuando conquistes la isla ${u.n - 1}.`,
-                          );
-                          playSfx('wrong');
-                          return;
-                        }
-                        setLockedHint(null);
-                        openScreen({ name: 'unit', unitId: u.id });
-                      }}
-                    >
-                      <View
-                        style={[
-                          styles.islandMedallionRing,
-                          isCurrent && { borderColor: tone.solid, borderWidth: 3.5, backgroundColor: tone.soft },
-                          stars > 0 && { borderColor: '#B8EBD4', borderWidth: 2.5, backgroundColor: PASTEL.mint },
-                        ]}
-                      >
-                        <View style={[styles.islandMedallion, { backgroundColor: badgeBg }]}>
-                          <FlatIcon name={stars > 0 ? 'check' : unlocked ? iconName : 'lock'} size={28} color={iconColor} />
-                        </View>
-                      </View>
-                    </PressableScale>
-
-                    <View style={styles.islandLabelWrap}>
-                      <Text style={[styles.islandNodeTitle, isCurrent && { color: tone.solid }]} numberOfLines={1}>
-                        {u.title}
-                      </Text>
-                      <Text style={styles.islandNodeSub} numberOfLines={1}>
-                        {stars > 0
-                          ? `${stars}/3 estrellas`
-                          : unlocked
-                            ? u.titleEs
-                            : lock === 'tomorrow'
-                              ? 'Abre mañana'
-                              : `Isla ${u.n}`}
-                      </Text>
-                    </View>
+        {/* Curso dividido en 3 secciones claras (estilo Duolingo) */}
+        {CHAPTERS.map((chap) => {
+          const slice = units.slice(chap.start, chap.end);
+          if (!slice.length) return null;
+          const chapDone = slice.filter((u) => unitStars(all[u.id]) > 0).length;
+          return (
+            <View key={chap.id} style={{ gap: 14 }}>
+              <View style={[styles.chapterHeader, { backgroundColor: chap.soft, borderColor: `${chap.color}2E` }]}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.chapterKicker, { color: chap.color }]}>{chap.label}</Text>
+                  <Text style={styles.chapterTitle}>{chap.title}</Text>
+                </View>
+                <View style={styles.chapterProgressBox}>
+                  <Text style={[styles.chapterCount, { color: chap.color }]}>
+                    {chapDone}/{slice.length}
+                  </Text>
+                  <View style={{ width: 64 }}>
+                    <AnimatedBar
+                      value={slice.length > 0 ? chapDone / slice.length : 0}
+                      colors={[chap.color, chap.color]}
+                      height={6}
+                      track="rgba(24,25,32,0.1)"
+                    />
                   </View>
                 </View>
-              </Reveal>
-            );
-          })}
-        </View>
-        )}
+              </View>
+
+              {isDesktopGrid ? (
+                <View style={styles.desktopGrid}>
+                  {slice.map((u, localIdx) => {
+                    const idx = chap.start + localIdx;
+                    const up = all[u.id];
+                    const stepsDone = up?.done?.length ?? 0;
+                    const stars = unitStars(up);
+                    const lock = unitLockState(units, u.id, all, todayKey);
+                    const unlocked = lock === 'open';
+                    const isCurrent = idx === currentIdx && unlocked;
+                    const tone = ISLAND_COLORS[idx % ISLAND_COLORS.length]!;
+                    const iconName = ISLAND_ICONS[idx % ISLAND_ICONS.length]!;
+                    const badgeBg = stars > 0 ? THEME.green : isCurrent ? chap.color : unlocked ? chap.soft : '#ECEAE4';
+                    const iconColor = stars > 0 || isCurrent ? '#FFFFFF' : unlocked ? chap.color : THEME.ink3;
+                    const statusText =
+                      stars > 0
+                        ? `${stars}/3 estrellas`
+                        : isCurrent
+                          ? stepsDone > 0
+                            ? `${stepsDone}/${UNIT_STEPS.length} pasos`
+                            : 'Isla actual'
+                          : unlocked
+                            ? 'Disponible'
+                            : lock === 'tomorrow'
+                              ? 'Abre mañana'
+                              : 'Bloqueada';
+                    return (
+                      <PressableScale
+                        key={u.id}
+                        scaleTo={0.97}
+                        hapticKind={unlocked ? 'medium' : 'light'}
+                        onPress={() => {
+                          if (!unlocked) {
+                            setLockedHint(
+                              lock === 'tomorrow'
+                                ? `“${u.title}” abre mañana. Hoy puedes repasar en Práctica extra o el Cofre Diario.`
+                                : `“${u.title}” se abre cuando conquistes la isla ${u.n - 1}.`,
+                            );
+                            playSfx('wrong');
+                            return;
+                          }
+                          setLockedHint(null);
+                          openScreen({ name: 'unit', unitId: u.id });
+                        }}
+                        style={[
+                          styles.desktopIslandCard,
+                          isCurrent && { borderColor: chap.color, borderBottomColor: chap.color, backgroundColor: '#FFFFFF' },
+                          stars > 0 && { borderColor: '#B8EBD4', borderBottomColor: '#91DFBC', backgroundColor: '#F6FDF9' },
+                          !unlocked && { opacity: 0.68 },
+                        ]}
+                      >
+                        <View style={[styles.desktopIslandIcon, { backgroundColor: badgeBg }]}>
+                          <FlatIcon name={stars > 0 ? 'check' : unlocked ? iconName : 'lock'} size={22} color={iconColor} />
+                        </View>
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <View style={ui.rowBetween}>
+                            <Text style={styles.desktopIslandNum}>ISLA {u.n}</Text>
+                            <View
+                              style={[
+                                styles.desktopMiniTag,
+                                {
+                                  backgroundColor:
+                                    stars > 0 ? PASTEL.mint : isCurrent ? chap.soft : '#F2F0F7',
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.desktopMiniTagText,
+                                  { color: stars > 0 ? THEME.green : isCurrent ? chap.color : THEME.ink3 },
+                                ]}
+                              >
+                                {statusText}
+                              </Text>
+                            </View>
+                          </View>
+                          <Text style={styles.desktopCardTitle} numberOfLines={1}>
+                            {u.title}
+                          </Text>
+                          <Text style={styles.desktopCardSub} numberOfLines={1}>
+                            {u.titleEs}
+                          </Text>
+                          {stepsDone > 0 && stars === 0 ? (
+                            <AnimatedBar
+                              value={stepsDone / UNIT_STEPS.length}
+                              colors={[chap.color, chap.color]}
+                              height={5}
+                              track="#ECEAF3"
+                            />
+                          ) : (
+                            <View style={styles.desktopStarRow}>
+                              {[1, 2, 3].map((s) => (
+                                <FlatIcon
+                                  key={s}
+                                  name="star"
+                                  size={14}
+                                  color={s <= stars ? '#F2A318' : '#E3E0EC'}
+                                />
+                              ))}
+                            </View>
+                          )}
+                        </View>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+              ) : (
+                <View style={styles.islandPath}>
+                  {slice.map((u, localIdx) => {
+                    const idx = chap.start + localIdx;
+                    const up = all[u.id];
+                    const stepsDone = up?.done?.length ?? 0;
+                    const stars = unitStars(up);
+                    const lock = unitLockState(units, u.id, all, todayKey);
+                    const unlocked = lock === 'open';
+                    const isCurrent = idx === currentIdx && unlocked;
+                    const rawOffset = ISLAND_OFFSETS[idx % ISLAND_OFFSETS.length]!;
+                    const offset = isCurrent && rawOffset === 0 ? -56 : rawOffset;
+                    const iconName = ISLAND_ICONS[idx % ISLAND_ICONS.length]!;
+                    const bakiSide = offset <= 0 ? 'right' : 'left';
+                    const badgeBg = stars > 0 ? THEME.green : isCurrent ? chap.color : unlocked ? chap.soft : '#ECEAE4';
+                    const iconColor = stars > 0 || isCurrent ? '#FFFFFF' : unlocked ? chap.color : THEME.ink3;
+
+                    return (
+                      <Reveal key={u.id} index={3 + Math.min(localIdx, 4)}>
+                        <View style={styles.islandPathRow}>
+                          {isCurrent ? (
+                            <View style={[styles.islandBakiSide, bakiSide === 'left' ? { left: 4 } : { right: 4 }]}>
+                              <BakiSpeechBubble text="¡Vamos por esta!" pointer="bottom" style={{ maxWidth: 132, marginBottom: 2 }} />
+                              <BakiBuddy config={pet} stage={petStage.stage} state="greet" mood="happy" size={82} showVoiceDots={false} />
+                            </View>
+                          ) : null}
+
+                          <View style={[styles.islandNodeAnchor, { transform: [{ translateX: offset }] }]}>
+                            {isCurrent ? (
+                              <View style={styles.islandBeacon}>
+                                <Text style={[styles.islandBeaconText, { color: chap.color }]}>
+                                  {stepsDone > 0 ? `${stepsDone}/${UNIT_STEPS.length} PASOS` : `ISLA ${u.n}`}
+                                </Text>
+                              </View>
+                            ) : null}
+
+                            <PressableScale
+                              scaleTo={0.92}
+                              hapticKind={unlocked ? 'medium' : 'light'}
+                              onPress={() => {
+                                if (!unlocked) {
+                                  setLockedHint(
+                                    lock === 'tomorrow'
+                                      ? `“${u.title}” abre mañana. Hoy puedes repasar en Práctica extra o el Cofre Diario.`
+                                      : `“${u.title}” se abre cuando conquistes la isla ${u.n - 1}.`,
+                                  );
+                                  playSfx('wrong');
+                                  return;
+                                }
+                                setLockedHint(null);
+                                openScreen({ name: 'unit', unitId: u.id });
+                              }}
+                            >
+                              <View
+                                style={[
+                                  styles.islandMedallionRing,
+                                  isCurrent && { borderColor: chap.color, borderWidth: 3.5, backgroundColor: chap.soft },
+                                  stars > 0 && { borderColor: '#B8EBD4', borderWidth: 2.5, backgroundColor: PASTEL.mint },
+                                ]}
+                              >
+                                <View style={[styles.islandMedallion, { backgroundColor: badgeBg }]}>
+                                  <FlatIcon name={stars > 0 ? 'check' : unlocked ? iconName : 'lock'} size={28} color={iconColor} />
+                                </View>
+                              </View>
+                            </PressableScale>
+
+                            <View style={styles.islandLabelWrap}>
+                              <Text style={[styles.islandNodeTitle, isCurrent && { color: chap.color }]} numberOfLines={1}>
+                                {u.title}
+                              </Text>
+                              <Text style={styles.islandNodeSub} numberOfLines={1}>
+                                {stars > 0
+                                  ? `${stars}/3 estrellas`
+                                  : unlocked
+                                    ? u.titleEs
+                                    : lock === 'tomorrow'
+                                      ? 'Abre mañana'
+                                      : `Isla ${u.n}`}
+                              </Text>
+                            </View>
+                          </View>
+                        </View>
+                      </Reveal>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          );
+        })}
       </View>
     );
   };
@@ -1132,6 +1186,38 @@ const styles = StyleSheet.create({
     padding: 15,
     borderWidth: 1.5,
     borderColor: '#ECEAF3',
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#DFDBE9',
+  },
+  chapterHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderWidth: 1.5,
+  },
+  chapterKicker: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+  },
+  chapterTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 17,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
+  chapterProgressBox: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  chapterCount: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 13,
+    fontWeight: '800',
   },
   desktopIslandIcon: {
     width: 48,

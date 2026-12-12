@@ -92,12 +92,21 @@ export function MultipleChoice({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 8, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: THEME.hairline },
+  wrap: { gap: 9, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: THEME.hairline },
   q: { ...TYPE.headline, lineHeight: 22 },
-  opt: { borderRadius: 14, paddingVertical: 13, paddingHorizontal: 16, backgroundColor: THEME.fill },
+  opt: {
+    borderRadius: 16,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E5E2EE',
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#D6D1E5',
+  },
   optRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  right: { backgroundColor: '#E5F7EC' },
-  wrong: { backgroundColor: '#FFEAEE' },
-  optText: { flex: 1, fontSize: 15, fontWeight: '500', color: THEME.ink },
+  right: { backgroundColor: '#E6F9EE', borderColor: '#8ADFB8', borderBottomColor: '#5CC997' },
+  wrong: { backgroundColor: '#FFECEF', borderColor: '#F59CAE', borderBottomColor: '#E26C84' },
+  optText: { flex: 1, fontSize: 15, fontWeight: '600', color: THEME.ink },
   explain: { fontSize: 13, color: THEME.ink2, fontStyle: 'italic', lineHeight: 18 },
 });

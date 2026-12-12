@@ -180,6 +180,8 @@ export function Button({
         small && styles.buttonSmall,
         {
           backgroundColor: v.bg,
+          borderBottomWidth: variant === 'ghost' ? 0 : small ? 3 : 4,
+          borderBottomColor: v.borderBottom,
         },
         disabled && { opacity: 0.38 },
         style,

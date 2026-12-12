@@ -307,9 +307,38 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
   return bank;
 }
 
+/** Crea un reto interactivo de unir 4 pares (inglés <-> significado) estilo Duolingo. */
+function makeMatchQuestion(unit: Unit, seed: string): UnitQuestion | null {
+  const spanish = SPANISH_SUPPORT.includes(unit.level);
+  const candidates = seededShuffle(unit.vocab, seed);
+  const pairs: Array<{ left: string; right: string }> = [];
+  const usedLeft = new Set<string>();
+  const usedRight = new Set<string>();
+  for (const v of candidates) {
+    const left = v.term.trim();
+    const rawRight = (spanish ? v.es : v.def).split(/[,;]/)[0]?.trim() ?? '';
+    const right = rawRight.length > 42 ? `${rawRight.slice(0, 39).trim()}…` : rawRight;
+    if (!left || !right) continue;
+    if (usedLeft.has(left.toLowerCase()) || usedRight.has(right.toLowerCase())) continue;
+    usedLeft.add(left.toLowerCase());
+    usedRight.add(right.toLowerCase());
+    pairs.push({ left, right });
+    if (pairs.length >= 4) break;
+  }
+  if (pairs.length < 4) return null;
+  return {
+    q: spanish ? 'Une cada palabra en inglés con su significado' : 'Match each word with its meaning',
+    opts: pairs.map((p) => p.left),
+    a: 0,
+    kind: 'match',
+    pairs,
+    why: pairs.map((p) => `${p.left} = ${p.right}`).join(' · '),
+  };
+}
+
 /**
  * Repaso variado de vocabulario (6 preguntas mezclando huecos, significado, contexto,
- * recuerdo inverso y 1 reto de construir la oración con bloques), distinto en cada intento.
+ * emparejar pares y construir la oración con bloques), distinto en cada intento.
  */
 export function buildVocabPractice(unit: Unit, attempt = 0, size = 6): UnitQuestion[] {
   const seed = `${unit.id}-vocab-${attempt}`;
@@ -332,12 +361,16 @@ export function buildVocabPractice(unit: Unit, attempt = 0, size = 6): UnitQuest
     }
   };
 
+  const matchQ = makeMatchQuestion(unit, `${seed}-match`);
+  if (matchQ) {
+    seen.add(matchQ.q);
+    picked.push(matchQ);
+  }
   addFrom(cloze, 2, 'c');
   addFrom(meaning, 1, 'm');
   addFrom(context, 1, 'ctx');
-  addFrom(recall, 1, 'r');
   addFrom(blocks, 1, 'blk');
-  addFrom([...cloze, ...meaning, ...context, ...recall], size - picked.length, 'fill');
+  addFrom([...recall, ...cloze, ...meaning, ...context], size - picked.length, 'fill');
   return seededShuffle(picked, `${seed}-out`).slice(0, size);
 }
 

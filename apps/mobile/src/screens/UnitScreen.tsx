@@ -29,6 +29,7 @@ import { RecorderPanel, type RecorderOutput } from '../components/RecorderPanel'
 import { Badge, Body, Button, Card, Eyebrow, Muted, ProgressBar, ScreenHeader, Title, ui } from '../components/ui';
 import { playSfx } from '../services/sfx';
 import { BakiBuddy } from '../components/BakiBuddy';
+import { ConfettiBurst } from '../components/ConfettiBurst';
 import { SCENE_META, unitSceneTheme } from '../game/unitScenes';
 import { speakSequence } from '../services/speech';
 import { sayEnglish, stopAllAudio } from '../services/neuralTts';
@@ -775,7 +776,8 @@ function QuizStep({ unit }: { unit: Unit }) {
     return (
       <View style={styles.fullPane}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.centeredScroll} showsVerticalScrollIndicator={false}>
-          <Card tone={result.passed ? 'gold' : 'coral'} style={{ gap: 12, alignItems: 'center' }}>
+          <Card tone={result.passed ? 'gold' : 'coral'} style={{ gap: 12, alignItems: 'center', overflow: 'visible' }}>
+            <ConfettiBurst trigger={result.passed ? 1 : 0} count={24} />
             <View style={{ width: 64, height: 64, borderRadius: 24, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
               <FlatIcon name={result.passed ? 'island' : 'compass'} size={34} color={result.passed ? THEME.green : THEME.red} />
             </View>
