@@ -1,0 +1,81 @@
+import { apiHeaders, getApiBaseUrl } from './config';
+
+export interface CloudBundlePayload {
+  account: Record<string, unknown>;
+  progress: Record<string, unknown>;
+  pet: Record<string, unknown>;
+  stats: Record<string, unknown>;
+  updatedAt: number;
+}
+
+export type CloudSyncResponse<T = CloudBundlePayload> =
+  | { ok: true; data: T }
+  | { ok: false; offline?: boolean; code?: string; error: string };
+
+const TIMEOUT_MS = 6500;
+
+async function postCloud<T>(path: string, body: Record<string, unknown>): Promise<CloudSyncResponse<T>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(`${getApiBaseUrl()}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...apiHeaders(),
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok || json.ok === false) {
+      return {
+        ok: false,
+        code: typeof json.code === 'string' ? json.code : `http_${res.status}`,
+        error:
+          typeof json.error === 'string'
+            ? json.error
+            : res.status === 401
+              ? 'PIN incorrecto.'
+              : 'No pudimos conectar con el servidor de cuentas.',
+      };
+    }
+    return { ok: true, data: json as unknown as T };
+  } catch {
+    return {
+      ok: false,
+      offline: true,
+      error: 'Sin conexión con el servidor para sincronizar la cuenta.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function cloudRegister(payload: {
+  handle: string;
+  playerName: string;
+  pin: string;
+  account: Record<string, unknown>;
+  progress: Record<string, unknown>;
+  pet: Record<string, unknown>;
+  stats: Record<string, unknown>;
+}): Promise<CloudSyncResponse<CloudBundlePayload>> {
+  return postCloud<CloudBundlePayload>('/api/accounts/register', payload);
+}
+
+export function cloudLogin(identifier: string, pin: string): Promise<CloudSyncResponse<CloudBundlePayload>> {
+  return postCloud<CloudBundlePayload>('/api/accounts/login', { identifier, pin });
+}
+
+export function cloudSync(payload: {
+  handle: string;
+  playerName: string;
+  pin: string;
+  account: Record<string, unknown>;
+  progress: Record<string, unknown>;
+  pet: Record<string, unknown>;
+  stats: Record<string, unknown>;
+}): Promise<CloudSyncResponse<{ updatedAt: number }>> {
+  return postCloud<{ updatedAt: number }>('/api/accounts/sync', payload);
+}

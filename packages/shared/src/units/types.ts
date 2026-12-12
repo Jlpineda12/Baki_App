@@ -10,13 +10,19 @@ import type { PracticeLevel, WritingPrompt } from '../practice/types.js';
  * A1–A2 explican en español; de B1 en adelante, en inglés (con traducción opcional).
  */
 
-/** Pregunta de opción múltiple. `a` es el índice de la opción correcta. */
+/** Pregunta de práctica o quiz: opción múltiple (`mc`) o construir la oración con bloques (`blocks`). */
 export interface UnitQuestion {
   q: string;
   opts: string[];
   a: number;
   /** Por qué es la respuesta correcta (se muestra al responder). */
   why?: string;
+  /** Tipo de interacción: `mc` (opción múltiple) o `blocks` (armar oración tocando fichas en orden). */
+  kind?: 'mc' | 'blocks';
+  /** Bloques en el orden correcto cuando `kind === 'blocks'`. `opts` contiene los mismos bloques desordenados. */
+  blocks?: string[];
+  /** Frase completa en inglés para reproducir en audio al responder (opcional). */
+  speak?: string;
 }
 
 /** Hueco para completar: `q` lleva "___" y `a` es la respuesta; `opts` incluye la respuesta. */

@@ -1,13 +1,13 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
 import { FlatIcon } from '../components/FlatIcons';
-import { READING_PASSAGES, type ReadingPassage } from '@lingopulse/shared';
+import { READING_PASSAGES, seededShuffle, type ReadingPassage } from '@lingopulse/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { MultipleChoice } from '../components/MultipleChoice';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ScreenHeader, ui } from '../components/ui';
-import { sayEnglish } from '../services/neuralTts';
+import { sayEnglish, stopAllAudio } from '../services/neuralTts';
 import { COLORS } from '../theme/colors';
 
 type Piece = { text: string; term?: string };
@@ -43,21 +43,51 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
   const [selected, setSelected] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [readSeconds, setReadSeconds] = useState<number | null>(null);
+  const [elapsedRead, setElapsedRead] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [retrySeed, setRetrySeed] = useState(0);
   const startedAt = useRef(Date.now());
+
+  useEffect(() => () => stopAllAudio(), []);
 
   const terms = Object.keys(passage.glossary);
   const wordCount = useMemo(() => passage.paragraphs.join(' ').split(/\s+/).length, [passage]);
+  // Tiempo mínimo de lectura (anti-trampa para no saltar sin leer)
+  const minReadSec = Math.max(6, Math.min(18, Math.round(wordCount / 9)));
+
+  useEffect(() => {
+    if (readSeconds !== null) return;
+    const id = setInterval(() => {
+      setElapsedRead(Math.floor((Date.now() - startedAt.current) / 1000));
+    }, 500);
+    return () => clearInterval(id);
+  }, [readSeconds, passage.id]);
+
+  // Mezcla el orden de opciones en cada intento
+  const shuffledQuestions = useMemo(
+    () =>
+      passage.questions.map((q, qi) => {
+        const correctOpt = q.options[q.answerIndex]!;
+        const opts = seededShuffle(q.options, `${passage.id}-${qi}-${retrySeed}`);
+        return { ...q, options: opts, answerIndex: opts.indexOf(correctOpt) };
+      }),
+    [passage, retrySeed]
+  );
+
   const wpm = readSeconds ? Math.round(wordCount / (readSeconds / 60)) : null;
-  const correct = passage.questions.filter((q, i) => answers[i] === q.answerIndex).length;
-  const allAnswered = Object.keys(answers).length === passage.questions.length;
+  const correct = shuffledQuestions.filter((q, i) => answers[i] === q.answerIndex).length;
+  const allAnswered = Object.keys(answers).length === shuffledQuestions.length;
+  const passedReading = correct >= Math.ceil(shuffledQuestions.length * 0.5);
 
   const switchPassage = (p: ReadingPassage) => {
+    stopAllAudio();
     setPassage(p);
     setSelected(null);
     setAnswers({});
     setReadSeconds(null);
+    setElapsedRead(0);
     setFinished(false);
+    setRetrySeed((s) => s + 1);
     startedAt.current = Date.now();
   };
 
@@ -107,10 +137,11 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
         ) : null}
         {readSeconds === null ? (
           <Button
-            label="Terminé de leer"
+            label={elapsedRead < minReadSec ? `Lee con calma (${minReadSec - elapsedRead} s)…` : 'Terminé de leer'}
             icon="checkmark"
             variant="success"
-            onPress={() => setReadSeconds(Math.max(5, (Date.now() - startedAt.current) / 1000))}
+            disabled={elapsedRead < minReadSec}
+            onPress={() => setReadSeconds(Math.max(minReadSec, (Date.now() - startedAt.current) / 1000))}
           />
         ) : (
           <Badge
@@ -125,9 +156,9 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
       {readSeconds !== null ? (
         <Card>
           <Eyebrow icon="help-circle">Comprensión</Eyebrow>
-          {passage.questions.map((q, i) => (
+          {shuffledQuestions.map((q, i) => (
             <MultipleChoice
-              key={`${passage.id}-${i}`}
+              key={`${passage.id}-${retrySeed}-${i}`}
               index={i}
               question={q}
               picked={answers[i]}
@@ -135,20 +166,37 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
             />
           ))}
           {allAnswered && !finished ? (
-            <Button
-              label={`Guardar resultado (${correct}/${passage.questions.length})`}
-              variant="success"
-              icon="flag"
-              onPress={() => {
-                completeActivity({
-                  kind: 'reading',
-                  title: passage.title,
-                  refId: passage.id,
-                  score: Math.round((correct / passage.questions.length) * 100),
-                });
-                setFinished(true);
-              }}
-            />
+            passedReading ? (
+              <Button
+                label={`Guardar resultado (${correct}/${shuffledQuestions.length})`}
+                variant="success"
+                icon="flag"
+                onPress={() => {
+                  completeActivity({
+                    kind: 'reading',
+                    title: passage.title,
+                    refId: passage.id,
+                    score: Math.round((correct / shuffledQuestions.length) * 100),
+                  });
+                  setFinished(true);
+                }}
+              />
+            ) : (
+              <View style={{ gap: 8 }}>
+                <Muted>
+                  Respondiste {correct}/{shuffledQuestions.length}. Relee el texto e intenta de nuevo (mínimo 50% para aprobar).
+                </Muted>
+                <Button
+                  label="Reintentar comprensión"
+                  icon="refresh"
+                  variant="secondary"
+                  onPress={() => {
+                    setAnswers({});
+                    setRetrySeed((s) => s + 1);
+                  }}
+                />
+              </View>
+            )
           ) : null}
         </Card>
       ) : null}

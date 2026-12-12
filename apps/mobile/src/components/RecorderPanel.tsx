@@ -240,7 +240,8 @@ export function RecorderPanel({
         </View>
       ) : null}
 
-      {!recording && !processing ? (
+      {/* Solo permite modo texto si este dispositivo realmente no tiene micrófono (evita saltarse Speaking). */}
+      {!recording && !processing && !capture.support.recording ? (
         <Pressable
           onPress={() => {
             stopAllAudio();

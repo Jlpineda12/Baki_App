@@ -24,6 +24,7 @@ import {
 import { currentEvent, EMPTY_EVENT_PROGRESS, type EventProgress } from '../game/events';
 import { buildLeague, LEAGUE_TIERS, previousWeekKey, weekElapsed, zoneFor, type LeagueEntry } from '../game/league';
 import { loadJson, removeKeys, saveJson } from '../services/storage';
+import { cloudLogin, cloudRegister, cloudSync, type CloudBundlePayload } from '../services/cloudSync';
 import { sanitizeAccounts, sanitizePet, sanitizeProgress, sanitizeStats } from './sanitize';
 import { StackActions } from '@react-navigation/native';
 import { currentNavScreen, navigationRef } from '../navigation/navigationRef';
@@ -292,6 +293,7 @@ interface GameContextValue {
   registerAccount: (input: RegisterAccountInput) => { ok: boolean; error?: string; account?: PlayerAccount };
   loginWithAccount: (accountId: string, pin?: string) => { ok: boolean; error?: string };
   loginWithCredentials: (handleOrName: string, pin?: string) => { ok: boolean; error?: string };
+  loginWithCloud: (handleOrName: string, pin?: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
   deleteAccount: (accountId: string) => void;
 }
@@ -369,8 +371,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   progressRef.current = progress;
   const petRef = useRef(pet);
   petRef.current = pet;
+  const statsRef = useRef(stats);
+  statsRef.current = stats;
+  const accountsRef = useRef(accounts);
+  accountsRef.current = accounts;
   const activeAccountIdRef = useRef(activeAccountId);
   activeAccountIdRef.current = activeAccountId;
+  const skipNextCloudSyncRef = useRef(false);
+  const startupCloudCheckedRef = useRef<string | null>(null);
 
   const triggerPetEmotion = useCallback((emotion: PetMood, durationMs = 4500) => {
     if (emotionTimerRef.current) {
@@ -540,6 +548,149 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     saveJson(userKey(activeAccountId, 'petStats'), stats);
   }, [stats, ready, activeAccountId]);
 
+  const progressRichness = (p: Progress): number => {
+    const acts = Object.values(p.activityLog ?? {}).reduce((sum, list) => sum + list.length, 0);
+    const unitSteps = Object.values(p.units ?? {}).reduce((sum, u) => sum + (u.done?.length ?? 0), 0);
+    return (p.xp ?? 0) * 10 + acts * 25 + unitSteps * 15 + (p.coins ?? 0);
+  };
+
+  const applyCloudBundle = useCallback(
+    async (bundle: CloudBundlePayload, pin: string) => {
+      const fallbackProgress: Progress = { ...DEFAULT_PROGRESS, onboarded: true };
+      const cloudProgress = { ...sanitizeProgress(bundle.progress, fallbackProgress), onboarded: true };
+      const cloudPet = sanitizePet(bundle.pet);
+      const cloudStats = applyDecay(sanitizeStats(bundle.stats));
+      const rawAcc = bundle.account ?? {};
+      const handleRaw = typeof rawAcc.handle === 'string' && rawAcc.handle.trim() ? rawAcc.handle.trim() : '@jugador';
+      const normalizedHandle = handleRaw.startsWith('@') ? handleRaw : `@${handleRaw}`;
+      const existing = accountsRef.current.find(
+        (a) => a.handle.toLowerCase() === normalizedHandle.toLowerCase()
+      );
+      const id =
+        existing?.id ??
+        (typeof rawAcc.id === 'string' && rawAcc.id.trim() ? rawAcc.id.trim() : `player-${Date.now()}`);
+      const playerName =
+        typeof rawAcc.playerName === 'string' && rawAcc.playerName.trim()
+          ? rawAcc.playerName.trim()
+          : existing?.playerName ?? normalizedHandle.replace(/^@/, '');
+
+      const mergedAccount: PlayerAccount = {
+        id,
+        playerName,
+        handle: normalizedHandle,
+        pin,
+        createdAt: typeof rawAcc.createdAt === 'number' ? rawAcc.createdAt : existing?.createdAt ?? Date.now(),
+        lastLoginAt: Date.now(),
+        petSummary: {
+          name: cloudPet.name,
+          species: cloudPet.species,
+          bodyColor: cloudPet.bodyColor,
+        },
+        statsSummary: {
+          xp: cloudProgress.xp,
+          level: cloudProgress.level,
+          streak: cloudProgress.streak,
+          coins: cloudProgress.coins,
+        },
+      };
+
+      const nextAccounts = [
+        mergedAccount,
+        ...accountsRef.current.filter(
+          (a) => a.id !== id && a.handle.toLowerCase() !== normalizedHandle.toLowerCase()
+        ),
+      ];
+
+      skipNextCloudSyncRef.current = true;
+      progressRef.current = cloudProgress;
+      petRef.current = cloudPet;
+      statsRef.current = cloudStats;
+      setAccounts(nextAccounts);
+      setProgress(cloudProgress);
+      setPet(cloudPet);
+      setStats(cloudStats);
+      setEmotionOverride(null);
+      setActiveAccountId(id);
+      setTab('home');
+      resetToTabs();
+
+      await Promise.all([
+        saveJson(userKey(id, 'progress'), cloudProgress),
+        saveJson(userKey(id, 'pet'), cloudPet),
+        saveJson(userKey(id, 'petStats'), cloudStats),
+        saveJson('accounts_v1', { list: nextAccounts }),
+        saveJson('active_account_v1', { id }),
+      ]);
+    },
+    [resetToTabs]
+  );
+
+  // Sincronización automática al abrir sesión en un dispositivo (sube cuentas previas o trae progreso más reciente)
+  useEffect(() => {
+    if (!ready || !activeAccountId) return;
+    if (startupCloudCheckedRef.current === activeAccountId) return;
+    const acc = accountsRef.current.find((a) => a.id === activeAccountId);
+    if (!acc || acc.pin.replace(/\D/g, '').length < 4) return;
+    startupCloudCheckedRef.current = activeAccountId;
+
+    cloudLogin(acc.handle, acc.pin)
+      .then(async (res) => {
+        if (activeAccountIdRef.current !== activeAccountId) return;
+        if (res.ok) {
+          const remoteP = sanitizeProgress(res.data.progress, { ...DEFAULT_PROGRESS, onboarded: true });
+          if (progressRichness(remoteP) > progressRichness(progressRef.current)) {
+            await applyCloudBundle(res.data, acc.pin);
+          } else {
+            void cloudSync({
+              handle: acc.handle,
+              playerName: acc.playerName,
+              pin: acc.pin,
+              account: acc as unknown as Record<string, unknown>,
+              progress: progressRef.current as unknown as Record<string, unknown>,
+              pet: petRef.current as unknown as Record<string, unknown>,
+              stats: statsRef.current as unknown as Record<string, unknown>,
+            });
+          }
+        } else if (res.code === 'not_found') {
+          void cloudRegister({
+            handle: acc.handle,
+            playerName: acc.playerName,
+            pin: acc.pin,
+            account: acc as unknown as Record<string, unknown>,
+            progress: progressRef.current as unknown as Record<string, unknown>,
+            pet: petRef.current as unknown as Record<string, unknown>,
+            stats: statsRef.current as unknown as Record<string, unknown>,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [ready, activeAccountId, applyCloudBundle]);
+
+  // Guardado automático en la nube (debounce 2.5 s) para que celular y computador siempre estén al día
+  useEffect(() => {
+    if (!ready || !activeAccountId) return;
+    if (skipNextCloudSyncRef.current) {
+      skipNextCloudSyncRef.current = false;
+      return;
+    }
+    const acc = accountsRef.current.find((a) => a.id === activeAccountId);
+    if (!acc || acc.pin.replace(/\D/g, '').length < 4) return;
+    const timer = setTimeout(() => {
+      const latestAcc = accountsRef.current.find((a) => a.id === activeAccountId);
+      if (!latestAcc || latestAcc.pin.replace(/\D/g, '').length < 4) return;
+      void cloudSync({
+        handle: latestAcc.handle,
+        playerName: latestAcc.playerName,
+        pin: latestAcc.pin,
+        account: latestAcc as unknown as Record<string, unknown>,
+        progress: progressRef.current as unknown as Record<string, unknown>,
+        pet: petRef.current as unknown as Record<string, unknown>,
+        stats: statsRef.current as unknown as Record<string, unknown>,
+      });
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [progress, pet, stats, ready, activeAccountId]);
+
   // Paso del tiempo: necesidades y cambio de día
   useEffect(() => {
     const id = setInterval(() => {
@@ -673,6 +824,16 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       saveJson('accounts_v1', { list: nextAccounts });
       saveJson('active_account_v1', { id });
 
+      void cloudRegister({
+        handle: account.handle,
+        playerName: account.playerName,
+        pin: cleanPin,
+        account: account as unknown as Record<string, unknown>,
+        progress: newProgress as unknown as Record<string, unknown>,
+        pet: newPet as unknown as Record<string, unknown>,
+        stats: newStats as unknown as Record<string, unknown>,
+      });
+
       return { ok: true, account };
     },
     [accounts]
@@ -725,6 +886,68 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       return loginWithAccount(target.id, pin);
     },
     [accounts, loginWithAccount]
+  );
+
+  const loginWithCloud: GameContextValue['loginWithCloud'] = useCallback(
+    async (handleOrName, pin) => {
+      const trimmed = handleOrName.trim();
+      const q = trimmed.toLowerCase();
+      const cleanPin = (pin ?? '').replace(/\D/g, '').trim();
+      if (!q) {
+        return { ok: false, error: 'Escribe tu nombre de jugador o @usuario.' };
+      }
+
+      const localTarget = accountsRef.current.find(
+        (a) =>
+          a.playerName.toLowerCase() === q ||
+          a.handle.toLowerCase() === q ||
+          a.handle.toLowerCase() === `@${q}`
+      );
+
+      // Cuenta local antigua sin PIN
+      if (localTarget && !localTarget.pin) {
+        return loginWithAccount(localTarget.id, '');
+      }
+
+      if (cleanPin.length < 4) {
+        return { ok: false, error: 'Ingresa tu PIN de al menos 4 dígitos.' };
+      }
+
+      // Si existe localmente con el mismo PIN, verificamos si hay una versión más reciente en la nube
+      if (localTarget && localTarget.pin === cleanPin) {
+        const remote = await cloudLogin(localTarget.handle, cleanPin);
+        if (remote.ok) {
+          const [localRawP] = await Promise.all([
+            loadJson<unknown>(userKey(localTarget.id, 'progress'), { ...DEFAULT_PROGRESS, onboarded: true }),
+          ]);
+          const localP = sanitizeProgress(localRawP, { ...DEFAULT_PROGRESS, onboarded: true });
+          const remoteP = sanitizeProgress(remote.data.progress, { ...DEFAULT_PROGRESS, onboarded: true });
+          if (progressRichness(remoteP) > progressRichness(localP)) {
+            await applyCloudBundle(remote.data, cleanPin);
+            return { ok: true };
+          }
+        }
+        return loginWithAccount(localTarget.id, cleanPin);
+      }
+
+      // No existe en este dispositivo (ej. creada en el celular e iniciando sesión en el computador)
+      const remote = await cloudLogin(trimmed, cleanPin);
+      if (remote.ok) {
+        await applyCloudBundle(remote.data, cleanPin);
+        return { ok: true };
+      }
+
+      if (localTarget) {
+        return { ok: false, error: 'PIN incorrecto. Inténtalo de nuevo.' };
+      }
+      return {
+        ok: false,
+        error: remote.offline
+          ? 'No encontramos esa cuenta en este dispositivo y no hay conexión para buscarla en la nube.'
+          : remote.error,
+      };
+    },
+    [applyCloudBundle, loginWithAccount]
   );
 
   const logout = useCallback(() => {
@@ -1259,6 +1482,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       registerAccount,
       loginWithAccount,
       loginWithCredentials,
+      loginWithCloud,
       logout,
       deleteAccount,
     };
@@ -1288,6 +1512,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     registerAccount,
     loginWithAccount,
     loginWithCredentials,
+    loginWithCloud,
     logout,
     deleteAccount,
   ]);

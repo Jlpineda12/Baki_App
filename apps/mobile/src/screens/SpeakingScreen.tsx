@@ -246,19 +246,16 @@ function TopicPractice({ initialTopicId, embedded = false }: { initialTopicId?: 
             </View>
             <Text style={TYPE.footnote}>
               {recording.typed
-                ? 'Texto escrito (sin métricas de audio).'
+                ? 'Texto escrito (sin micrófono disponible en este dispositivo).'
                 : transcript
-                  ? 'Transcripción automática. Corrígela si se entendió mal alguna palabra.'
-                  : 'Tu audio se grabó y ya está medido. Escucha la grabación y escribe lo que dijiste para analizar gramática y vocabulario.'}
+                  ? 'Transcripción exacta de lo que dijiste en tu grabación (solo lectura).'
+                  : 'No se pudo transcribir el audio. Intenta hablar un poco más cerca del micrófono.'}
             </Text>
-            <TextInput
-              value={transcript}
-              onChangeText={setTranscript}
-              multiline
-              placeholder="Type what you said…"
-              placeholderTextColor={THEME.ink3}
-              style={[ui.input, { minHeight: 90 }]}
-            />
+            <View style={[ui.input, { minHeight: 74, justifyContent: 'center', backgroundColor: THEME.fill }]}>
+              <Text style={[TYPE.body, { color: transcript ? THEME.ink : THEME.ink3 }]}>
+                {transcript || 'Sin transcripción detectada…'}
+              </Text>
+            </View>
 
             {fluency ? (
               <View style={styles.metrics}>

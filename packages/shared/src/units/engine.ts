@@ -141,10 +141,47 @@ export function blankTerm(example: string, term: string): string | null {
 
 const SPANISH_SUPPORT: PracticeLevel[] = ['A1', 'A2'];
 
+/** Divide una oración en 4–6 fichas únicas y las desordena garantizando que nunca salga ya ordenada. */
+function makeBlockQuestion(
+  prompt: string,
+  sentence: string,
+  seed: string,
+  why?: string
+): UnitQuestion | null {
+  const clean = sentence.replace(/[“”"]/g, '').trim().replace(/\s+/g, ' ');
+  const words = clean.split(' ').filter(Boolean);
+  if (words.length < 4) return null;
+  const target: string[] = [];
+  if (words.length <= 6) {
+    target.push(...words);
+  } else {
+    const chunkSize = Math.ceil(words.length / 5);
+    for (let k = 0; k < words.length; k += chunkSize) {
+      target.push(words.slice(k, k + chunkSize).join(' '));
+    }
+  }
+  // Evita fichas duplicadas idénticas para que siempre haya opciones únicas y claras
+  if (target.length < 3 || new Set(target).size !== target.length) return null;
+  let opts = seededShuffle(target, seed);
+  if (opts.every((t, idx) => t === target[idx])) {
+    opts = [...opts.slice(1), opts[0]!];
+  }
+  return {
+    q: prompt,
+    opts,
+    a: 0,
+    kind: 'blocks',
+    blocks: target,
+    speak: clean,
+    why: why ?? clean,
+  };
+}
+
 /**
- * Banco ampliado y variado de preguntas de la isla (6 formatos distintos: significado,
- * hueco en contexto, traducción inversa, uso en oración real, situaciones comunicativas
- * en doble dirección y gramática). Así practicar nunca se vuelve repetitivo.
+ * Banco ampliado, inteligente y sin preguntas obvias:
+ * - Distractores priorizados por misma categoría gramatical (verbo con verbo, sustantivo con sustantivo)
+ * - 6 formatos reales: significado, hueco en contexto, comprensión en oración, recuerdo inverso,
+ *   expresiones comunicativas en doble dirección, gramática y armar oraciones con bloques.
  */
 export function unitQuestionBank(unit: Unit): UnitQuestion[] {
   const spanish = SPANISH_SUPPORT.includes(unit.level);
@@ -153,12 +190,17 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
 
   vocab.forEach((v, i) => {
     const others = vocab.filter((o) => o.term !== v.term);
-    const pick = (f: (o: (typeof vocab)[number]) => string, salt = '') =>
-      seededShuffle(others, `${unit.id}-${v.term}-${i}-${salt}`)
-        .map(f)
-        .filter((x, j, arr) => Boolean(x) && arr.indexOf(x) === j);
+    const samePos = others.filter((o) => o.pos.toLowerCase() === v.pos.toLowerCase());
+    const diffPos = others.filter((o) => o.pos.toLowerCase() !== v.pos.toLowerCase());
+    const pick = (f: (o: (typeof vocab)[number]) => string, salt = '') => {
+      const ordered = [
+        ...seededShuffle(samePos, `${unit.id}-${v.term}-${i}-${salt}-sp`),
+        ...seededShuffle(diffPos, `${unit.id}-${v.term}-${i}-${salt}-dp`),
+      ];
+      return ordered.map(f).filter((x, j, arr) => Boolean(x) && arr.indexOf(x) === j);
+    };
 
-    // 1) Significado / Definición
+    // 1) Significado / Definición (con distractores de la misma categoría gramatical)
     if (spanish) {
       bank.push(mc(`¿Qué significa "${v.term}"?`, v.es, pick((o) => o.es, 'm'), `${unit.id}-m-${i}`, `${v.term} = ${v.es}. ${v.ex}`));
     } else {
@@ -180,7 +222,7 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
         )
       );
 
-      // 3) Uso en contexto: entender la palabra dentro de una oración real
+      // 3) Comprensión en contexto real (deducir significado dentro de la oración)
       bank.push(
         mc(
           spanish ? `En “${v.ex}”, ¿qué quiere decir "${used}"?` : `In “${v.ex}”, what does "${used}" mean?`,
@@ -192,25 +234,34 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
       );
     }
 
-    // 4) Recuerdo inverso (español → inglés en A1-A2) o frase natural que usa el término (en todos los niveles)
+    // 4) Recuerdo inverso (español → inglés en A1–A2; definición → término en todos con otro ángulo)
     if (spanish) {
       bank.push(mc(`¿Cómo se dice "${v.es}" en inglés?`, v.term, pick((o) => o.term, 'r'), `${unit.id}-r-${i}`, v.ex));
     }
-    const otherExamples = pick((o) => o.ex, 'use').filter((ex) => !findTerm(ex, v.term));
-    if (otherExamples.length >= 2) {
-      bank.push(
-        mc(
-          spanish ? `¿Qué frase usa correctamente "${v.term}"?` : `Which sentence uses "${v.term}" naturally?`,
-          v.ex,
-          otherExamples,
-          `${unit.id}-use-${i}`,
-          spanish ? `${v.term} = ${v.es}` : v.def
-        )
-      );
-    }
+
+    // 5) Construir la oración con bloques (ejemplos reales de vocabulario)
+    const blockQ = makeBlockQuestion(
+      spanish ? `Ordena los bloques para formar la oración (${v.term}):` : `Build the sentence with "${v.term}":`,
+      v.ex,
+      `${unit.id}-blk-${i}`,
+      spanish ? `${v.term} = ${v.es}` : v.def
+    );
+    if (blockQ) bank.push(blockQ);
   });
 
-  // 5) Todas las funciones comunicativas y expresiones clave en doble dirección
+  // 6) Ejemplos de gramática convertidos en retos de armar la oración con bloques
+  unit.grammar.examples.forEach((ex, gi) => {
+    const clean = ex.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s*→.*$/, '').trim();
+    const blockQ = makeBlockQuestion(
+      spanish ? `Gramática · Ordena los bloques (${unit.grammar.title}):` : `Grammar · Build the sentence (${unit.grammar.title}):`,
+      clean,
+      `${unit.id}-gblk-${gi}`,
+      unit.grammar.explain[0]
+    );
+    if (blockQ) bank.push(blockQ);
+  });
+
+  // 7) Todas las funciones comunicativas y expresiones clave en doble dirección
   const allPhrases = (unit.lessons ?? []).flatMap((x) => x.phrases);
   (unit.lessons ?? []).forEach((l, li) => {
     l.practice.forEach((q) => bank.push({ ...q, q: `${spanish ? 'Función' : 'Function'} · ${q.q}` }));
@@ -242,7 +293,7 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
     });
   });
 
-  // 6) Gramática (con opciones mezcladas) + preguntas extra de la isla
+  // 8) Gramática (con opciones mezcladas) + preguntas extra de la isla
   unit.grammar.practice.forEach((g, i) => {
     const lead = g.q.includes('___') ? (spanish ? 'Completa: ' : 'Complete: ') : '';
     bank.push(mc(`${spanish ? 'Gramática' : 'Grammar'} · ${lead}${g.q}`, g.a, g.opts, `${unit.id}-gr-${i}`, g.why));
@@ -253,16 +304,17 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
 }
 
 /**
- * Repaso variado de vocabulario (6 preguntas mezclando significado, huecos en contexto,
- * traducción inversa y uso en frase real), diferente en cada intento.
+ * Repaso variado de vocabulario (6 preguntas mezclando huecos, significado, contexto,
+ * recuerdo inverso y 1 reto de construir la oración con bloques), distinto en cada intento.
  */
 export function buildVocabPractice(unit: Unit, attempt = 0, size = 6): UnitQuestion[] {
   const seed = `${unit.id}-vocab-${attempt}`;
   const bank = unitQuestionBank(unit);
-  const meaning = bank.filter((q) => /^(¿Qué significa|Which word matches)/.test(q.q));
-  const cloze = bank.filter((q) => /^(Completa:|Complete:)/.test(q.q));
-  const context = bank.filter((q) => /^(En “|In “)/.test(q.q));
-  const recall = bank.filter((q) => /^(¿Cómo se dice|¿Qué frase usa|Which sentence uses)/.test(q.q));
+  const meaning = bank.filter((q) => q.kind !== 'blocks' && /^(¿Qué significa|Which word matches)/.test(q.q));
+  const cloze = bank.filter((q) => q.kind !== 'blocks' && /^(Completa:|Complete:)/.test(q.q));
+  const context = bank.filter((q) => q.kind !== 'blocks' && /^(En “|In “)/.test(q.q));
+  const recall = bank.filter((q) => q.kind !== 'blocks' && /^¿Cómo se dice/.test(q.q));
+  const blocks = bank.filter((q) => q.kind === 'blocks' && !/^(Gramática|Grammar) ·/.test(q.q));
 
   const picked: UnitQuestion[] = [];
   const seen = new Set<string>();
@@ -277,29 +329,45 @@ export function buildVocabPractice(unit: Unit, attempt = 0, size = 6): UnitQuest
   };
 
   addFrom(cloze, 2, 'c');
-  addFrom(meaning, 2, 'm');
-  addFrom(recall, 1, 'r');
+  addFrom(meaning, 1, 'm');
   addFrom(context, 1, 'ctx');
-  addFrom([...cloze, ...meaning, ...recall, ...context], size - picked.length, 'fill');
+  addFrom(recall, 1, 'r');
+  addFrom(blocks, 1, 'blk');
+  addFrom([...cloze, ...meaning, ...context, ...recall], size - picked.length, 'fill');
   return seededShuffle(picked, `${seed}-out`).slice(0, size);
 }
 
 /**
- * Práctica variada de gramática (mezcla ejercicios y opciones en cada intento, hasta 6).
+ * Práctica variada de gramática: mezcla huecos gramaticales + 1 reto de ordenar bloques
+ * con los ejemplos de la regla, rotando preguntas y opciones en cada intento.
  */
 export function buildGrammarPractice(unit: Unit, attempt = 0, size = 6): UnitQuestion[] {
   const seed = `${unit.id}-grammar-${attempt}`;
   const spanish = SPANISH_SUPPORT.includes(unit.level);
-  const items = unit.grammar.practice.map((g, i) => {
+  const mcItems = unit.grammar.practice.map((g, i) => {
     const lead = g.q.includes('___') ? (spanish ? 'Completa: ' : 'Complete: ') : '';
     return mc(`${lead}${g.q}`, g.a, g.opts, `${seed}-${i}`, g.why);
   });
-  return seededShuffle(items, seed).slice(0, Math.min(size, items.length));
+  const blockItems = unit.grammar.examples
+    .map((ex, gi) => {
+      const clean = ex.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s*→.*$/, '').trim();
+      return makeBlockQuestion(
+        spanish ? 'Ordena los bloques para armar la oración:' : 'Put the blocks in order:',
+        clean,
+        `${seed}-gb-${gi}`,
+        unit.grammar.explain[0]
+      );
+    })
+    .filter((x): x is UnitQuestion => x !== null);
+
+  const pickBlocks = seededShuffle(blockItems, `${seed}-b`).slice(0, 1);
+  const pickMc = seededShuffle(mcItems, `${seed}-m`).slice(0, Math.min(size - pickBlocks.length, mcItems.length));
+  return seededShuffle([...pickMc, ...pickBlocks], `${seed}-mix`);
 }
 
 /**
  * Práctica ampliada de una situación comunicativa: une las preguntas de la lección
- * con retos dinámicos sobre sus expresiones clave.
+ * con retos dinámicos sobre sus expresiones clave y 1 reto de bloques del diálogo.
  */
 export function buildLessonPractice(unit: Unit, lessonIndex: number, attempt = 0): UnitQuestion[] {
   const lessons = unit.lessons ?? [];
@@ -328,21 +396,34 @@ export function buildLessonPractice(unit: Unit, lessonIndex: number, attempt = 0
     }
   });
 
-  const extra = seededShuffle(dynamic, `${seed}-pick`).slice(0, 2);
-  return seededShuffle([...lesson.practice, ...extra], `${seed}-mix`);
+  const blockPool = lesson.phrases
+    .map((ph, pi) =>
+      makeBlockQuestion(
+        spanish ? `Construye la expresión para "${ph.es}":` : `Build the expression for "${ph.es}":`,
+        ph.en,
+        `${seed}-lb-${pi}`,
+        ph.note
+      )
+    )
+    .filter((x): x is UnitQuestion => x !== null);
+
+  const extra = seededShuffle(dynamic, `${seed}-pick`).slice(0, 1);
+  const oneBlock = seededShuffle(blockPool, `${seed}-blk`).slice(0, 1);
+  return seededShuffle([...lesson.practice, ...extra, ...oneBlock], `${seed}-mix`);
 }
 
 /**
  * Quiz final equilibrado: 10 preguntas variadas entre gramática, huecos en contexto,
- * situaciones comunicativas, vocabulario y uso en oración, distinto en cada intento.
+ * situaciones comunicativas, comprensión en oración y armar oraciones con bloques.
  */
 export function buildUnitQuiz(unit: Unit, attempt = 0, size = 10): UnitQuestion[] {
   const seed = `${unit.id}-quiz-${attempt}`;
   const bank = unitQuestionBank(unit);
-  const grammar = bank.filter((q) => /^(Gramática|Grammar) ·/.test(q.q));
-  const situations = bank.filter((q) => /^(Función|Function|Situación|Expression) ·/.test(q.q));
-  const cloze = bank.filter((q) => /^(Completa:|Complete:)/.test(q.q));
-  const other = bank.filter((q) => !grammar.includes(q) && !situations.includes(q) && !cloze.includes(q));
+  const grammar = bank.filter((q) => q.kind !== 'blocks' && /^(Gramática|Grammar) ·/.test(q.q));
+  const situations = bank.filter((q) => q.kind !== 'blocks' && /^(Función|Function|Situación|Expression) ·/.test(q.q));
+  const cloze = bank.filter((q) => q.kind !== 'blocks' && /^(Completa:|Complete:)/.test(q.q));
+  const blocks = bank.filter((q) => q.kind === 'blocks');
+  const other = bank.filter((q) => q.kind !== 'blocks' && !grammar.includes(q) && !situations.includes(q) && !cloze.includes(q));
 
   const picked: UnitQuestion[] = [];
   const seen = new Set<string>();
@@ -356,11 +437,11 @@ export function buildUnitQuiz(unit: Unit, attempt = 0, size = 10): UnitQuestion[
     }
   };
 
-  // Rota el bloque de gramática según el intento para no repetir siempre las mismas 4
   const freshGrammar = grammar.length > 4 && attempt % 2 === 0 ? grammar.slice(4) : grammar;
   addFrom(freshGrammar.length >= 3 ? freshGrammar : grammar, 3, 'gr');
   addFrom(cloze, 2, 'cl');
   addFrom(situations, 2, 'sit');
+  addFrom(blocks, 1, 'blk');
   addFrom(other, size - picked.length, 'voc');
   addFrom(bank, size - picked.length, 'fill');
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
 import { AiThinking } from '../components/AiThinking';
@@ -14,8 +14,10 @@ import { useGame } from '../context/GameContext';
 import { FeedbackView } from '../components/FeedbackView';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ProgressBar, ScreenHeader, ui } from '../components/ui';
 import { getCoachFeedback } from '../services/coach';
-import { sayEnglish } from '../services/neuralTts';
-import { COLORS } from '../theme/colors';
+import { sayEnglish, stopAllAudio } from '../services/neuralTts';
+import { COLORS, THEME } from '../theme/colors';
+
+const MAX_WRITING_ATTEMPTS = 3;
 
 export function WritingScreen({
   promptId,
@@ -47,15 +49,33 @@ export function WritingScreen({
       WRITING_PROMPTS[0]!;
   const [prompt, setPrompt] = useState<WritingPrompt>(initial);
   const [text, setText] = useState('');
+  const [pasteBlocked, setPasteBlocked] = useState(false);
   const [feedback, setFeedback] = useState<CoachFeedback | null>(null);
   const [loading, setLoading] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [bestScore, setBestScore] = useState<number | null>(null);
+
+  useEffect(() => () => stopAllAudio(), []);
 
   const words = countWords(text);
+  const minRequired = Math.max(12, Math.round(prompt.minWords * 0.55));
   const usedTargets = findTargetWordsUsed(text, prompt.targetWords);
+  const canSubmitMore = attempt < MAX_WRITING_ATTEMPTS;
+
+  // Anti-trampa: bloquea pegar bloques largos copiados de traductores o IA.
+  const handleChangeText = (next: string) => {
+    const added = next.length - text.length;
+    if (added > 22) {
+      setPasteBlocked(true);
+      return;
+    }
+    if (pasteBlocked) setPasteBlocked(false);
+    setText(next);
+  };
 
   const submit = async () => {
-    if (loading || !text.trim()) return;
+    if (loading || !text.trim() || !canSubmitMore) return;
+    stopAllAudio();
     setLoading(true);
     let fb: CoachFeedback;
     try {
@@ -71,9 +91,11 @@ export function WritingScreen({
       setLoading(false);
       return;
     }
+    const top = bestScore === null ? fb.overallScore : Math.max(bestScore, fb.overallScore);
+    setBestScore(top);
     setFeedback(fb);
     setLoading(false);
-    if (attempt === 0) completeActivity({ kind: 'writing', title: prompt.title, score: fb.overallScore, refId: prompt.id });
+    completeActivity({ kind: 'writing', title: prompt.title, score: top, refId: prompt.id });
     setAttempt((a) => a + 1);
   };
 
@@ -84,7 +106,14 @@ export function WritingScreen({
       )}
 
       <Card tone="amber">
-        <Eyebrow color={COLORS.amber} icon="document-text">Consigna</Eyebrow>
+        <View style={ui.rowBetween}>
+          <Eyebrow color={COLORS.amber} icon="document-text">Consigna</Eyebrow>
+          <Badge
+            label={bestScore !== null ? `Mejor: ${bestScore}% · ${attempt}/${MAX_WRITING_ATTEMPTS}` : `${attempt}/${MAX_WRITING_ATTEMPTS} intentos`}
+            color={bestScore !== null ? THEME.green : COLORS.amber}
+            bg="#FFFFFF"
+          />
+        </View>
         <Body style={{ fontWeight: '800' }}>{prompt.promptEn}</Body>
         <Muted>{prompt.instructionsEs}</Muted>
         <View style={ui.rowWrap}>
@@ -92,17 +121,16 @@ export function WritingScreen({
             <Badge key={c} label={`☐ ${c}`} color={COLORS.inkSecondary} bg="#FFFFFF" />
           ))}
         </View>
-        <Text style={styles.label}>Vocabulario sugerido</Text>
+        <Text style={styles.label}>Vocabulario sugerido (escríbelo tú en tu texto)</Text>
         <View style={ui.rowWrap}>
           {prompt.targetWords.map((w) => {
             const used = usedTargets.includes(w);
             return (
-              <Chip
+              <Badge
                 key={w}
-                label={`${used ? '✓ ' : '+ '}${w}`}
-                active={used}
-                color={COLORS.emerald}
-                onPress={used ? undefined : () => setText((t) => `${t}${t && !t.endsWith(' ') ? ' ' : ''}${w} `)}
+                label={`${used ? '✓ ' : ''}${w}`}
+                color={used ? COLORS.emerald : THEME.violet}
+                bg={used ? '#EAF8EF' : '#FFFFFF'}
               />
             );
           })}
@@ -112,58 +140,80 @@ export function WritingScreen({
       <Card>
         <TextInput
           value={text}
-          onChangeText={setText}
+          onChangeText={handleChangeText}
+          editable={canSubmitMore && !loading}
           multiline
-          placeholder="Start writing in English…"
+          placeholder="Escribe tu respuesta en inglés con tus propias palabras…"
           placeholderTextColor={COLORS.inkMuted}
-          style={[ui.input, { minHeight: 180 }]}
+          style={[ui.input, { minHeight: 170 }]}
           autoCorrect={false}
           spellCheck={false}
+          contextMenuHidden
         />
+        {pasteBlocked ? (
+          <Text style={styles.pasteWarn}>
+            Pegar textos largos está desactivado: escribe con tus propias palabras para practicar de verdad.
+          </Text>
+        ) : null}
         <View style={ui.rowBetween}>
           <Muted>
-            {words} / {prompt.minWords} palabras
+            {words} / {prompt.minWords} palabras (mín. {minRequired})
           </Muted>
-          <Muted>{usedTargets.length}/{prompt.targetWords.length} palabras objetivo</Muted>
+          <Muted>{usedTargets.length}/{prompt.targetWords.length} objetivo</Muted>
         </View>
-        <ProgressBar value={words / prompt.minWords} color={words >= prompt.minWords ? COLORS.emerald : COLORS.amber} />
-        <Button
-          label={loading ? 'Corrigiendo…' : feedback ? 'Volver a corregir' : 'Corregir mi texto'}
-          icon="sparkles"
-          onPress={submit}
-          disabled={loading || words < 5}
-        />
+        <ProgressBar value={words / prompt.minWords} color={words >= minRequired ? COLORS.emerald : COLORS.amber} />
+        {canSubmitMore ? (
+          <Button
+            label={loading ? 'Corrigiendo…' : feedback ? `Volver a corregir (${MAX_WRITING_ATTEMPTS - attempt} rest.)` : 'Corregir mi texto'}
+            icon="sparkles"
+            onPress={submit}
+            disabled={loading || words < minRequired}
+          />
+        ) : (
+          <Badge
+            label={`Completaste tus ${MAX_WRITING_ATTEMPTS} envíos · Mejor puntaje guardado: ${bestScore ?? 0}%`}
+            color={THEME.green}
+            bg="#EAF8EF"
+            icon="trophy"
+          />
+        )}
         {loading ? <AiThinking /> : null}
-        {words > 0 && words < 5 ? <Muted>Escribe al menos 5 palabras para recibir correcciones.</Muted> : null}
+        {words > 0 && words < minRequired ? (
+          <Muted>Escribe al menos {minRequired} palabras para recibir correcciones.</Muted>
+        ) : null}
       </Card>
 
       {feedback ? (
         <>
           <FeedbackView feedback={feedback} onSpeak={(t) => sayEnglish(t, locale)} />
           <View style={ui.row}>
-            <Button
-              label="Reescribir con correcciones"
-              variant="secondary"
-              icon="pencil"
-              onPress={() => {
-                setText(feedback.correctedText);
-                setFeedback(null);
-              }}
-              style={{ flex: 1 }}
-            />
-            {embedded ? null : <Button
-              label="Otra consigna"
-              icon="shuffle"
-              onPress={() => {
-                const sameLevel = WRITING_PROMPTS.filter((p) => p.id !== prompt.id && p.level === prompt.level);
-                const pool = sameLevel.length ? sameLevel : WRITING_PROMPTS.filter((p) => p.id !== prompt.id);
-                setPrompt(pool[Math.floor(Math.random() * pool.length)]!);
-                setText('');
-                setFeedback(null);
-                setAttempt(0);
-              }}
-              style={{ flex: 1 }}
-            />}
+            {canSubmitMore ? (
+              <Button
+                label="Editar mi texto"
+                variant="secondary"
+                icon="pencil"
+                onPress={() => setFeedback(null)}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+            {embedded ? null : (
+              <Button
+                label="Otra consigna"
+                icon="shuffle"
+                onPress={() => {
+                  stopAllAudio();
+                  const sameLevel = WRITING_PROMPTS.filter((p) => p.id !== prompt.id && p.level === prompt.level);
+                  const pool = sameLevel.length ? sameLevel : WRITING_PROMPTS.filter((p) => p.id !== prompt.id);
+                  setPrompt(pool[Math.floor(Math.random() * pool.length)]!);
+                  setText('');
+                  setPasteBlocked(false);
+                  setFeedback(null);
+                  setAttempt(0);
+                  setBestScore(null);
+                }}
+                style={{ flex: 1 }}
+              />
+            )}
           </View>
         </>
       ) : null}
@@ -173,4 +223,5 @@ export function WritingScreen({
 
 const styles = StyleSheet.create({
   label: { fontSize: 11, fontWeight: '800', color: COLORS.inkMuted, textTransform: 'uppercase' },
+  pasteWarn: { fontSize: 12.5, fontWeight: '700', color: THEME.red, lineHeight: 18 },
 });

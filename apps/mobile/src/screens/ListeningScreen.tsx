@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
 import {
@@ -13,7 +13,8 @@ import { useGame } from '../context/GameContext';
 import { AlignmentView } from '../components/FeedbackView';
 import { MultipleChoice } from '../components/MultipleChoice';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ScreenHeader, ui } from '../components/ui';
-import { speakSequence, stopSpeaking } from '../services/speech';
+import { stopAllAudio } from '../services/neuralTts';
+import { speakSequence } from '../services/speech';
 import { COLORS } from '../theme/colors';
 
 export function ListeningScreen({ trackId, embedded = false }: { trackId?: string; embedded?: boolean }) {
@@ -37,6 +38,8 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
   const [dictText, setDictText] = useState('');
   const [dictResults, setDictResults] = useState<AlignmentResult[]>([]);
   const [finished, setFinished] = useState(false);
+
+  useEffect(() => () => stopAllAudio(), []);
 
   const playsLeft = profile.maxPlays === null ? null : Math.max(0, profile.maxPlays - plays);
   const play = () => {
@@ -69,7 +72,7 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
   };
 
   const switchTrack = (t: ListeningTrack) => {
-    stopSpeaking();
+    stopAllAudio();
     setTrack(t);
     setPlays(0);
     setSlow(false);
@@ -112,7 +115,7 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
             disabled={!playing && playsLeft === 0}
             onPress={() => {
               if (playing) {
-                stopSpeaking();
+                stopAllAudio();
                 setPlaying(false);
               } else play();
             }}
@@ -149,22 +152,28 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
 
       <Card>
         <Eyebrow icon="help-circle">Comprensión</Eyebrow>
-        {track.questions.map((q, i) => (
-          <MultipleChoice
-            key={`${track.id}-${i}`}
-            index={i}
-            question={q}
-            picked={answers[i]}
-            onPick={(opt) => setAnswers((a) => ({ ...a, [i]: opt }))}
-          />
-        ))}
-        {allAnswered ? (
-          <Badge
-            label={`${correct}/${track.questions.length} correctas`}
-            color={correct === track.questions.length ? COLORS.emerald : COLORS.accentBlue}
-            bg={correct === track.questions.length ? COLORS.emeraldSoftBg : COLORS.accentSoftBg}
-          />
-        ) : null}
+        {plays === 0 ? (
+          <Muted>Reproduce el audio al menos una vez arriba para desbloquear las preguntas de comprensión.</Muted>
+        ) : (
+          <>
+            {track.questions.map((q, i) => (
+              <MultipleChoice
+                key={`${track.id}-${i}`}
+                index={i}
+                question={q}
+                picked={answers[i]}
+                onPick={(opt) => setAnswers((a) => ({ ...a, [i]: opt }))}
+              />
+            ))}
+            {allAnswered ? (
+              <Badge
+                label={`${correct}/${track.questions.length} correctas`}
+                color={correct === track.questions.length ? COLORS.emerald : COLORS.accentBlue}
+                bg={correct === track.questions.length ? COLORS.emeraldSoftBg : COLORS.accentSoftBg}
+              />
+            ) : null}
+          </>
+        )}
       </Card>
 
       <Card>
@@ -178,12 +187,16 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
             </View>
             <TextInput
               value={dictText}
-              onChangeText={setDictText}
+              onChangeText={(next) => {
+                if (next.length - dictText.length > 18) return;
+                setDictText(next);
+              }}
               placeholder="Type what you hear…"
               placeholderTextColor={COLORS.inkMuted}
               style={[ui.input, { minHeight: 60 }]}
               autoCapitalize="none"
               autoCorrect={false}
+              contextMenuHidden
             />
             {dictResults[dictIdx] ? (
               <>
@@ -219,10 +232,10 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
 
       {!finished ? (
         <Button
-          label="Terminar y guardar progreso"
+          label={plays === 0 ? 'Escucha primero el audio' : 'Terminar y guardar progreso'}
           variant="success"
           icon="flag"
-          disabled={!allAnswered}
+          disabled={!allAnswered || plays === 0}
           onPress={finish}
         />
       ) : embedded ? (

@@ -65,7 +65,7 @@ function Speaker({ text }: { text: string }) {
   );
 }
 
-/** Pregunta de opción múltiple con explicación al responder. */
+/** Pregunta de opción múltiple o de construir la oración con bloques (en Quiz Final de isla). */
 function Question({
   q,
   index,
@@ -77,7 +77,92 @@ function Question({
   picked: number | undefined;
   onPick: (i: number) => void;
 }) {
+  const { locale } = useAppState();
+  const isBlocks = q.kind === 'blocks' && Boolean(q.blocks?.length);
+  const [placed, setPlaced] = useState<number[]>([]);
   const answered = picked !== undefined;
+
+  if (isBlocks && q.blocks) {
+    const right = picked === q.a;
+    const check = () => {
+      const built = placed.map((i) => q.opts[i] ?? '').join(' ').trim();
+      const expected = q.blocks!.join(' ').trim();
+      const ok = built.toLowerCase() === expected.toLowerCase();
+      if (q.speak) sayEnglish(q.speak, locale);
+      onPick(ok ? q.a : -1);
+    };
+    return (
+      <View style={{ gap: 10 }}>
+        <Text style={styles.q}>
+          {index !== undefined ? <Text style={{ color: THEME.ink3 }}>{index + 1}  </Text> : null}
+          {q.q}
+        </Text>
+        <View
+          style={[
+            styles.blockTray,
+            answered && (right ? { borderColor: THEME.green, backgroundColor: '#EDFBF3' } : { borderColor: THEME.red, backgroundColor: '#FFF3F5' }),
+          ]}
+        >
+          {placed.length === 0 ? (
+            <Muted style={{ textAlign: 'center' }}>Toca los bloques en orden para armar la oración…</Muted>
+          ) : (
+            <View style={ui.rowWrap}>
+              {placed.map((optIdx) => (
+                <PressableScale
+                  key={`qp-${optIdx}`}
+                  disabled={answered}
+                  hapticKind="light"
+                  onPress={() => setPlaced((prev) => prev.filter((x) => x !== optIdx))}
+                  style={[
+                    styles.blockChipPlaced,
+                    answered && { backgroundColor: right ? THEME.green : THEME.red },
+                  ]}
+                >
+                  <Text style={styles.blockChipPlacedText}>{q.opts[optIdx]}</Text>
+                </PressableScale>
+              ))}
+            </View>
+          )}
+        </View>
+        <View style={ui.rowWrap}>
+          {q.opts.map((tok, optIdx) => {
+            const used = placed.includes(optIdx);
+            return (
+              <PressableScale
+                key={`qb-${optIdx}`}
+                disabled={used || answered}
+                hapticKind="light"
+                onPress={() => setPlaced((prev) => [...prev, optIdx])}
+                style={[styles.blockChipBank, used && { backgroundColor: '#F0EEF6', borderColor: '#EAE7F2' }]}
+              >
+                <Text style={[styles.blockChipBankText, used && { opacity: 0 }]}>{tok}</Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+        {!answered ? (
+          <View style={ui.row}>
+            <Button label="Limpiar" small variant="secondary" disabled={placed.length === 0} onPress={() => setPlaced([])} />
+            <View style={{ flex: 1 }}>
+              <Button label="Comprobar" icon="checkmark-circle" disabled={placed.length < q.blocks.length} onPress={check} />
+            </View>
+          </View>
+        ) : !right ? (
+          <View style={styles.blockCorrectBox}>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: THEME.green }}>Orden correcto:</Text>
+            <Text style={{ fontSize: 14.5, fontWeight: '700', color: THEME.ink }}>{q.blocks.join(' ')}</Text>
+          </View>
+        ) : null}
+        {answered && q.why ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <FlatIcon name="bulb" size={15} color={THEME.goldBright} />
+            <Muted style={{ flex: 1 }}>{q.why}</Muted>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
   return (
     <View style={{ gap: 8 }}>
       <Text style={styles.q}>
@@ -145,6 +230,10 @@ function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; don
             title="Repaso de vocabulario"
             items={check}
             onComplete={() => setQuizDone(true)}
+            onRetryFresh={() => {
+              stopAllAudio();
+              setAttempt((a) => a + 1);
+            }}
           />
           {quizDone ? (
             <View style={{ alignItems: 'center' }}>
@@ -326,6 +415,10 @@ function GrammarStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; d
             items={items}
             compactOptions
             onComplete={() => setFinished(true)}
+            onRetryFresh={() => {
+              stopAllAudio();
+              setAttempt((a) => a + 1);
+            }}
           />
           {finished ? (
             <View style={{ alignItems: 'center' }}>
@@ -1410,5 +1503,53 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     padding: 20,
     gap: 14,
+  },
+  blockTray: {
+    minHeight: 54,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: THEME.border,
+    backgroundColor: '#FAF9FE',
+    padding: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    alignItems: 'center',
+  },
+  blockChipPlaced: {
+    paddingVertical: 8,
+    paddingHorizontal: 13,
+    borderRadius: 12,
+    backgroundColor: '#6D4AFF',
+  },
+  blockChipPlacedText: {
+    fontFamily: FONTS.bold,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  blockChipBank: {
+    paddingVertical: 8,
+    paddingHorizontal: 13,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: THEME.border,
+  },
+  blockChipBankText: {
+    fontFamily: FONTS.bold,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
+  blockCorrectBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F3EEFF',
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
   },
 });

@@ -24,12 +24,13 @@ export function LoginStep({
   onBack: () => void;
   onCreateNew: () => void;
 }) {
-  const { accounts, loginWithAccount, loginWithCredentials } = useGame();
+  const { accounts, loginWithAccount, loginWithCloud } = useGame();
   const [selectedAccount, setSelectedAccount] = useState<PlayerAccount | null>(accounts[0] ?? null);
   const [showManualLogin, setShowManualLogin] = useState(accounts.length === 0);
   const [loginInput, setLoginInput] = useState('');
   const [loginPin, setLoginPin] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [happy, setHappy] = useState(false);
 
   const handleQuickAccountSelect = (acc: PlayerAccount) => {
@@ -44,17 +45,21 @@ export function LoginStep({
     }
   };
 
-  const handleManualLogin = () => {
+  const handleManualLogin = async () => {
+    if (busy) return;
     setLoginError(null);
-    if (selectedAccount && (!loginInput.trim() || loginInput === selectedAccount.handle)) {
-      const res = loginWithAccount(selectedAccount.id, loginPin);
+    setBusy(true);
+    try {
+      const identifier =
+        selectedAccount && (!loginInput.trim() || loginInput === selectedAccount.handle)
+          ? selectedAccount.handle
+          : loginInput;
+      const res = await loginWithCloud(identifier, loginPin);
       if (!res.ok) setLoginError(res.error ?? 'No se pudo iniciar sesión.');
       else haptic('success');
-      return;
+    } finally {
+      setBusy(false);
     }
-    const res = loginWithCredentials(loginInput, loginPin);
-    if (!res.ok) setLoginError(res.error ?? 'No se pudo iniciar sesión.');
-    else haptic('success');
   };
 
   const previewAcc = selectedAccount ?? accounts[0] ?? null;
@@ -98,7 +103,7 @@ export function LoginStep({
             />
           </View>
           <Text style={local.title}>Elige tu perfil</Text>
-          <Text style={local.sub}>Toca tu cuenta para retomar tu racha y tu progreso.</Text>
+          <Text style={local.sub}>Inicia sesión con tu @usuario y PIN desde cualquier celular o computador.</Text>
         </Reveal>
 
         {accounts.length > 0 ? (
@@ -151,7 +156,12 @@ export function LoginStep({
                   style={styles.pillInput}
                 />
                 {loginError ? <Text style={styles.errorText}>{loginError}</Text> : null}
-                <Button label={`Entrar como ${selectedAccount.playerName}`} icon="arrow-right" onPress={handleManualLogin} />
+                <Button
+                  label={busy ? 'Sincronizando…' : `Entrar como ${selectedAccount.playerName}`}
+                  icon="arrow-right"
+                  disabled={busy}
+                  onPress={handleManualLogin}
+                />
               </View>
             ) : null}
           </Reveal>
@@ -176,16 +186,23 @@ export function LoginStep({
               <TextInput
                 value={loginPin}
                 onChangeText={(t) => {
-                  setLoginPin(t);
+                  setLoginPin(t.replace(/\D/g, '').slice(0, 8));
                   setLoginError(null);
                 }}
-                placeholder="PIN (opcional)"
+                placeholder="PIN de 4 dígitos"
                 placeholderTextColor={THEME.ink3}
                 secureTextEntry
+                keyboardType="number-pad"
+                maxLength={8}
                 style={styles.pillInput}
               />
               {loginError ? <Text style={styles.errorText}>{loginError}</Text> : null}
-              <Button label="Entrar a mi cuenta" icon="arrow-right" onPress={handleManualLogin} />
+              <Button
+                label={busy ? 'Buscando tu cuenta…' : 'Entrar a mi cuenta'}
+                icon="arrow-right"
+                disabled={busy}
+                onPress={handleManualLogin}
+              />
             </View>
           )}
           <Button label="Crear nuevo perfil" icon="sparkle" variant="ghost" onPress={onCreateNew} />

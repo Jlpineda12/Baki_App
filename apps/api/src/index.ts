@@ -53,6 +53,12 @@ import {
 import { phraseArenaTurnWithAi } from './services/arenaAgent.js';
 import { attachSpeechStream, speechStreamEnabled } from './speechStream.js';
 import { findMission, parseHistory, roleplayTurn } from './services/roleplay.js';
+import {
+  cloudAccountBackend,
+  loginCloudAccount,
+  registerCloudAccount,
+  syncCloudAccount,
+} from './services/accountStore.js';
 
 const PORT = Number(process.env.PORT ?? 4000);
 
@@ -254,6 +260,7 @@ async function tryServePwa(req: IncomingMessage, res: ServerResponse, pathname: 
 }
 
 const schoolVerifyLimiter = new RateLimiter(10);
+const accountLimiter = new RateLimiter(30);
 
 const server = createServer(async (req, res) => {
   try {
@@ -278,6 +285,7 @@ const server = createServer(async (req, res) => {
         status: 'ok',
         service: 'baki-api',
         version: '1.0.0',
+        accountBackend: cloudAccountBackend(),
         dailyAiUsed: budget.used,
         dailyAiBudget: DAILY_AI_BUDGET,
         timestamp: new Date().toISOString(),
@@ -333,6 +341,55 @@ const server = createServer(async (req, res) => {
     if (!limiter.allow(`${AI_ROUTES.has(url.pathname) ? 'ai' : 'all'}:${clientIp(req)}`)) {
       res.setHeader('Retry-After', '60');
       sendJson(res, 429, { error: 'too_many_requests' });
+      return;
+    }
+
+    // 1C. Sincronización de cuentas entre dispositivos (celular <-> computador)
+    if (req.method === 'POST' && url.pathname === '/api/accounts/register') {
+      if (!accountLimiter.allow(`acc:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await registerCloudAccount(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, backend: out.backend, ...out.data });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/accounts/login') {
+      if (!accountLimiter.allow(`acc:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await loginCloudAccount(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, backend: out.backend, ...out.data });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/accounts/sync') {
+      if (!accountLimiter.allow(`acc:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await syncCloudAccount(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, backend: out.backend, ...out.data });
       return;
     }
 

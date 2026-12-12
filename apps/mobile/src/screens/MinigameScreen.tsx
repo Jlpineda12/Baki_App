@@ -19,7 +19,7 @@ import { OptionButton } from '../components/MultipleChoice';
 import { AnimatedBar, haptic, PressableScale, Reveal, usePop, useShake } from '../components/motion';
 import { Button } from '../components/ui';
 import { displayPetName } from '../game/pet';
-import { sayEnglish } from '../services/neuralTts';
+import { sayEnglish, stopAllAudio } from '../services/neuralTts';
 import { FONTS, PASTEL, RADIUS, THEME, TYPE } from '../theme/colors';
 
 /**
@@ -176,18 +176,36 @@ interface Round {
   words?: string[];
 }
 
+/** Historial de sesión para evitar repetir preguntas en minijuegos y Spanglish. */
+const recentMinigameKeys = new Set<string>();
+
+function pickFresh<T>(pool: T[], keyOf: (item: T) => string, count: number): T[] {
+  const unseen = shuffle(pool.filter((it) => !recentMinigameKeys.has(keyOf(it))));
+  const seen = shuffle(pool.filter((it) => recentMinigameKeys.has(keyOf(it))));
+  const chosen = [...unseen, ...seen].slice(0, count);
+  if (recentMinigameKeys.size > 160) recentMinigameKeys.clear();
+  chosen.forEach((it) => recentMinigameKeys.add(keyOf(it)));
+  return chosen;
+}
+
 function buildRounds(gameId: GameId, level: PracticeLevel, lang: UiLanguage): Round[] {
   if (gameId === 'error-hunt') {
-    return shuffle(ERROR_HUNT_ITEMS)
-      .slice(0, 6)
-      .map((it) => ({
-        prompt: it.sentence,
-        words: it.sentence.split(' '),
-        wrongIndex: it.wrongIndex,
-        options: [],
-        answer: it.correction,
-        explanation: lang === 'en' ? it.explanationEn ?? it.explanationEs : it.explanationEs,
-      }));
+    // Prioriza errores del nivel del estudiante (y niveles vecinos) sin repetir los recién jugados
+    const order: PracticeLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    const lvlIdx = order.indexOf(level);
+    const matching = ERROR_HUNT_ITEMS.filter((it) => {
+      if (!it.level) return true;
+      return Math.abs(order.indexOf(it.level) - lvlIdx) <= 1;
+    });
+    const source = matching.length >= 6 ? matching : ERROR_HUNT_ITEMS;
+    return pickFresh(source, (it) => `eh:${it.sentence}`, 6).map((it) => ({
+      prompt: it.sentence,
+      words: it.sentence.split(' '),
+      wrongIndex: it.wrongIndex,
+      options: [],
+      answer: it.correction,
+      explanation: lang === 'en' ? it.explanationEn ?? it.explanationEs : it.explanationEs,
+    }));
   }
   if (gameId === 'event-rush') {
     const words = currentEvent().event.words;
@@ -203,21 +221,20 @@ function buildRounds(gameId: GameId, level: PracticeLevel, lang: UiLanguage): Ro
     });
   }
   const levelItems = getItemsForLevel(level);
-  const pool = shuffle(levelItems);
   if (gameId === 'word-rush') {
     if (lang === 'en') {
-      return pool.slice(0, 8).map((item) => {
+      return pickFresh(levelItems, (d) => `wr:${d.id}`, 8).map((item) => {
         const others = shuffle(levelItems.filter((d) => d.id !== item.id && d.term !== item.term))
           .slice(0, 3)
           .map((d) => d.term);
         return { prompt: shortDefinition(item), options: shuffle([item.term, ...others]), answer: item.term };
       });
     }
-    const withGloss = pool.filter((d) => {
+    const withGloss = levelItems.filter((d) => {
       const g = shortSpanish(d);
       return g.length > 0 && g.length <= 45;
     });
-    return withGloss.slice(0, 8).map((item) => {
+    return pickFresh(withGloss, (d) => `wr:${d.id}`, 8).map((item) => {
       const answer = shortSpanish(item);
       const others = shuffle(withGloss.filter((d) => d.id !== item.id && shortSpanish(d) !== answer))
         .slice(0, 3)
@@ -226,11 +243,18 @@ function buildRounds(gameId: GameId, level: PracticeLevel, lang: UiLanguage): Ro
     });
   }
   if (gameId === 'sharp-ear') {
-    return pool.slice(0, 8).map((item) => {
-      const others = shuffle(levelItems.filter((d) => d.id !== item.id && d.category === item.category && d.term !== item.term))
-        .slice(0, 3)
-        .map((d) => d.term);
-      while (others.length < 3) others.push(shuffle(levelItems.filter((d) => d.term !== item.term))[0]!.term);
+    return pickFresh(levelItems, (d) => `se:${d.id}`, 8).map((item) => {
+      const sameCat = shuffle(levelItems.filter((d) => d.id !== item.id && d.category === item.category && d.term !== item.term));
+      const fallback = shuffle(levelItems.filter((d) => d.id !== item.id && d.term !== item.term));
+      const seen = new Set<string>([item.term]);
+      const others: string[] = [];
+      for (const cand of [...sameCat, ...fallback]) {
+        if (!seen.has(cand.term)) {
+          seen.add(cand.term);
+          others.push(cand.term);
+          if (others.length >= 3) break;
+        }
+      }
       return {
         prompt: lang === 'en' ? 'Listen and choose' : 'Escucha y elige',
         speak: item.term,
@@ -239,19 +263,32 @@ function buildRounds(gameId: GameId, level: PracticeLevel, lang: UiLanguage): Ro
       };
     });
   }
-  return pool
+  // Arma la Frase: soporta frases cortas y medianas agrupadas en 4–7 bloques limpios (nunca sale ya ordenada)
+  const candidates = levelItems
     .map((item) => item.examples[0]!)
-    .filter((s) => s && s.split(/\s+/).length <= 9)
-    .slice(0, 5)
-    .map((sentence) => {
-      const words = sentence.replace(/[“”"]/g, '').split(/\s+/);
-      return {
-        prompt: lang === 'en' ? 'Put the words in order' : 'Ordena la frase',
-        options: [],
-        answer: words.join(' '),
-        words: shuffle(words),
-      };
-    });
+    .filter((s) => Boolean(s) && s.split(/\s+/).length >= 4 && s.split(/\s+/).length <= 14);
+  return pickFresh(candidates, (s) => `sb:${s}`, 6).map((sentence) => {
+    const rawWords = sentence.replace(/[“”"]/g, '').trim().split(/\s+/);
+    const chunks: string[] = [];
+    if (rawWords.length <= 7) {
+      chunks.push(...rawWords);
+    } else {
+      const step = Math.ceil(rawWords.length / 6);
+      for (let k = 0; k < rawWords.length; k += step) {
+        chunks.push(rawWords.slice(k, k + step).join(' '));
+      }
+    }
+    let mixed = shuffle(chunks);
+    if (mixed.length > 1 && mixed.every((w, i) => w === chunks[i])) {
+      mixed = [...mixed.slice(1), mixed[0]!];
+    }
+    return {
+      prompt: lang === 'en' ? 'Put the blocks in order' : 'Ordena los bloques',
+      options: [],
+      answer: chunks.join(' '),
+      words: mixed,
+    };
+  });
 }
 
 function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) {
@@ -292,8 +329,11 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
   }, [timeLeft, gameId, result]);
 
   useEffect(() => {
+    stopAllAudio();
     if (round?.speak) sayEnglish(round.speak, locale);
   }, [round, locale]);
+
+  useEffect(() => () => stopAllAudio(), []);
 
   const advance = (wasRight: boolean) => {
     const nextCorrect = correct + (wasRight ? 1 : 0);
