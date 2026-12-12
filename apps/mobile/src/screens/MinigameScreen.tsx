@@ -216,8 +216,11 @@ function buildRounds(gameId: GameId, level: PracticeLevel, lang: UiLanguage): Ro
       });
     }
     return shuffle(words).map((w) => {
-      const others = shuffle(words.filter((o) => o.id !== w.id)).slice(0, 3).map((o) => o.meaningEs);
-      return { prompt: w.term, options: shuffle([w.meaningEs, ...others]), answer: w.meaningEs };
+      const others = shuffle(words.filter((o) => o.id !== w.id))
+        .slice(0, 3)
+        .map((o) => (lang === 'en' ? o.definitionEn : o.meaningEs));
+      const ans = lang === 'en' ? w.definitionEn : w.meaningEs;
+      return { prompt: w.term, options: shuffle([ans, ...others]), answer: ans };
     });
   }
   const levelItems = getItemsForLevel(level);

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Text } from '../i18n';
+import { getUiLanguage, Text } from '../i18n';
 import {
   accent,
   addDaysKey,
@@ -489,7 +489,7 @@ export function HomeScreen() {
                 <View key={q.id} style={{ gap: 5 }}>
                   <View style={ui.rowBetween}>
                     <Text style={styles.questLine} numberOfLines={1}>
-                      {q.titleEs}
+                      {getUiLanguage() === 'en' ? q.titleEn : q.titleEs}
                     </Text>
                     {q.done && !q.claimed ? (
                       <PressableScale

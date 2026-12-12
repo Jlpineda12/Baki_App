@@ -1,4 +1,5 @@
-import { pronunciationTipsEs } from './pronunciation.js';
+import { uiLanguageFor } from './language.js';
+import { pronunciationTips } from './pronunciation.js';
 import type {
   CoachCorrection,
   CoachFeedback,
@@ -1130,35 +1131,68 @@ export function buildLocalFeedback(req: CoachRequest): CoachFeedback {
   const totalWeight = parts.reduce((a, [, w]) => a + w, 0);
   const overallScore = Math.round(parts.reduce((a, [s, w]) => a + s * w, 0) / totalWeight);
 
+  const en = uiLanguageFor(req.level) === 'en';
   const strengths: string[] = [];
   const improvements: string[] = [];
-  if (seriousErrors === 0 && wordCount >= 10) strengths.push('No detecté errores gramaticales frecuentes. ¡Muy bien!');
+  if (seriousErrors === 0 && wordCount >= 10)
+    strengths.push(en ? 'No frequent grammar errors detected. Great job!' : 'No detecté errores gramaticales frecuentes. ¡Muy bien!');
   const usedConnectors = [...connectors.advanced, ...connectors.intermediate];
   if (usedConnectors.length >= 2)
-    strengths.push(`Buen uso de conectores: ${usedConnectors.slice(0, 4).join(', ')}.`);
+    strengths.push(
+      en
+        ? `Strong use of linking expressions: ${usedConnectors.slice(0, 4).join(', ')}.`
+        : `Buen uso de conectores: ${usedConnectors.slice(0, 4).join(', ')}.`
+    );
   if (targetWordsUsed.length)
-    strengths.push(`Usaste vocabulario objetivo: ${targetWordsUsed.join(', ')}.`);
-  if (guiraud >= 6.5) strengths.push('Vocabulario variado: repites pocas palabras.');
-  if (fluency !== undefined && fluency >= 75) strengths.push('Fluidez sólida: hablas con pocas interrupciones.');
-  if (wordCount >= minWords) strengths.push(`Cumpliste la extensión (${wordCount} palabras).`);
+    strengths.push(
+      en
+        ? `You used target vocabulary naturally: ${targetWordsUsed.join(', ')}.`
+        : `Usaste vocabulario objetivo: ${targetWordsUsed.join(', ')}.`
+    );
+  if (guiraud >= 6.5)
+    strengths.push(en ? 'Varied vocabulary with very little repetition.' : 'Vocabulario variado: repites pocas palabras.');
+  if (fluency !== undefined && fluency >= 75)
+    strengths.push(en ? 'Solid fluency: smooth delivery with minimal pauses.' : 'Fluidez sólida: hablas con pocas interrupciones.');
+  if (wordCount >= minWords)
+    strengths.push(en ? `You met the length target (${wordCount} words).` : `Cumpliste la extensión (${wordCount} palabras).`);
 
   const errorTypes = new Map<string, number>();
-  corrections.forEach((c) => errorTypes.set(c.explanationEs, (errorTypes.get(c.explanationEs) ?? 0) + 1));
+  corrections.forEach((c) => {
+    const exp = en ? c.explanationEn : c.explanationEs;
+    errorTypes.set(exp, (errorTypes.get(exp) ?? 0) + 1);
+  });
   [...errorTypes.entries()]
     .filter(([, n]) => n >= 1)
     .slice(0, 3)
     .forEach(([exp]) => improvements.push(exp));
   if (wordCount < minWords)
-    improvements.push(`Desarrolla más tus ideas: llevas ${wordCount} de ${minWords} palabras sugeridas.`);
+    improvements.push(
+      en
+        ? `Expand your ideas further: you wrote ${wordCount} of the ${minWords} suggested words.`
+        : `Desarrolla más tus ideas: llevas ${wordCount} de ${minWords} palabras sugeridas.`
+    );
   if (usedConnectors.length === 0)
-    improvements.push('Añade conectores como "however", "for example" o "as a result" para enlazar ideas.');
-  if (upgrades.length) improvements.push(`Mejora palabras genéricas: ${upgrades.map((u) => u.original).slice(0, 3).join(', ')}.`);
+    improvements.push(
+      en
+        ? 'Add linking phrases like "however", "for example", or "as a result" to connect your ideas.'
+        : 'Añade conectores como "however", "for example" o "as a result" para enlazar ideas.'
+    );
+  if (upgrades.length)
+    improvements.push(
+      en
+        ? `Upgrade generic phrases: ${upgrades.map((u) => u.original).slice(0, 3).join(', ')}.`
+        : `Mejora palabras genéricas: ${upgrades.map((u) => u.original).slice(0, 3).join(', ')}.`
+    );
   const missingTargets = req.targetWords.filter((t) => !targetWordsUsed.includes(t));
   if (missingTargets.length && req.targetWords.length)
-    improvements.push(`Intenta usar: ${missingTargets.slice(0, 3).join(', ')}.`);
-  improvements.push(...fluencyNotes.filter((n) => !n.startsWith('Ritmo natural')));
-  if (spoken && req.pronunciation) improvements.push(...pronunciationTipsEs(req.pronunciation, 3));
-  if (fluencyNotes.some((n) => n.startsWith('Ritmo natural')))
+    improvements.push(
+      en
+        ? `Try incorporating: ${missingTargets.slice(0, 3).join(', ')}.`
+        : `Intenta usar: ${missingTargets.slice(0, 3).join(', ')}.`
+    );
+  if (!en) improvements.push(...fluencyNotes.filter((n) => !n.startsWith('Ritmo natural')));
+  if (spoken && req.pronunciation) improvements.push(...pronunciationTips(req.pronunciation, 3, en ? 'en' : 'es'));
+  if (!en && fluencyNotes.some((n) => n.startsWith('Ritmo natural')))
     strengths.push(fluencyNotes.find((n) => n.startsWith('Ritmo natural'))!);
 
   let upgraded = correctedText;
@@ -1170,19 +1204,31 @@ export function buildLocalFeedback(req: CoachRequest): CoachFeedback {
     }
   }
 
-  const dims: Array<[string, number]> = [
-    ['gramática', grammar],
-    ['vocabulario', vocabulary],
-    ['coherencia', coherence],
-    ['cumplimiento de la tarea', task],
-    ...(fluency !== undefined ? ([['fluidez', fluency]] as Array<[string, number]>) : []),
-  ];
+  const dims: Array<[string, number]> = en
+    ? [
+        ['grammar', grammar],
+        ['vocabulary', vocabulary],
+        ['coherence', coherence],
+        ['task completion', task],
+        ...(fluency !== undefined ? ([['fluency', fluency]] as Array<[string, number]>) : []),
+      ]
+    : [
+        ['gramática', grammar],
+        ['vocabulario', vocabulary],
+        ['coherencia', coherence],
+        ['cumplimiento de la tarea', task],
+        ...(fluency !== undefined ? ([['fluidez', fluency]] as Array<[string, number]>) : []),
+      ];
   const best = [...dims].sort((a, b) => b[1] - a[1])[0]!;
   const worst = [...dims].sort((a, b) => a[1] - b[1])[0]!;
   const summaryEs =
     wordCount === 0
-      ? 'No hay texto para analizar todavía.'
-      : `Puntuación global ${overallScore}/100 (nivel estimado ${estimateCefr(overallScore, wordCount)}). Punto fuerte: ${best[0]}. Siguiente foco: ${worst[0]}.`;
+      ? en
+        ? 'No text to analyze yet.'
+        : 'No hay texto para analizar todavía.'
+      : en
+        ? `Overall score ${overallScore}/100 (estimated level ${estimateCefr(overallScore, wordCount)}). Strongest area: ${best[0]}. Next focus: ${worst[0]}.`
+        : `Puntuación global ${overallScore}/100 (nivel estimado ${estimateCefr(overallScore, wordCount)}). Punto fuerte: ${best[0]}. Siguiente foco: ${worst[0]}.`;
 
   const levelFollowUps = FOLLOW_UPS[req.level];
   const followUpQuestion = levelFollowUps[wordCount % levelFollowUps.length]!;

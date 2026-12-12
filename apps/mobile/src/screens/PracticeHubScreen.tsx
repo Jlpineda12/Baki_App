@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Text } from '../i18n';
+import { getUiLanguage, Text } from '../i18n';
 import { FlatIcon, resolveFlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -477,7 +477,7 @@ export function PracticeHubScreen() {
                             {u.title}
                           </Text>
                           <Text style={styles.desktopCardSub} numberOfLines={1}>
-                            {u.titleEs}
+                            {getUiLanguage() === 'es' ? u.titleEs : u.grammar.title}
                           </Text>
                           {stepsDone > 0 && stars === 0 ? (
                             <AnimatedBar
@@ -577,7 +577,9 @@ export function PracticeHubScreen() {
                                 {stars > 0
                                   ? `${stars}/3 estrellas`
                                   : unlocked
-                                    ? u.titleEs
+                                    ? getUiLanguage() === 'es'
+                                      ? u.titleEs
+                                      : u.grammar.title
                                     : lock === 'tomorrow'
                                       ? 'Abre mañana'
                                       : `Isla ${u.n}`}
@@ -631,7 +633,7 @@ export function PracticeHubScreen() {
                           <View key={u.id} style={styles.guideUnitBox}>
                             <View style={ui.rowBetween}>
                               <Text style={[styles.guideUnitTag, { color: chap.color }]}>ISLA {u.n} · {u.title}</Text>
-                              <Text style={styles.guideUnitEs}>{u.titleEs}</Text>
+                              {getUiLanguage() === 'es' ? <Text style={styles.guideUnitEs}>{u.titleEs}</Text> : null}
                             </View>
                             <View style={styles.guideGrammarRow}>
                               <FlatIcon name="bulb" size={14} color="#6D4AFF" />
@@ -655,7 +657,11 @@ export function PracticeHubScreen() {
                                 <FlatIcon name="volume" size={15} color="#6D4AFF" />
                                 <View style={{ flex: 1 }}>
                                   <Text style={styles.guidePhraseEn}>{keyPhrase.en}</Text>
-                                  <Text style={styles.guidePhraseEs}>{keyPhrase.es}</Text>
+                                  {getUiLanguage() === 'es' ? (
+                                    <Text style={styles.guidePhraseEs}>{keyPhrase.es}</Text>
+                                  ) : keyPhrase.note ? (
+                                    <Text style={styles.guidePhraseEs}>{keyPhrase.note}</Text>
+                                  ) : null}
                                 </View>
                               </PressableScale>
                             ) : null}

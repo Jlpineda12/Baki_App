@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { seededShuffle } from '@lingopulse/shared';
-import { Text } from '../i18n';
+import { getUiLanguage, Text } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { BakiBuddy } from '../components/BakiBuddy';
@@ -295,15 +295,19 @@ function FocusedEventWordCard({
   const { learnEventWord } = useGame();
   const [picked, setPicked] = useState<string | null>(null);
 
+  const isEn = getUiLanguage() === 'en';
+  const meaningOf = (w: EventWord) => (isEn ? w.definitionEn : w.meaningEs);
+  const answerMeaning = meaningOf(word);
+
   const options = useMemo(() => {
     const distractors = seededShuffle(
       others.filter((o) => o.id !== word.id),
       `ev-opt-${word.id}`,
     )
       .slice(0, 2)
-      .map((o) => o.meaningEs);
-    return seededShuffle([word.meaningEs, ...distractors], `ev-mix-${word.id}`);
-  }, [word, others]);
+      .map((o) => (isEn ? o.definitionEn : o.meaningEs));
+    return seededShuffle([answerMeaning, ...distractors], `ev-mix-${word.id}`);
+  }, [word, others, isEn, answerMeaning]);
 
   return (
     <Card style={{ gap: 14 }}>
@@ -335,15 +339,17 @@ function FocusedEventWordCard({
         <View style={styles.learnedRow}>
           <View style={ui.row}>
             <FlatIcon name="check-circle" size={18} color={THEME.green} />
-            <Text style={styles.learnedText}>Dominada · {word.meaningEs}</Text>
+            <Text style={styles.learnedText}>
+              {isEn ? `Mastered · ${word.definitionEn}` : `Dominada · ${word.meaningEs}`}
+            </Text>
           </View>
-          <ShareButton data={{ kind: 'word', term: word.term, meaningEs: word.meaningEs, example: word.example }} />
+          <ShareButton data={{ kind: 'word', term: word.term, meaningEs: answerMeaning, example: word.example }} />
         </View>
       ) : (
         <View style={{ gap: 8 }}>
           <Text style={TYPE.caption}>¿Qué significa “{word.term}”?</Text>
           {options.map((o) => {
-            const isAns = o === word.meaningEs;
+            const isAns = o === answerMeaning;
             const state = picked === null ? 'idle' : picked === o ? (isAns ? 'right' : 'wrong') : isAns ? 'reveal' : 'idle';
             return (
               <OptionButton

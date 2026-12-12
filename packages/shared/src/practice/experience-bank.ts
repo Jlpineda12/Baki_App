@@ -1,5 +1,6 @@
 import { EXPERIENCE_BANK_RAW, EXPERIENCE_EXTRA_ISLANDS_RAW, EXPERIENCE_ISLAND_MAP_RAW } from './experience-bank.data.js';
 import type { ErrorHuntItem } from './error-hunt.js';
+import { uiLanguageFor } from './language.js';
 import type { SpanglishTrap } from './placement-test.js';
 import type {
   DailyCategory,
@@ -389,7 +390,7 @@ export const EXPERIENCE_ERROR_HUNT_ITEMS: ErrorHuntItem[] = RAW_SPANGLISH.flatMa
     correction: e.native_correction,
     explanationEs: e.spanish_interference,
     // En B1+ la explicación del banco ya viene en inglés.
-    ...(e.level === 'A1' || e.level === 'A2' ? {} : { explanationEn: e.spanish_interference }),
+    ...(uiLanguageFor(e.level) === 'es' ? {} : { explanationEn: e.spanish_interference }),
   };
   // Mismo criterio que los ítems manuales: la ventana alrededor del error no debe existir en la corrección.
   const window = words.slice(Math.max(0, item.wrongIndex - 1), item.wrongIndex + 2).join(' ');

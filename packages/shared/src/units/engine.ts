@@ -139,7 +139,7 @@ export function blankTerm(example: string, term: string): string | null {
   return found ? example.replace(found, '___') : null;
 }
 
-const SPANISH_SUPPORT: PracticeLevel[] = ['A1', 'A2'];
+const SPANISH_SUPPORT: PracticeLevel[] = ['A1', 'A2', 'B1'];
 
 /** Divide una oración en 4–6 fichas únicas y las desordena garantizando que nunca salga ya ordenada. */
 function makeBlockQuestion(

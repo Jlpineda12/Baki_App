@@ -1,3 +1,4 @@
+import { uiLanguageFor } from './language.js';
 import type { PracticeLevel } from './types.js';
 
 export type ErrorCategory =
@@ -146,7 +147,7 @@ export function enrichQuestionFeedback(params: {
   kind?: 'mc' | 'blocks' | 'match' | 'audio-blocks';
   level?: PracticeLevel;
 }): EnrichedFeedback {
-  const spanish = !params.level || params.level === 'A1' || params.level === 'A2';
+  const spanish = uiLanguageFor(params.level) === 'es';
   const haystack = `${params.q} ${params.answer} ${params.wrongChosen ?? ''} ${params.why ?? ''}`;
   const matched = FEEDBACK_BANK.find((r) => r.pattern.test(haystack));
 

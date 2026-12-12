@@ -15,14 +15,23 @@ test('feedback bank provides rich Spanish/English explanations for common learne
   assert.match(age.tag, /to be/i);
   assert.ok(age.explanation.length > 10);
 
-  const falseFriend = enrichQuestionFeedback({
+  const falseFriendB1 = enrichQuestionFeedback({
     q: 'Actually vs Currently',
     answer: 'Currently',
     wrongChosen: 'Actually',
     level: 'B1',
   });
-  assert.match(falseFriend.tag, /false friend/i);
-  assert.ok(falseFriend.tip.length > 10);
+  assert.match(falseFriendB1.tag, /falso amigo/i);
+  assert.ok(falseFriendB1.tip.length > 10);
+
+  const falseFriendB2 = enrichQuestionFeedback({
+    q: 'Actually vs Currently',
+    answer: 'Currently',
+    wrongChosen: 'Actually',
+    level: 'B2',
+  });
+  assert.match(falseFriendB2.tag, /false friend/i);
+  assert.ok(falseFriendB2.tip.length > 10);
 
   const audioBlk = enrichQuestionFeedback({
     q: 'Escucha y arma:',

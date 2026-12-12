@@ -49,7 +49,7 @@ export function FeedbackView({ feedback, onSpeak }: { feedback: CoachFeedback; o
               <View style={ui.rowWrap}>
                 <Badge label={`Nivel ${feedback.cefrEstimate}`} color={THEME.gold} bg={THEME.goldLight} icon="ribbon" />
                 <Badge
-                  label={feedback.source === 'gemini' ? 'IA Gemini' : feedback.source === 'claude' ? 'IA Claude' : 'Motor local'}
+                  label={feedback.source === 'local' ? 'Motor local' : 'Coach IA'}
                   icon={feedback.source === 'local' ? 'hardware-chip-outline' : 'sparkles'}
                 />
               </View>

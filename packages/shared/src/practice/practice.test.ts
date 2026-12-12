@@ -403,7 +403,7 @@ test('daily drop respects the learner level (no C1/C2 words for A1)', () => {
 describe('Cofre diario: emparejamiento por nivel', () => {
   const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
   const order = (l: string) => LEVELS.indexOf(l as (typeof LEVELS)[number]);
-  it('cada nivel recibe 6 palabras de su nivel o del vecino inmediato, sin cruzar A2↔B1', () => {
+  it('cada nivel recibe 6 palabras de su nivel o del vecino inmediato, sin cruzar B1↔B2', () => {
     for (const level of LEVELS) {
       for (let d = 1; d <= 90; d++) {
         const date = new Date(2026, 0, d);

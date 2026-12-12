@@ -165,7 +165,7 @@ function WordCard({
       onPress={onPress}
       hapticKind="select"
       scaleTo={0.96}
-      accessibilityLabel={`${item.term}: ${item.spanish}`}
+      accessibilityLabel={`${item.term}: ${getUiLanguage() === 'es' ? item.spanish : item.definitionEn}`}
       style={styles.card}
     >
       <View style={[styles.band, { backgroundColor: st.solid }]}>
@@ -180,7 +180,7 @@ function WordCard({
           {item.term}
         </Text>
         <Text style={styles.spanish} numberOfLines={2}>
-          {item.spanish}
+          {getUiLanguage() === 'es' ? item.spanish : item.definitionEn}
         </Text>
       </View>
       <View style={styles.cardFoot}>

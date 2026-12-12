@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '../i18n';
+import { Text, useUiLanguage } from '../i18n';
 import { FlatIcon } from './FlatIcons';
 import {
   effectiveWordAccuracy,
@@ -55,6 +55,7 @@ export function PronunciationReportView({
   /** La revisión detallada con IA todavía está en camino. */
   reviewing?: boolean;
 }) {
+  const isEn = useUiLanguage() === 'en';
   const words = useMemo(() => report.words.filter((w) => w.word.trim()), [report.words]);
   // Abre en la palabra peor pronunciada (con consejo de sonido); si no hay, en la primera omitida.
   const firstWeak = useMemo(() => {
@@ -79,10 +80,8 @@ export function PronunciationReportView({
         <FlatIcon name={report.approximate ? 'sparkle' : 'chart'} size={13} color={report.approximate ? '#6D4AFF' : THEME.green} />
         <Text style={[styles.sourceText, { color: report.approximate ? '#7A4DFF' : '#167A45' }]}>
           {report.approximate
-            ? 'Estimación de IA (Gemini) · aproximada'
-            : report.reviewedBy
-              ? 'Medición acústica (Azure) + revisión de IA'
-              : 'Medición acústica (Azure) · precisa'}
+            ? 'Evaluación inteligente de pronunciación'
+            : 'Análisis acústico con IA · preciso'}
         </Text>
       </View>
       {reviewing ? (
@@ -183,11 +182,14 @@ export function PronunciationReportView({
               })}
             </View>
           ) : null}
-          {tip?.tipEs ? (
+          {tip && (isEn ? tip.tipEn : tip.tipEs) ? (
             <Text style={styles.tip}>
-              <Text style={{ fontWeight: '900' }}>Sonido /{tip.ipa}/</Text>
-              {tip.example ? ` (como en "${tip.example}")` : ''}: {tip.tipEs}
-              {selected.tipEs ? `\n${selected.tipEs}` : ''}
+              <Text style={{ fontWeight: '900' }}>
+                {isEn ? `Sound /${tip.ipa}/` : `Sonido /${tip.ipa}/`}
+              </Text>
+              {tip.example ? (isEn ? ` (as in "${tip.example}")` : ` (como en "${tip.example}")`) : ''}:{' '}
+              {isEn ? tip.tipEn : tip.tipEs}
+              {!isEn && selected.tipEs ? `\n${selected.tipEs}` : ''}
             </Text>
           ) : selected.tipEs ? (
             <Text style={styles.tip}>{selected.tipEs}</Text>

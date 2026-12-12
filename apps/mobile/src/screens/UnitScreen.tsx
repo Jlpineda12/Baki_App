@@ -10,6 +10,7 @@ import {
   isStepUnlocked,
   LISTENING_PROFILES,
   QUIZ_PASS,
+  uiLanguageFor,
   unitActivityId,
   unitsForLevel,
   unitStars,
@@ -50,7 +51,7 @@ const STEP_META: Record<UnitStep, { label: string; icon: string; color: string }
   quiz: { label: 'Quiz final', icon: 'trophy', color: '#D99B26' },
 };
 
-const spanishSupport = (u: Unit) => u.level === 'A1' || u.level === 'A2';
+const spanishSupport = (u: Unit) => uiLanguageFor(u.level) === 'es';
 
 function nextStepOf(step: UnitStep): UnitStep | null {
   const i = UNIT_STEPS.indexOf(step);
@@ -595,7 +596,7 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
                 {isDone ? <FlatIcon name="check" size={10} color="#FFFFFF" /> : <Text style={styles.sitDotNum}>{k + 1}</Text>}
               </View>
               <Text style={[styles.sitPillText, isCurrent && { color: THEME.ink }]} numberOfLines={1}>
-                {l.titleEs}
+                {showEs ? l.titleEs : l.title}
               </Text>
             </PressableScale>
           );
@@ -1002,7 +1003,7 @@ export function UnitScreen({ unitId }: { unitId: string }) {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={TYPE.title2}>{unit.title}</Text>
                 <Text style={TYPE.footnote}>
-                  Isla {unit.n} · {unit.level} · {unit.titleEs}
+                  {spanishSupport(unit) ? `Isla ${unit.n} · ${unit.level} · ${unit.titleEs}` : `Island ${unit.n} · ${unit.level}`}
                 </Text>
                 <View style={[ui.row, { marginTop: 2 }]}>
                   {[1, 2, 3].map((s) => (

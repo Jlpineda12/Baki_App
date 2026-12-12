@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { accent } from '@lingopulse/shared';
-import { Text } from '../i18n';
+import { getUiLanguage, Text } from '../i18n';
 import { useGame, type TabId } from '../context/GameContext';
 import { displayPetName, levelFromXp } from '../game/pet';
 import { FONTS, PASTEL, RADIUS, THEME } from '../theme/colors';
@@ -320,7 +320,7 @@ export function DesktopRightRail() {
               <View key={q.id} style={{ gap: 5 }}>
                 <View style={styles.questRowTop}>
                   <Text style={styles.questTitle} numberOfLines={1}>
-                    {q.titleEs}
+                    {getUiLanguage() === 'en' ? q.titleEn : q.titleEs}
                   </Text>
                   {q.done && !q.claimed ? (
                     <PressableScale

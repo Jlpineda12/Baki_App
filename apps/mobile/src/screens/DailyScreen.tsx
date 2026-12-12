@@ -477,24 +477,26 @@ function DailyItemCard({
                 </View>
               </View>
 
-              {/* Tarjeta interactiva para revelar significado en español */}
-              <PressableScale
-                onPress={() => setShowSpanish((v) => !v)}
-                scaleTo={0.98}
-                style={[styles.spanish, showSpanish && styles.spanishOpen]}
-              >
-                <View style={[styles.spanishIcon, showSpanish && { backgroundColor: '#FFFFFF' }]}>
-                  <FlatIcon name={showSpanish ? 'check' : 'eye'} size={15} color={showSpanish ? '#6D4AFF' : '#9A6B16'} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.spanishKicker, showSpanish && { color: '#6D4AFF' }]}>
-                    {showSpanish ? 'En español' : 'Toca para ver en español'}
-                  </Text>
-                  <Text style={[styles.spanishText, showSpanish && styles.spanishTextOpen]}>
-                    {showSpanish ? item.spanish : 'Intenta entenderlo primero en inglés'}
-                  </Text>
-                </View>
-              </PressableScale>
+              {/* Tarjeta interactiva para revelar significado en español (solo A1–B1; B2–C2 inmersión 100% inglés) */}
+              {getUiLanguage() === 'es' ? (
+                <PressableScale
+                  onPress={() => setShowSpanish((v) => !v)}
+                  scaleTo={0.98}
+                  style={[styles.spanish, showSpanish && styles.spanishOpen]}
+                >
+                  <View style={[styles.spanishIcon, showSpanish && { backgroundColor: '#FFFFFF' }]}>
+                    <FlatIcon name={showSpanish ? 'check' : 'eye'} size={15} color={showSpanish ? '#6D4AFF' : '#9A6B16'} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.spanishKicker, showSpanish && { color: '#6D4AFF' }]}>
+                      {showSpanish ? 'En español' : 'Toca para ver en español'}
+                    </Text>
+                    <Text style={[styles.spanishText, showSpanish && styles.spanishTextOpen]}>
+                      {showSpanish ? item.spanish : 'Intenta entenderlo primero en inglés'}
+                    </Text>
+                  </View>
+                </PressableScale>
+              ) : null}
 
               {item.usageEn && item.usageEn.trim() !== item.definitionEn.trim() ? (
                 <Block label="Cómo se usa">
@@ -525,7 +527,7 @@ function DailyItemCard({
                 </Block>
               ) : null}
 
-              {item.watchOutEs ? (
+              {item.watchOutEs && getUiLanguage() === 'es' ? (
                 <View style={styles.watch}>
                   <View style={styles.watchIcon}>
                     <FlatIcon name="alert" size={15} color={THEME.red} />
@@ -586,7 +588,7 @@ function DailyItemCard({
             <Card style={{ gap: 12 }}>
               <View style={ui.rowBetween}>
                 <Eyebrow icon="help-circle">Reto 1 de 2 · Completa la frase</Eyebrow>
-                <Badge label={meta.labelEs} color={st.solid} bg={`${st.solid}16`} />
+                <Badge label={getUiLanguage() === 'es' ? meta.labelEs : meta.labelEn} color={st.solid} bg={`${st.solid}16`} />
               </View>
               <Text style={[TYPE.headline, { fontSize: 18, lineHeight: 25 }]}>{item.quiz.sentence}</Text>
               <View style={{ gap: 8 }}>

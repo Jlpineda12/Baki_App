@@ -1,8 +1,9 @@
+import type { UiLanguage } from './language.js';
+
 /**
  * Evaluación de pronunciación: Azure AI Speech (medición acústica precisa) o
  * Gemini (estimación aproximada escuchando el audio, sin otra clave que la de Google).
- * Tipos compartidos entre backend y app, más consejos en español pensados para
- * hispanohablantes, por fonema.
+ * Tipos compartidos entre backend y app, más consejos en español (A1–B1) e inglés (B2–C2) por fonema.
  *
  * Azure devuelve los fonemas de en-US en el alfabeto SAPI ("th", "ae", "ih"…);
  * otros acentos pueden venir en IPA. `phonemeInfo` acepta ambos.
@@ -60,50 +61,51 @@ interface PhonemeMeta {
   ipa: string;
   example: string;
   tipEs: string;
+  tipEn: string;
 }
 
-/** SAPI (en-US) → IPA + consejo para hispanohablantes. */
+/** SAPI (en-US) → IPA + consejo en español (A1–B1) e inglés (B2–C2). */
 const PHONEMES: Record<string, PhonemeMeta> = {
-  th: { ipa: 'θ', example: 'think', tipEs: 'Saca un poco la punta de la lengua entre los dientes y sopla suave. No es "t" ni "s".' },
-  dh: { ipa: 'ð', example: 'this', tipEs: 'Lengua entre los dientes, como la "d" suave de "nada", con vibración.' },
-  v: { ipa: 'v', example: 'very', tipEs: 'El labio de abajo toca los dientes de arriba y vibra. No la cambies por "b".' },
-  b: { ipa: 'b', example: 'boy', tipEs: 'Cierra los labios por completo y suelta con fuerza.' },
-  z: { ipa: 'z', example: 'zoo', tipEs: 'Es una "s" que vibra, como el zumbido de una abeja (bzzz).' },
-  zh: { ipa: 'ʒ', example: 'vision', tipEs: 'Como la "ll" argentina suave, con vibración.' },
-  sh: { ipa: 'ʃ', example: 'she', tipEs: 'Labios hacia afuera, como cuando pides silencio: "shhh".' },
-  ch: { ipa: 'tʃ', example: 'chair', tipEs: 'Como la "ch" de "chico", un poco más fuerte.' },
-  jh: { ipa: 'dʒ', example: 'job', tipEs: 'Como una "y" fuerte de "yo" enfático; no lo digas como "ch".' },
-  ih: { ipa: 'ɪ', example: 'ship', tipEs: '"i" corta y relajada, casi entre "i" y "e". "ship" no suena como "sheep".' },
-  iy: { ipa: 'i', example: 'sheep', tipEs: '"i" larga y tensa, sonriendo un poco.' },
-  ae: { ipa: 'æ', example: 'cat', tipEs: 'Abre la boca para una "a" pero estirando hacia "e".' },
-  ah: { ipa: 'ʌ', example: 'cup', tipEs: '"a" corta y relajada, sin abrir mucho la boca.' },
-  aa: { ipa: 'ɑ', example: 'father', tipEs: '"a" abierta y desde atrás de la boca.' },
-  ao: { ipa: 'ɔ', example: 'thought', tipEs: '"o" bien abierta, con los labios un poco redondos.' },
-  uh: { ipa: 'ʊ', example: 'book', tipEs: '"u" corta y relajada, labios casi sin redondear.' },
-  uw: { ipa: 'u', example: 'food', tipEs: '"u" larga, con los labios redondos.' },
-  er: { ipa: 'ɝ', example: 'bird', tipEs: 'La "r" inglesa: dobla la lengua hacia atrás sin tocar el paladar y sin vibrar.' },
-  r: { ipa: 'ɹ', example: 'red', tipEs: 'La "r" inglesa no vibra: la lengua no toca el paladar.' },
-  ax: { ipa: 'ə', example: 'about', tipEs: 'Vocal neutra y muy corta (schwa), con la boca relajada.' },
-  eh: { ipa: 'ɛ', example: 'bed', tipEs: '"e" abierta, un poco más que la "e" española.' },
-  ey: { ipa: 'eɪ', example: 'day', tipEs: 'Es "ei", no una "e" sola.' },
-  ay: { ipa: 'aɪ', example: 'my', tipEs: '"ai" deslizando hacia la "i".' },
-  aw: { ipa: 'aʊ', example: 'now', tipEs: '"au" deslizando hacia la "u".' },
-  ow: { ipa: 'oʊ', example: 'go', tipEs: 'Es "ou", no una "o" pura.' },
-  oy: { ipa: 'ɔɪ', example: 'boy', tipEs: '"oi" con la "o" abierta.' },
-  h: { ipa: 'h', example: 'house', tipEs: 'Solo aire, como cuando empañas un vidrio. No es la "j" española.' },
-  ng: { ipa: 'ŋ', example: 'sing', tipEs: 'Sonido nasal al fondo; no pronuncies la "g" final.' },
-  y: { ipa: 'j', example: 'yes', tipEs: 'Como la "i" de "hielo", suave.' },
-  w: { ipa: 'w', example: 'we', tipEs: 'Como "u" rápida antes de la vocal: "u-e".' },
-  l: { ipa: 'l', example: 'feel', tipEs: 'Al final de palabra la "l" es más oscura: lengua más atrás.' },
-  m: { ipa: 'm', example: 'man', tipEs: 'Labios cerrados.' },
-  n: { ipa: 'n', example: 'no', tipEs: 'La punta de la lengua toca detrás de los dientes de arriba.' },
-  p: { ipa: 'p', example: 'pen', tipEs: 'Al inicio de palabra sale con un soplo de aire.' },
-  t: { ipa: 't', example: 'ten', tipEs: 'Al inicio sale con aire; la lengua va detrás de los dientes, no sobre ellos.' },
-  k: { ipa: 'k', example: 'cat', tipEs: 'Al inicio de palabra sale con un soplo de aire.' },
-  d: { ipa: 'd', example: 'day', tipEs: 'Más fuerte que la "d" española; en "-ed" final, que se oiga.' },
-  g: { ipa: 'g', example: 'go', tipEs: '"g" fuerte, como en "gato".' },
-  f: { ipa: 'f', example: 'fun', tipEs: 'Labio de abajo contra los dientes de arriba, sopla.' },
-  s: { ipa: 's', example: 'school', tipEs: 'Al inicio no agregues "e": es "school", no "eschool".' },
+  th: { ipa: 'θ', example: 'think', tipEs: 'Saca un poco la punta de la lengua entre los dientes y sopla suave. No es "t" ni "s".', tipEn: 'Place the tip of your tongue gently between your teeth and blow air softly—avoid turning it into "t" or "s".' },
+  dh: { ipa: 'ð', example: 'this', tipEs: 'Lengua entre los dientes, como la "d" suave de "nada", con vibración.', tipEn: 'Put your tongue between your teeth and add voice vibration (voiced "th").' },
+  v: { ipa: 'v', example: 'very', tipEs: 'El labio de abajo toca los dientes de arriba y vibra. No la cambies por "b".', tipEn: 'Touch your upper teeth lightly against your lower lip and vibrate—do not replace it with "b".' },
+  b: { ipa: 'b', example: 'boy', tipEs: 'Cierra los labios por completo y suelta con fuerza.', tipEn: 'Press both lips fully closed and release cleanly with voice.' },
+  z: { ipa: 'z', example: 'zoo', tipEs: 'Es una "s" que vibra, como el zumbido de una abeja (bzzz).', tipEn: 'Make a voiced "s" with vocal-cord buzz, like a bee ("bzzz").' },
+  zh: { ipa: 'ʒ', example: 'vision', tipEs: 'Como la "ll" argentina suave, con vibración.', tipEn: 'Soft voiced "sh" sound, as in the middle of "vision" or "measure".' },
+  sh: { ipa: 'ʃ', example: 'she', tipEs: 'Labios hacia afuera, como cuando pides silencio: "shhh".', tipEn: 'Round your lips slightly forward and blow a smooth "shhh" sound.' },
+  ch: { ipa: 'tʃ', example: 'chair', tipEs: 'Como la "ch" de "chico", un poco más fuerte.', tipEn: 'Crisp voiceless affricate "ch" with a short burst of air.' },
+  jh: { ipa: 'dʒ', example: 'job', tipEs: 'Como una "y" fuerte de "yo" enfático; no lo digas como "ch".', tipEn: 'Voiced "j" sound as in "job"—keep your throat vibrating so it does not turn into "ch".' },
+  ih: { ipa: 'ɪ', example: 'ship', tipEs: '"i" corta y relajada, casi entre "i" y "e". "ship" no suena como "sheep".', tipEn: 'Short, relaxed vowel between "i" and "e"—keep "ship" distinct from long "sheep".' },
+  iy: { ipa: 'i', example: 'sheep', tipEs: '"i" larga y tensa, sonriendo un poco.', tipEn: 'Long, tense "ee" vowel with lips spread slightly.' },
+  ae: { ipa: 'æ', example: 'cat', tipEs: 'Abre la boca para una "a" pero estirando hacia "e".', tipEn: 'Open your mouth wide and spread slightly, between "a" and "e" as in "cat".' },
+  ah: { ipa: 'ʌ', example: 'cup', tipEs: '"a" corta y relajada, sin abrir mucho la boca.', tipEn: 'Short, relaxed central vowel as in "cup"—do not open as wide as "father".' },
+  aa: { ipa: 'ɑ', example: 'father', tipEs: '"a" abierta y desde atrás de la boca.', tipEn: 'Open, back "ah" vowel with a lowered jaw.' },
+  ao: { ipa: 'ɔ', example: 'thought', tipEs: '"o" bien abierta, con los labios un poco redondos.', tipEn: 'Open rounded "aw" vowel as in "thought".' },
+  uh: { ipa: 'ʊ', example: 'book', tipEs: '"u" corta y relajada, labios casi sin redondear.', tipEn: 'Short, relaxed "oo" as in "book"—keep lips relaxed rather than tightly rounded.' },
+  uw: { ipa: 'u', example: 'food', tipEs: '"u" larga, con los labios redondos.', tipEn: 'Long "oo" vowel with tightly rounded lips as in "food".' },
+  er: { ipa: 'ɝ', example: 'bird', tipEs: 'La "r" inglesa: dobla la lengua hacia atrás sin tocar el paladar y sin vibrar.', tipEn: 'Curl the tongue slightly back without touching the roof of your mouth.' },
+  r: { ipa: 'ɹ', example: 'red', tipEs: 'La "r" inglesa no vibra: la lengua no toca el paladar.', tipEn: 'Smooth bunched or curled English "r"—do not tap or trill the tongue.' },
+  ax: { ipa: 'ə', example: 'about', tipEs: 'Vocal neutra y muy corta (schwa), con la boca relajada.', tipEn: 'Very short, unstressed neutral vowel (schwa) with a fully relaxed mouth.' },
+  eh: { ipa: 'ɛ', example: 'bed', tipEs: '"e" abierta, un poco más que la "e" española.', tipEn: 'Open-mid short "e" sound as in "bed".' },
+  ey: { ipa: 'eɪ', example: 'day', tipEs: 'Es "ei", no una "e" sola.', tipEn: 'Glide smoothly from "e" into "ɪ" (diphthong "ey"), not a flat single vowel.' },
+  ay: { ipa: 'aɪ', example: 'my', tipEs: '"ai" deslizando hacia la "i".', tipEn: 'Open "a" gliding smoothly up to "ɪ" as in "my".' },
+  aw: { ipa: 'aʊ', example: 'now', tipEs: '"au" deslizando hacia la "u".', tipEn: 'Open "a" gliding smoothly into rounded "ʊ" as in "now".' },
+  ow: { ipa: 'oʊ', example: 'go', tipEs: 'Es "ou", no una "o" pura.', tipEn: 'Glide from "o" into a rounded "u" ending (diphthong "oh-oo").' },
+  oy: { ipa: 'ɔɪ', example: 'boy', tipEs: '"oi" con la "o" abierta.', tipEn: 'Start with rounded "ɔ" and glide smoothly to "ɪ" as in "boy".' },
+  h: { ipa: 'h', example: 'house', tipEs: 'Solo aire, como cuando empañas un vidrio. No es la "j" española.', tipEn: 'Soft breathy exhale from the throat with zero harsh friction.' },
+  ng: { ipa: 'ŋ', example: 'sing', tipEs: 'Sonido nasal al fondo; no pronuncies la "g" final.', tipEn: 'Back-of-mouth nasal "ng"—avoid adding a hard "g" release at the end.' },
+  y: { ipa: 'j', example: 'yes', tipEs: 'Como la "i" de "hielo", suave.', tipEn: 'Light palatal glide "y" as in "yes", without heavy friction.' },
+  w: { ipa: 'w', example: 'we', tipEs: 'Como "u" rápida antes de la vocal: "u-e".', tipEn: 'Round your lips tightly as if saying "oo" and glide quickly into the vowel.' },
+  l: { ipa: 'l', example: 'feel', tipEs: 'Al final de palabra la "l" es más oscura: lengua más atrás.', tipEn: 'At the end of a syllable, pull the back of the tongue slightly back for a dark "l".' },
+  m: { ipa: 'm', example: 'man', tipEs: 'Labios cerrados.', tipEn: 'Close both lips and hum through your nose.' },
+  n: { ipa: 'n', example: 'no', tipEs: 'La punta de la lengua toca detrás de los dientes de arriba.', tipEn: 'Press the tip of your tongue against the ridge behind your upper teeth.' },
+  p: { ipa: 'p', example: 'pen', tipEs: 'Al inicio de palabra sale con un soplo de aire.', tipEn: 'Release a crisp puff of air (aspiration) on initial "p".' },
+  t: { ipa: 't', example: 'ten', tipEs: 'Al inicio sale con aire; la lengua va detrás de los dientes, no sobre ellos.', tipEn: 'Place the tongue tip on the ridge behind your upper teeth and release with a crisp puff of air.' },
+  k: { ipa: 'k', example: 'cat', tipEs: 'Al inicio de palabra sale con un soplo de aire.', tipEn: 'Release a clear puff of air (aspiration) on initial "k".' },
+  d: { ipa: 'd', example: 'day', tipEs: 'Más fuerte que la "d" española; en "-ed" final, que se oiga.', tipEn: 'Crisp alveolar "d" behind the upper teeth—pronounce final "-ed" endings clearly.' },
+  g: { ipa: 'g', example: 'go', tipEs: '"g" fuerte, como en "gato".', tipEn: 'Clean voiced stop "g" at the back of the mouth.' },
+  f: { ipa: 'f', example: 'fun', tipEs: 'Labio de abajo contra los dientes de arriba, sopla.', tipEn: 'Lightly press your upper teeth onto your lower lip and blow air.' },
+  s: { ipa: 's', example: 'school', tipEs: 'Al inicio no agregues "e": es "school", no "eschool".', tipEn: 'Start directly with "s" before consonants—say "school", not "eschool".' },
 };
 
 const IPA_TO_KEY: Record<string, string> = Object.fromEntries(
@@ -111,11 +113,13 @@ const IPA_TO_KEY: Record<string, string> = Object.fromEntries(
 );
 
 /** IPA y consejo para un fonema de Azure (SAPI o IPA). */
-export function phonemeInfo(symbol: string): { ipa: string; example: string | null; tipEs: string | null } {
+export function phonemeInfo(symbol: string): { ipa: string; example: string | null; tipEs: string | null; tipEn: string | null } {
   const raw = symbol.trim();
   const key = PHONEMES[raw.toLowerCase()] ? raw.toLowerCase() : IPA_TO_KEY[raw];
   const meta = key ? PHONEMES[key] : undefined;
-  return meta ? { ipa: meta.ipa, example: meta.example, tipEs: meta.tipEs } : { ipa: raw, example: null, tipEs: null };
+  return meta
+    ? { ipa: meta.ipa, example: meta.example, tipEs: meta.tipEs, tipEn: meta.tipEn }
+    : { ipa: raw, example: null, tipEs: null, tipEn: null };
 }
 
 export type PronunciationBand = 'good' | 'ok' | 'bad';
@@ -141,27 +145,47 @@ export function weakWords(report: PronunciationReport, max = 5): PronunciationWo
     .slice(0, max);
 }
 
-/** Consejos cortos en español para las palabras más débiles. */
-export function pronunciationTipsEs(report: PronunciationReport, max = 3): string[] {
+/** Consejos cortos para las palabras más débiles en español (A1–B1) o inglés (B2–C2). */
+export function pronunciationTips(report: PronunciationReport, max = 3, lang: UiLanguage = 'es'): string[] {
+  const en = lang === 'en';
   const tips: string[] = [];
   for (const w of weakWords(report, max)) {
     if (w.errorType === 'Omission') {
-      tips.push(`Te saltaste "${w.word}": léela completa, sin comerte palabras.`);
+      tips.push(
+        en
+          ? `You skipped "${w.word}": read the full phrase without dropping words.`
+          : `Te saltaste "${w.word}": léela completa, sin comerte palabras.`
+      );
       continue;
     }
     const ph = weakestPhoneme(w);
     const info = ph ? phonemeInfo(ph.phoneme) : null;
+    const phTip = en ? info?.tipEn : info?.tipEs;
     tips.push(
-      info?.tipEs
-        ? `"${w.word}" (${effectiveWordAccuracy(w)}/100): el sonido /${info.ipa}/. ${info.tipEs}`
+      phTip && info
+        ? en
+          ? `"${w.word}" (${effectiveWordAccuracy(w)}/100): focus on /${info.ipa}/. ${phTip}`
+          : `"${w.word}" (${effectiveWordAccuracy(w)}/100): el sonido /${info.ipa}/. ${phTip}`
         : w.tipEs
           ? `"${w.word}" (${effectiveWordAccuracy(w)}/100): ${w.tipEs}`
-          : `"${w.word}" (${effectiveWordAccuracy(w)}/100): escúchala en lento y repítela.`
+          : en
+            ? `"${w.word}" (${effectiveWordAccuracy(w)}/100): listen at slow speed and repeat it cleanly.`
+            : `"${w.word}" (${effectiveWordAccuracy(w)}/100): escúchala en lento y repítela.`
     );
   }
-  if (report.prosody !== null && report.prosody < 60)
-    tips.push('Tu entonación sonó plana: sube y baja la voz como en una conversación real.');
+  if (report.prosody !== null && report.prosody < 60) {
+    tips.push(
+      en
+        ? 'Your intonation sounded flat: vary your pitch and stress key words naturally.'
+        : 'Tu entonación sonó plana: sube y baja la voz como en una conversación real.'
+    );
+  }
   return tips;
+}
+
+/** Alias retrocompatible en español. */
+export function pronunciationTipsEs(report: PronunciationReport, max = 3): string[] {
+  return pronunciationTips(report, max, 'es');
 }
 
 /** Resumen en inglés para que el coach de IA tenga en cuenta la pronunciación. */
