@@ -183,12 +183,15 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
     });
   }, [initialDuelId, hasCloudAuth, duelUnlocked, handle, pin, beginPlayNow]);
 
+  const activeDuelId = activeDuel?.id ?? null;
+  const activeDuelStatus = activeDuel?.status ?? null;
+
   // Sala de espera: consulta cada 2 s hasta que el rival acepte (o rechace)
   useEffect(() => {
-    if (view !== 'waiting' || !activeDuel || !hasCloudAuth) return;
+    if (view !== 'waiting' || !activeDuelId || !hasCloudAuth) return;
     let alive = true;
     const id = setInterval(async () => {
-      const res = await fetchDuelStatus(handle, pin, activeDuel.id);
+      const res = await fetchDuelStatus(handle, pin, activeDuelId);
       if (!alive || !res.ok) return;
       const fresh = res.data.duel;
       setActiveDuel(fresh);
@@ -202,7 +205,7 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
       alive = false;
       clearInterval(id);
     };
-  }, [view, activeDuel, hasCloudAuth, handle, pin, beginPlayNow]);
+  }, [view, activeDuelId, hasCloudAuth, handle, pin, beginPlayNow]);
 
   // Cuenta regresiva sincronizada 3 -> 2 -> 1 -> ¡a responder los dos al tiempo!
   useEffect(() => {
@@ -222,10 +225,10 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
 
   // En pantalla de resultado: sincroniza automáticamente cada 2.5 s hasta que ambos terminen
   useEffect(() => {
-    if (view !== 'result' || !activeDuel || activeDuel.status === 'completed' || !hasCloudAuth) return;
+    if (view !== 'result' || !activeDuelId || activeDuelStatus === 'completed' || !hasCloudAuth) return;
     let alive = true;
     const id = setInterval(async () => {
-      const res = await fetchDuelStatus(handle, pin, activeDuel.id);
+      const res = await fetchDuelStatus(handle, pin, activeDuelId);
       if (!alive || !res.ok) return;
       const fresh = res.data.duel;
       setActiveDuel(fresh);
@@ -241,7 +244,7 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
       alive = false;
       clearInterval(id);
     };
-  }, [view, activeDuel, hasCloudAuth, handle, pin, loadLobby]);
+  }, [view, activeDuelId, activeDuelStatus, hasCloudAuth, handle, pin, loadLobby]);
 
   // Temporizador para las 4 rondas trivia
   useEffect(() => {
@@ -257,16 +260,17 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
   }, [view, currentRound, picked, timeLeft]);
 
   const finishMatch = async (allRounds: DuelRoundResult[]) => {
-    if (!activeDuel) return;
+    if (!activeDuel || busy) return;
     setBusy(true);
-    const res = await submitDuelScores(handle, pin, activeDuel.id, allRounds);
+    setError(null);
+    const res = await submitDuelScores(handle, pin, activeDuel.id, allRounds.slice(0, 5));
     setBusy(false);
     if (res.ok) {
       const updated = res.data.duel;
       setActiveDuel(updated);
       setView('result');
       const won = updated.status === 'completed' && updated.winner_handle?.toLowerCase() === handle.toLowerCase();
-      if (won || updated.status === 'waiting') setConfettiTick((c) => c + 1);
+      if (won) setConfettiTick((c) => c + 1);
       if (rewardedDuelRef.current !== updated.id) {
         rewardedDuelRef.current = updated.id;
         const total = allRounds.reduce((s, r) => s + r.score, 0);
@@ -277,7 +281,7 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
           score: pct,
         });
       }
-      void loadLobby();
+      void loadLobby(true);
     } else {
       setError(res.error);
     }
@@ -285,7 +289,7 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
 
   const advanceRound = (result: DuelRoundResult) => {
     stopAllAudio();
-    const nextList = [...roundResults, result];
+    const nextList = [...roundResults.slice(0, roundIdx), result];
     setRoundResults(nextList);
     if (roundIdx + 1 >= rounds.length) {
       void finishMatch(nextList);
@@ -694,6 +698,7 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
                     ) : voiceAlign ? (
                       <AlignmentView result={voiceAlign} />
                     ) : null}
+                    {error ? <Text style={styles.errorText}>{error}</Text> : null}
                     <Button
                       label={busy ? 'Enviando duelo…' : 'Terminar y ver resultado'}
                       icon="trophy"
@@ -794,8 +799,18 @@ export function DuelScreen({ initialDuelId }: { initialDuelId?: string } = {}) {
 
             {!completed ? (
               <View style={styles.codeShareBox}>
-                <Text style={styles.codeShareLabel}>Comparte este código con un compañero de nivel {activeDuel.level}:</Text>
-                <Text style={styles.codeBig}>{activeDuel.code}</Text>
+                {oppCard ? (
+                  <Text style={styles.codeShareLabel}>
+                    Esperando a que {oppCard.playerName} termine sus 5 rondas… (se actualiza solo)
+                  </Text>
+                ) : (
+                  <>
+                    <Text style={styles.codeShareLabel}>
+                      Comparte este código con un compañero de nivel {activeDuel.level}:
+                    </Text>
+                    <Text style={styles.codeBig}>{activeDuel.code}</Text>
+                  </>
+                )}
               </View>
             ) : null}
 

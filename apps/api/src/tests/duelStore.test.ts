@@ -161,6 +161,42 @@ test('same-level 1v1 duels enforce CEFR level matching and complete end-to-end',
     const liveStatus = await getDuelStatus({ handle: '@ana', pin: '1234', duelId: direct2.data.id });
     assert.equal(liveStatus.ok, true);
     if (liveStatus.ok) assert.equal(liveStatus.data.status, 'active');
+
+    // Simultaneous submissions must NOT overwrite each other's scores
+    const [r1, r2] = await Promise.all([
+      submitDuelResult({
+        handle: '@ana',
+        pin: '1234',
+        duelId: direct2.data.id,
+        rounds: [{ index: 0, correct: true, score: 150 }],
+      }),
+      submitDuelResult({
+        handle: '@mateo',
+        pin: '5678',
+        duelId: direct2.data.id,
+        rounds: [{ index: 0, correct: true, score: 120 }],
+      }),
+    ]);
+    assert.equal(r1.ok, true);
+    assert.equal(r2.ok, true);
+    const finalCheck = await getDuelStatus({ handle: '@ana', pin: '1234', duelId: direct2.data.id });
+    assert.equal(finalCheck.ok, true);
+    if (finalCheck.ok) {
+      assert.equal(finalCheck.data.status, 'completed');
+      assert.equal(finalCheck.data.challenger_score, 150);
+      assert.equal(finalCheck.data.opponent_score, 120);
+      assert.equal(finalCheck.data.winner_handle, '@ana');
+    }
+
+    // Mutual challenge auto-merges into one shared active duel
+    const m1 = await createDuel({ handle: '@ana', pin: '1234', opponentHandle: '@mateo' });
+    assert.equal(m1.ok, true);
+    const m2 = await createDuel({ handle: '@mateo', pin: '5678', opponentHandle: '@ana' });
+    assert.equal(m2.ok, true);
+    if (m1.ok && m2.ok) {
+      assert.equal(m2.data.id, m1.data.id);
+      assert.equal(m2.data.status, 'active');
+    }
   } finally {
     if (prevAcc === undefined) delete process.env.ACCOUNT_STORE_FILE;
     else process.env.ACCOUNT_STORE_FILE = prevAcc;

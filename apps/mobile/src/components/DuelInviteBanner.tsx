@@ -17,16 +17,18 @@ import { FONTS, PASTEL, RADIUS, THEME } from '../theme/colors';
 const POLL_MS = 5000;
 
 /**
- * Banner flotante global de invitación a Duelo 1v1 en vivo:
- * Aparece en cualquier pantalla cuando un compañero del mismo nivel (B1+) te reta.
- * Permite Aceptar (lleva a ambos al tiempo a responder) o Rechazar al instante.
+ * Banner flotante global de Duelos 1v1 en vivo:
+ * 1) Cuando un compañero del mismo nivel (B1+) te reta → permite Aceptar (empiezan al tiempo) o Rechazar.
+ * 2) Cuando un duelo termina mientras estás en otra pantalla → te avisa el resultado y puntaje en vivo.
  */
 export function DuelInviteBanner() {
   const { currentAccount, progress, screen, openScreen } = useGame();
   const [invite, setInvite] = useState<DuelRecordDTO | null>(null);
+  const [completedDuel, setCompletedDuel] = useState<DuelRecordDTO | null>(null);
   const [busy, setBusy] = useState(false);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const notifiedIdRef = useRef<string | null>(null);
+  const notifiedResultIdRef = useRef<string | null>(null);
 
   const handle = currentAccount?.handle ?? '';
   const pin = currentAccount?.pin ?? '';
@@ -38,6 +40,7 @@ export function DuelInviteBanner() {
   useEffect(() => {
     if (!canPoll) {
       setInvite(null);
+      setCompletedDuel(null);
       return;
     }
     let alive = true;
@@ -50,6 +53,12 @@ export function DuelInviteBanner() {
         notifiedIdRef.current = incoming.id;
         playSfx('fanfare');
       }
+      const done = (res.data.recentCompleted ?? []).find((d) => !dismissedIds.includes(`done:${d.id}`)) ?? null;
+      setCompletedDuel(incoming ? null : done);
+      if (!incoming && done && notifiedResultIdRef.current !== done.id) {
+        notifiedResultIdRef.current = done.id;
+        playSfx('fanfare');
+      }
     };
     void poll();
     const id = setInterval(() => void poll(), POLL_MS);
@@ -59,71 +68,129 @@ export function DuelInviteBanner() {
     };
   }, [canPoll, handle, pin, dismissedIds]);
 
-  if (!invite) return null;
+  /* ---------------- 1) INVITACIÓN ENTRANTE ---------------- */
+  if (invite) {
+    const challenger = invite.challenger_json;
+    const handleRespond = async (action: 'accept' | 'decline') => {
+      if (busy) return;
+      setBusy(true);
+      const res = await respondDuelInvite(handle, pin, invite.id, action);
+      setBusy(false);
+      setDismissedIds((prev) => [...prev, invite.id]);
+      setInvite(null);
+      if (action === 'accept' && res.ok) {
+        haptic('success');
+        openScreen({ name: 'duel', duelId: res.data.duel.id });
+      } else if (action === 'decline') {
+        haptic('light');
+      }
+    };
 
-  const challenger = invite.challenger_json;
-
-  const handleRespond = async (action: 'accept' | 'decline') => {
-    if (busy) return;
-    setBusy(true);
-    const res = await respondDuelInvite(handle, pin, invite.id, action);
-    setBusy(false);
-    setDismissedIds((prev) => [...prev, invite.id]);
-    setInvite(null);
-    if (action === 'accept' && res.ok) {
-      haptic('success');
-      openScreen({ name: 'duel', duelId: res.data.duel.id });
-    } else if (action === 'decline') {
-      haptic('light');
-    }
-  };
-
-  return (
-    <View style={styles.wrap} pointerEvents="box-none">
-      <View style={styles.card}>
-        <View style={styles.topRow}>
-          <View style={styles.avatar}>
-            <BakiMiniShape
-              shapeId={(challenger?.bakiShape as BakiShapeId) ?? 'chocoramo'}
-              color={challenger?.bodyColor ?? '#6D4AFF'}
-              size={34}
-            />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <View style={styles.tagRow}>
-              <FlatIcon name="bolt" size={12} color="#EE428A" />
-              <Text style={styles.tagText}>RETO 1V1 EN VIVO · {invite.level}</Text>
+    return (
+      <View style={styles.wrap} pointerEvents="box-none">
+        <View style={styles.card}>
+          <View style={styles.topRow}>
+            <View style={styles.avatar}>
+              <BakiMiniShape
+                shapeId={(challenger?.bakiShape as BakiShapeId) ?? 'chocoramo'}
+                color={challenger?.bodyColor ?? '#6D4AFF'}
+                size={34}
+              />
             </View>
-            <Text style={styles.title} numberOfLines={2}>
-              ¡{challenger?.playerName ?? invite.challenger_handle} te reta a un duelo!
-            </Text>
-            <Text style={styles.sub}>Si aceptas, ambos empiezan al tiempo.</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={styles.tagRow}>
+                <FlatIcon name="bolt" size={12} color="#EE428A" />
+                <Text style={styles.tagText}>RETO 1V1 EN VIVO · {invite.level}</Text>
+              </View>
+              <Text style={styles.title} numberOfLines={2}>
+                ¡{challenger?.playerName ?? invite.challenger_handle} te reta a un duelo!
+              </Text>
+              <Text style={styles.sub}>Si aceptas, ambos empiezan al tiempo.</Text>
+            </View>
           </View>
-        </View>
 
-        <View style={styles.actions}>
-          <PressableScale
-            disabled={busy}
-            onPress={() => void handleRespond('decline')}
-            scaleTo={0.96}
-            style={styles.declineBtn}
-          >
-            <FlatIcon name="close" size={15} color={THEME.ink2} />
-            <Text style={styles.declineText}>Rechazar</Text>
-          </PressableScale>
-          <PressableScale
-            disabled={busy}
-            onPress={() => void handleRespond('accept')}
-            scaleTo={0.96}
-            style={styles.acceptBtn}
-          >
-            <FlatIcon name="bolt" size={15} color="#FFFFFF" />
-            <Text style={styles.acceptText}>{busy ? 'Entrando…' : 'Aceptar y jugar'}</Text>
-          </PressableScale>
+          <View style={styles.actions}>
+            <PressableScale
+              disabled={busy}
+              onPress={() => void handleRespond('decline')}
+              scaleTo={0.96}
+              style={styles.declineBtn}
+            >
+              <FlatIcon name="close" size={15} color={THEME.ink2} />
+              <Text style={styles.declineText}>Rechazar</Text>
+            </PressableScale>
+            <PressableScale
+              disabled={busy}
+              onPress={() => void handleRespond('accept')}
+              scaleTo={0.96}
+              style={styles.acceptBtn}
+            >
+              <FlatIcon name="bolt" size={15} color="#FFFFFF" />
+              <Text style={styles.acceptText}>{busy ? 'Entrando…' : 'Aceptar y jugar'}</Text>
+            </PressableScale>
+          </View>
         </View>
       </View>
-    </View>
-  );
+    );
+  }
+
+  /* ---------------- 2) RESULTADO DE DUELO COMPLETADO ---------------- */
+  if (completedDuel) {
+    const isCh = completedDuel.challenger_handle.toLowerCase() === handle.toLowerCase();
+    const rival = isCh ? completedDuel.opponent_json : completedDuel.challenger_json;
+    const myScore = isCh ? completedDuel.challenger_score ?? 0 : completedDuel.opponent_score ?? 0;
+    const oppScore = isCh ? completedDuel.opponent_score ?? 0 : completedDuel.challenger_score ?? 0;
+    const iWon = completedDuel.winner_handle?.toLowerCase() === handle.toLowerCase();
+    const tie = completedDuel.winner_handle === null;
+
+    const dismissDone = () => {
+      setDismissedIds((prev) => [...prev, `done:${completedDuel.id}`]);
+      setCompletedDuel(null);
+    };
+
+    return (
+      <View style={styles.wrap} pointerEvents="box-none">
+        <View style={[styles.card, { borderColor: iWon ? THEME.green : '#6D4AFF' }]}>
+          <View style={styles.topRow}>
+            <View style={[styles.avatar, { backgroundColor: iWon ? PASTEL.mint : PASTEL.violet }]}>
+              <FlatIcon name={iWon ? 'crown' : 'trophy'} size={24} color={iWon ? '#F2A318' : '#6D4AFF'} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.tagText, { color: iWon ? THEME.green : '#6D4AFF' }]}>
+                RESULTADO DEL DUELO · {completedDuel.level}
+              </Text>
+              <Text style={styles.title} numberOfLines={2}>
+                {iWon ? '¡Ganaste el duelo!' : tie ? '¡Empate épico!' : '¡Terminó tu duelo!'}
+              </Text>
+              <Text style={styles.sub}>
+                Tú {myScore} pts vs {rival?.playerName ?? 'Rival'} {oppScore} pts
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.actions}>
+            <PressableScale onPress={dismissDone} scaleTo={0.96} style={styles.declineBtn}>
+              <Text style={styles.declineText}>Cerrar</Text>
+            </PressableScale>
+            <PressableScale
+              onPress={() => {
+                const targetId = completedDuel.id;
+                dismissDone();
+                openScreen({ name: 'duel', duelId: targetId });
+              }}
+              scaleTo={0.96}
+              style={[styles.acceptBtn, { backgroundColor: '#6D4AFF' }]}
+            >
+              <FlatIcon name="trophy" size={15} color="#FFFFFF" />
+              <Text style={styles.acceptText}>Ver resultado</Text>
+            </PressableScale>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  return null;
 }
 
 const styles = StyleSheet.create({

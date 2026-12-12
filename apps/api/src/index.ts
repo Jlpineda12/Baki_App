@@ -490,11 +490,6 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/duels/submit') {
-      if (!accountLimiter.allow(`duel:${clientIp(req)}`)) {
-        res.setHeader('Retry-After', '60');
-        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
-        return;
-      }
       const body = await readJsonBody<Record<string, unknown>>(req);
       const out = await submitDuelResult(body);
       if (!out.ok) {

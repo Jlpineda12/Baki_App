@@ -33,7 +33,7 @@ export type DuelApiResponse<T> =
   | { ok: true; data: T }
   | { ok: false; code?: string; error: string };
 
-const TIMEOUT_MS = 8000;
+const TIMEOUT_MS = 15000;
 
 async function postDuel<T>(path: string, body: Record<string, unknown>): Promise<DuelApiResponse<T>> {
   const controller = new AbortController();
@@ -85,7 +85,7 @@ export function submitDuelScores(handle: string, pin: string, duelId: string, ro
 }
 
 export function fetchPendingDuelInvites(handle: string, pin: string) {
-  return postDuel<{ invites: DuelRecordDTO[] }>('/api/duels/pending', { handle, pin });
+  return postDuel<{ invites: DuelRecordDTO[]; recentCompleted?: DuelRecordDTO[] }>('/api/duels/pending', { handle, pin });
 }
 
 export function respondDuelInvite(handle: string, pin: string, duelId: string, action: 'accept' | 'decline') {

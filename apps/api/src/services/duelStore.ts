@@ -144,6 +144,41 @@ async function saveDuel(row: DuelRecord): Promise<void> {
   });
 }
 
+/**
+ * Actualización atómica parcial por columna: evita que dos jugadores terminando
+ * al mismo segundo se pisen el puntaje mutuamente con `null`.
+ */
+async function patchDuel(id: string, patch: Partial<DuelRecord>): Promise<DuelRecord | null> {
+  const sb = supabaseConfig();
+  if (sb) {
+    const res = await fetch(`${sb.url}/rest/v1/baki_duels?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: supabaseHeaders(sb.key, {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Prefer: 'return=representation',
+      }),
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase duel patch failed (${res.status}): ${detail}`);
+    }
+    const rows = (await res.json()) as DuelRecord[];
+    return rows[0] ?? null;
+  }
+
+  return withDuelLock(async () => {
+    const map = await readLocalDuels();
+    const existing = map[id];
+    if (!existing) return null;
+    const merged: DuelRecord = { ...existing, ...patch };
+    map[id] = merged;
+    await writeLocalDuels(map);
+    return merged;
+  });
+}
+
 async function findDuelById(id: string): Promise<DuelRecord | null> {
   const sb = supabaseConfig();
   if (sb) {
@@ -243,14 +278,6 @@ export async function createDuel(input: {
   if (!isDuelUnlocked(me.level)) return DUEL_LOCKED_ERR;
 
   const existingDuels = await listDuelsForPlayer(me.handle);
-  if (countDuelsToday(existingDuels, me.handle) >= MAX_DUELS_PER_DAY) {
-    return {
-      ok: false,
-      status: 429,
-      code: 'daily_duel_limit',
-      error: `Ya alcanzaste tu cupo de ${MAX_DUELS_PER_DAY} duelos por hoy. ¡Vuelve mañana por más retos!`,
-    };
-  }
 
   let opponent: PublicPlayerCard | null = null;
   const rawOpp = String(input.opponentHandle ?? '').trim();
@@ -270,6 +297,37 @@ export async function createDuel(input: {
         error: `Solo puedes retar a compañeros de tu mismo nivel (${me.level}). ${opponent.playerName} está en ${opponent.level}.`,
       };
     }
+
+    // Si ese compañero YA me envió una invitación abierta recientemente, nos unimos a ESE mismo duelo
+    // en lugar de crear dos partidas paralelas separadas (antes de contar el cupo diario).
+    const cutoffMs = Date.now() - 15 * 60 * 1000;
+    const oppLower = opponent.handle.toLowerCase();
+    const meLower = me.handle.toLowerCase();
+    const existingReverse = existingDuels.find(
+      (d) =>
+        (d.status === 'invited' || d.status === 'waiting') &&
+        d.challenger_handle.toLowerCase() === oppLower &&
+        d.opponent_handle?.toLowerCase() === meLower &&
+        d.opponent_score === null &&
+        Date.parse(d.created_at) >= cutoffMs
+    );
+    if (existingReverse) {
+      const activated = await patchDuel(existingReverse.id, {
+        status: 'active',
+        opponent_json: me,
+        updated_at: new Date().toISOString(),
+      });
+      if (activated) return { ok: true, data: activated };
+    }
+  }
+
+  if (countDuelsToday(existingDuels, me.handle) >= MAX_DUELS_PER_DAY) {
+    return {
+      ok: false,
+      status: 429,
+      code: 'daily_duel_limit',
+      error: `Ya alcanzaste tu cupo de ${MAX_DUELS_PER_DAY} duelos por hoy. ¡Vuelve mañana por más retos!`,
+    };
   }
 
   const now = new Date().toISOString();
@@ -348,15 +406,15 @@ export async function joinDuelByCode(input: {
   return { ok: true, data: updated };
 }
 
-/** Devuelve invitaciones entrantes activas (últimos 10 minutos) donde el usuario es el retado. */
+/** Devuelve invitaciones entrantes activas y duelos completados recientemente (para avisar el resultado en vivo). */
 export async function getPendingDuelInvites(input: {
   handle?: unknown;
   pin?: unknown;
-}): Promise<DuelStoreResult<{ invites: DuelRecord[] }>> {
+}): Promise<DuelStoreResult<{ invites: DuelRecord[]; recentCompleted: DuelRecord[] }>> {
   const auth = await verifyAccountCredentials(input.handle, input.pin);
   if (!auth.ok) return auth;
   const me = auth.data;
-  if (!isDuelUnlocked(me.level)) return { ok: true, data: { invites: [] } };
+  if (!isDuelUnlocked(me.level)) return { ok: true, data: { invites: [], recentCompleted: [] } };
 
   const all = await listDuelsForPlayer(me.handle);
   const cutoffMs = Date.now() - 10 * 60 * 1000;
@@ -367,7 +425,10 @@ export async function getPendingDuelInvites(input: {
       d.opponent_handle?.toLowerCase() === myHandleLower &&
       Date.parse(d.created_at) >= cutoffMs
   );
-  return { ok: true, data: { invites } };
+  const recentCompleted = all.filter(
+    (d) => d.status === 'completed' && Date.parse(d.updated_at) >= cutoffMs
+  );
+  return { ok: true, data: { invites, recentCompleted } };
 }
 
 /** Acepta o rechaza un reto (el retador también puede cancelar su propia invitación pendiente). */
@@ -429,20 +490,23 @@ export async function respondToDuelInvite(input: {
     return { ok: true, data: updated };
   }
 
-  // decline / cancel
+  // decline / cancel (nunca cancela un duelo ya aceptado o donde alguien ya envió puntaje)
   if (!isOpponent && !isChallenger) {
     return { ok: false, status: 403, code: 'not_participant', error: 'No eres parte de este duelo.' };
   }
-  if (duel.status === 'completed') {
+  if (
+    duel.status === 'completed' ||
+    duel.status === 'active' ||
+    duel.challenger_score !== null ||
+    duel.opponent_score !== null
+  ) {
     return { ok: true, data: duel };
   }
-  const updated: DuelRecord = {
-    ...duel,
+  const updated = await patchDuel(duel.id, {
     status: 'declined',
     updated_at: new Date().toISOString(),
-  };
-  await saveDuel(updated);
-  return { ok: true, data: updated };
+  });
+  return { ok: true, data: updated ?? { ...duel, status: 'declined' } };
 }
 
 /** Devuelve el estado actualizado de un duelo específico (usado en sala de espera y sincronización en vivo). */
@@ -499,24 +563,40 @@ export async function submitDuelResult(input: {
     return { ok: true, data: duel };
   }
 
-  const next: DuelRecord = {
-    ...duel,
-    challenger_json: isChallenger ? me : duel.challenger_json,
-    opponent_json: isOpponent ? me : duel.opponent_json,
-    challenger_score: isChallenger ? totalScore : duel.challenger_score,
-    opponent_score: isOpponent ? totalScore : duel.opponent_score,
-    challenger_rounds: isChallenger ? rounds : duel.challenger_rounds,
-    opponent_rounds: isOpponent ? rounds : duel.opponent_rounds,
-    updated_at: new Date().toISOString(),
-  };
+  const now = new Date().toISOString();
+  const myPatch: Partial<DuelRecord> = isChallenger
+    ? {
+        challenger_json: me,
+        challenger_score: totalScore,
+        challenger_rounds: rounds,
+        updated_at: now,
+      }
+    : {
+        opponent_json: me,
+        opponent_score: totalScore,
+        opponent_rounds: rounds,
+        updated_at: now,
+      };
 
-  if (next.challenger_score !== null && next.opponent_score !== null) {
-    next.status = 'completed';
-    if (next.challenger_score > next.opponent_score) next.winner_handle = next.challenger_handle;
-    else if (next.opponent_score > next.challenger_score) next.winner_handle = next.opponent_handle;
-    else next.winner_handle = null; // empate
+  const patched = await patchDuel(duel.id, myPatch);
+  if (!patched) {
+    return { ok: false, status: 404, code: 'duel_not_found', error: 'Duelo no encontrado.' };
   }
 
-  await saveDuel(next);
-  return { ok: true, data: next };
+  if (patched.challenger_score !== null && patched.opponent_score !== null && patched.status !== 'completed') {
+    const winner_handle =
+      patched.challenger_score > patched.opponent_score
+        ? patched.challenger_handle
+        : patched.opponent_score > patched.challenger_score
+          ? patched.opponent_handle
+          : null;
+    const completed = await patchDuel(duel.id, {
+      status: 'completed',
+      winner_handle,
+      updated_at: new Date().toISOString(),
+    });
+    return { ok: true, data: completed ?? { ...patched, status: 'completed', winner_handle } };
+  }
+
+  return { ok: true, data: patched };
 }

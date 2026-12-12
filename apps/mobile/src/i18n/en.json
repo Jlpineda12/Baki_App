@@ -2372,5 +2372,9 @@
   "En espera": "Waiting",
   "Acción inválida.": "Invalid action.",
   "Solo el jugador retado puede aceptar.": "Only the challenged player can accept.",
-  "Esta invitación ya fue cancelada.": "This invite was already canceled."
+  "Esta invitación ya fue cancelada.": "This invite was already canceled.",
+  "RESULTADO DEL DUELO · {0}": "DUEL RESULT · {0}",
+  "¡Terminó tu duelo!": "Your duel finished!",
+  "Tú {0} pts vs {1} {2} pts": "You {0} pts vs {1} {2} pts",
+  "Esperando a que {0} termine sus 5 rondas… (se actualiza solo)": "Waiting for {0} to finish their 5 rounds… (updates automatically)"
 }
