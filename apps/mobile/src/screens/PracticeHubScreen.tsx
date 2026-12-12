@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../i18n';
 import { FlatIcon, resolveFlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
@@ -117,6 +117,7 @@ export function PracticeHubScreen() {
   const [activeTab, setActiveTab] = useState<HubCategory>('topics');
   const [lockedHint, setLockedHint] = useState<string | null>(null);
   const [levelPickerOpen, setLevelPickerOpen] = useState(false);
+  const [guideChapterIdx, setGuideChapterIdx] = useState<number | null>(null);
 
   const completedTitles = useMemo(() => {
     const set = new Set<string>();
@@ -371,10 +372,21 @@ export function PracticeHubScreen() {
                   <Text style={styles.chapterTitle}>{chap.title}</Text>
                 </View>
                 <View style={styles.chapterProgressBox}>
-                  <Text style={[styles.chapterCount, { color: chap.color }]}>
-                    {chapDone}/{slice.length}
-                  </Text>
-                  <View style={{ width: 64 }}>
+                  <View style={ui.row}>
+                    <Text style={[styles.chapterCount, { color: chap.color }]}>
+                      {chapDone}/{slice.length}
+                    </Text>
+                    <PressableScale
+                      onPress={() => setGuideChapterIdx(CHAPTERS.indexOf(chap))}
+                      hapticKind="select"
+                      scaleTo={0.94}
+                      style={[styles.guidePill, { borderColor: `${chap.color}40` }]}
+                    >
+                      <FlatIcon name="book" size={13} color={chap.color} />
+                      <Text style={[styles.guidePillText, { color: chap.color }]}>Guía</Text>
+                    </PressableScale>
+                  </View>
+                  <View style={{ width: 92 }}>
                     <AnimatedBar
                       value={slice.length > 0 ? chapDone / slice.length : 0}
                       colors={[chap.color, chap.color]}
@@ -581,6 +593,84 @@ export function PracticeHubScreen() {
             </View>
           );
         })}
+
+        {/* Guía de Sección estilo Duolingo Guidebook (frases clave con audio + reglas + errores típicos) */}
+        <Modal
+          visible={guideChapterIdx !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setGuideChapterIdx(null)}
+        >
+          <View style={styles.guideBackdrop}>
+            <View style={styles.guideModal}>
+              {guideChapterIdx !== null && CHAPTERS[guideChapterIdx] ? (() => {
+                const chap = CHAPTERS[guideChapterIdx]!;
+                const slice = units.slice(chap.start, chap.end);
+                return (
+                  <>
+                    <View style={ui.rowBetween}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={[styles.chapterKicker, { color: chap.color }]}>
+                          GUÍA · {chap.label} ({progress.level})
+                        </Text>
+                        <Text style={styles.guideModalTitle}>{chap.title}</Text>
+                      </View>
+                      <PressableScale
+                        onPress={() => setGuideChapterIdx(null)}
+                        style={styles.guideCloseBtn}
+                        accessibilityLabel="Cerrar guía"
+                      >
+                        <FlatIcon name="close" size={18} color={THEME.ink} />
+                      </PressableScale>
+                    </View>
+
+                    <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 12 }} showsVerticalScrollIndicator={false}>
+                      {slice.map((u) => {
+                        const keyPhrase = u.lessons?.[0]?.phrases?.[0];
+                        return (
+                          <View key={u.id} style={styles.guideUnitBox}>
+                            <View style={ui.rowBetween}>
+                              <Text style={[styles.guideUnitTag, { color: chap.color }]}>ISLA {u.n} · {u.title}</Text>
+                              <Text style={styles.guideUnitEs}>{u.titleEs}</Text>
+                            </View>
+                            <View style={styles.guideGrammarRow}>
+                              <FlatIcon name="bulb" size={14} color="#6D4AFF" />
+                              <Text style={styles.guideGrammarText}>
+                                <Text style={{ fontWeight: '800' }}>{u.grammar.title}: </Text>
+                                {u.grammar.explain[0]}
+                              </Text>
+                            </View>
+                            {u.grammar.watchOut ? (
+                              <View style={styles.guideWarnBox}>
+                                <FlatIcon name="alert" size={13} color={THEME.red} />
+                                <Text style={styles.guideWarnText}>{u.grammar.watchOut}</Text>
+                              </View>
+                            ) : null}
+                            {keyPhrase ? (
+                              <PressableScale
+                                onPress={() => sayEnglish(keyPhrase.en, locale)}
+                                hapticKind="light"
+                                style={styles.guidePhraseBtn}
+                              >
+                                <FlatIcon name="volume" size={15} color="#6D4AFF" />
+                                <View style={{ flex: 1 }}>
+                                  <Text style={styles.guidePhraseEn}>{keyPhrase.en}</Text>
+                                  <Text style={styles.guidePhraseEs}>{keyPhrase.es}</Text>
+                                </View>
+                              </PressableScale>
+                            ) : null}
+                          </View>
+                        );
+                      })}
+                    </ScrollView>
+
+                    <Button label="¡Entendido!" icon="checkmark-circle" onPress={() => setGuideChapterIdx(null)} />
+                  </>
+                );
+              })() : null}
+            </View>
+          </View>
+        </Modal>
       </View>
     );
   };
@@ -1218,6 +1308,117 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.extraBold,
     fontSize: 13,
     fontWeight: '800',
+  },
+  guidePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADIUS.pill,
+    borderWidth: 1.5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  guidePillText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  guideBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(24,25,32,0.48)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  guideModal: {
+    width: '100%',
+    maxWidth: 520,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
+    padding: 20,
+    gap: 14,
+  },
+  guideModalTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 20,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
+  guideCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: THEME.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guideUnitBox: {
+    backgroundColor: '#FAF9FC',
+    borderRadius: 18,
+    padding: 13,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#ECEAF3',
+  },
+  guideUnitTag: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  guideUnitEs: {
+    fontFamily: FONTS.semi,
+    fontSize: 12,
+    color: THEME.ink3,
+  },
+  guideGrammarRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+  },
+  guideGrammarText: {
+    flex: 1,
+    fontFamily: FONTS.semi,
+    fontSize: 13,
+    lineHeight: 18,
+    color: THEME.ink,
+  },
+  guideWarnBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    backgroundColor: PASTEL.blush,
+    borderRadius: 12,
+    padding: 9,
+  },
+  guideWarnText: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#A32037',
+  },
+  guidePhraseBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingVertical: 9,
+    paddingHorizontal: 11,
+    borderWidth: 1,
+    borderColor: '#E8E4F4',
+  },
+  guidePhraseEn: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: THEME.ink,
+  },
+  guidePhraseEs: {
+    fontFamily: FONTS.semi,
+    fontSize: 12,
+    color: THEME.ink2,
   },
   desktopIslandIcon: {
     width: 48,

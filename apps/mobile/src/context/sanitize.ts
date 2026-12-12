@@ -94,6 +94,22 @@ export function sanitizeProgress(raw: unknown, fallback: Progress): Progress {
     dailyGoal: optional(p.dailyGoal, typeof p.dailyGoal === 'number' && Number.isFinite(p.dailyGoal), () =>
       Math.max(1, Math.min(10, Math.round(p.dailyGoal as number)))
     ),
+    mistakes: optional(p.mistakes, Array.isArray(p.mistakes), () =>
+      (p.mistakes as unknown[])
+        .filter(
+          (m): m is NonNullable<Progress['mistakes']>[number] =>
+            isObj(m) && typeof m.id === 'string' && typeof m.q === 'string' && Array.isArray(m.opts)
+        )
+        .slice(0, 40)
+    ),
+    claimedQuests: optional(p.claimedQuests, isObj(p.claimedQuests), () =>
+      Object.fromEntries(
+        Object.entries(p.claimedQuests as Record<string, unknown>).map(([day, ids]) => [day, strArr(ids)])
+      )
+    ),
+    mistakesClearedLog: optional(p.mistakesClearedLog, isObj(p.mistakesClearedLog), () =>
+      record(p.mistakesClearedLog, (x): x is number => typeof x === 'number' && Number.isFinite(x))
+    ),
     reminders: optional(p.reminders, isObj(p.reminders), () => {
       const r = p.reminders as Record<string, unknown>;
       return { enabled: r.enabled === true, hour: Math.max(0, Math.min(23, Math.round(num(r.hour, 19)))) };

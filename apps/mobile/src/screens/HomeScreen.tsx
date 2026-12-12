@@ -17,7 +17,7 @@ import { LEVEL_DIFFICULTY_ES } from '../components/GameIslands';
 import { BakiBuddy, BakiSpeechBubble, type BakiState } from '../components/BakiBuddy';
 import { FlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { OptionButton } from '../components/MultipleChoice';
-import { PressableScale, Reveal } from '../components/motion';
+import { AnimatedBar, haptic, PressableScale, Reveal } from '../components/motion';
 import { Badge, Button, Card, ui, type IconName } from '../components/ui';
 import { displayPetName, moodMessage } from '../game/pet';
 import { sayEnglish } from '../services/neuralTts';
@@ -165,6 +165,10 @@ export function HomeScreen() {
     league,
     replayTutorial,
     petStage,
+    mistakes,
+    recordMistake,
+    dailyQuests,
+    claimDailyQuest,
   } = useGame();
 
   const [trapIdx, setTrapIdx] = useState(0);
@@ -447,6 +451,76 @@ export function HomeScreen() {
         )}
       </Reveal>
 
+      {/* En móvil / pantallas sin panel derecho: Bóveda de Errores y Misiones del día compactas */}
+      {!isWideDesktop && (mistakes.length > 0 || dailyQuests.some((q) => !q.claimed)) ? (
+        <Reveal index={1}>
+          <View style={{ gap: 10 }}>
+            {mistakes.length > 0 ? (
+              <PressableScale
+                onPress={() => openScreen({ name: 'mistakes' })}
+                scaleTo={0.98}
+                hapticKind="select"
+                style={styles.vaultBanner}
+              >
+                <View style={styles.vaultIcon}>
+                  <FlatIcon name="shield" size={18} color="#FF7A3D" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.vaultTitle}>Bóveda de Errores</Text>
+                  <Text style={styles.vaultSub}>
+                    Tienes {mistakes.length} {mistakes.length === 1 ? 'fallo' : 'fallos'} listos para dominar (+XP)
+                  </Text>
+                </View>
+                <FlatIcon name="chevron-right" size={16} color="#D95D22" />
+              </PressableScale>
+            ) : null}
+
+            <View style={styles.questBox}>
+              <View style={ui.rowBetween}>
+                <View style={ui.row}>
+                  <FlatIcon name="trophy" size={16} color="#6D4AFF" />
+                  <Text style={styles.questBoxTitle}>Misiones del día</Text>
+                </View>
+                <Text style={styles.questBoxCount}>
+                  {dailyQuests.filter((q) => q.done).length}/{dailyQuests.length}
+                </Text>
+              </View>
+              {dailyQuests.map((q) => (
+                <View key={q.id} style={{ gap: 5 }}>
+                  <View style={ui.rowBetween}>
+                    <Text style={styles.questLine} numberOfLines={1}>
+                      {q.titleEs}
+                    </Text>
+                    {q.done && !q.claimed ? (
+                      <PressableScale
+                        onPress={() => {
+                          haptic('success');
+                          claimDailyQuest(q.id);
+                        }}
+                        scaleTo={0.94}
+                        style={styles.questClaimBtn}
+                      >
+                        <Text style={styles.questClaimText}>Cobrar +{q.rewardCoins}</Text>
+                      </PressableScale>
+                    ) : (
+                      <Text style={[styles.questMeta, q.claimed && { color: THEME.green }]}>
+                        {q.claimed ? 'Cobrada ✓' : `${q.current}/${q.target}`}
+                      </Text>
+                    )}
+                  </View>
+                  <AnimatedBar
+                    value={q.target > 0 ? q.current / q.target : 0}
+                    colors={q.done ? [THEME.green, THEME.green] : ['#6D4AFF', '#6D4AFF']}
+                    height={6}
+                    track="#ECEAF3"
+                  />
+                </View>
+              ))}
+            </View>
+          </View>
+        </Reveal>
+      ) : null}
+
       {/* Extras rápidos: 4 columnas en escritorio, 2x2 limpio en móvil */}
       <Reveal index={2}>
         <Text style={[TYPE.title2, { paddingHorizontal: 2 }]}>Retos extra</Text>
@@ -557,7 +631,19 @@ export function HomeScreen() {
                     label={opt}
                     state={state}
                     disabled={trapPicked !== null}
-                    onPress={() => setTrapPicked(idx)}
+                    onPress={() => {
+                      setTrapPicked(idx);
+                      if (idx !== currentTrap.answerIndex) {
+                        recordMistake({
+                          source: 'spanglish',
+                          q: `Spanglish · Evita “${currentTrap.spanglishSentence}”. ¿Cómo lo diría un nativo?`,
+                          opts: currentTrap.options,
+                          a: currentTrap.answerIndex,
+                          why: `${currentTrap.naturalSentence} — ${currentTrap.whyEs}`,
+                          speak: currentTrap.naturalSentence,
+                        });
+                      }
+                    }}
                   />
                 );
               })}
@@ -922,4 +1008,43 @@ const styles = StyleSheet.create({
   trapNaturalText: { flex: 1, fontFamily: FONTS.extraBold, fontSize: 15, fontWeight: '800', color: THEME.green },
   listenMiniBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FFFFFF', paddingHorizontal: 11, paddingVertical: 6, borderRadius: RADIUS.pill },
   listenMiniText: { fontFamily: FONTS.bold, fontSize: 12, fontWeight: '700', color: THEME.green },
+  vaultBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: PASTEL.peach,
+    borderRadius: 22,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#FFD8BD',
+  },
+  vaultIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vaultTitle: { fontFamily: FONTS.displayBold, fontSize: 15.5, fontWeight: '700', color: THEME.ink },
+  vaultSub: { fontFamily: FONTS.semi, fontSize: 12.5, color: '#9E4315' },
+  questBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 15,
+    gap: 10,
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+  },
+  questBoxTitle: { fontFamily: FONTS.displayBold, fontSize: 15.5, fontWeight: '700', color: THEME.ink },
+  questBoxCount: { fontFamily: FONTS.extraBold, fontSize: 13, fontWeight: '800', color: '#6D4AFF' },
+  questLine: { flex: 1, fontFamily: FONTS.bold, fontSize: 13, color: THEME.ink },
+  questMeta: { fontFamily: FONTS.extraBold, fontSize: 12, color: THEME.ink3 },
+  questClaimBtn: {
+    backgroundColor: THEME.green,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  questClaimText: { fontFamily: FONTS.extraBold, fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' },
 });

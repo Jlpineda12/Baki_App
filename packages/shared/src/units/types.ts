@@ -10,20 +10,20 @@ import type { PracticeLevel, WritingPrompt } from '../practice/types.js';
  * A1–A2 explican en español; de B1 en adelante, en inglés (con traducción opcional).
  */
 
-/** Pregunta de práctica o quiz: opción múltiple (`mc`), bloques (`blocks`) o emparejar (`match`). */
+/** Pregunta de práctica o quiz: opción múltiple (`mc`), bloques (`blocks`), audio+bloques (`audio-blocks`) o pares (`match`). */
 export interface UnitQuestion {
   q: string;
   opts: string[];
   a: number;
   /** Por qué es la respuesta correcta (se muestra al responder). */
   why?: string;
-  /** Tipo de interacción: `mc`, `blocks` (armar oración) o `match` (unir pares). */
-  kind?: 'mc' | 'blocks' | 'match';
-  /** Bloques en el orden correcto cuando `kind === 'blocks'`. `opts` contiene los mismos bloques desordenados. */
+  /** Tipo de interacción: `mc`, `blocks`, `audio-blocks` (escucha y arma) o `match` (unir pares). */
+  kind?: 'mc' | 'blocks' | 'audio-blocks' | 'match';
+  /** Bloques en el orden correcto cuando `kind === 'blocks' | 'audio-blocks'`. `opts` contiene los mismos bloques desordenados. */
   blocks?: string[];
   /** Pares clave-significado cuando `kind === 'match'`. */
   pairs?: Array<{ left: string; right: string }>;
-  /** Frase completa en inglés para reproducir en audio al responder (opcional). */
+  /** Frase completa en inglés para reproducir en audio (obligatoria en `audio-blocks`, opcional en otros). */
   speak?: string;
 }
 

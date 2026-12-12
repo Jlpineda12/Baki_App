@@ -79,9 +79,14 @@ function Question({
   onPick: (i: number) => void;
 }) {
   const { locale } = useAppState();
-  const isBlocks = q.kind === 'blocks' && Boolean(q.blocks?.length);
+  const isAudioBlocks = q.kind === 'audio-blocks' && Boolean(q.blocks?.length);
+  const isBlocks = (q.kind === 'blocks' || isAudioBlocks) && Boolean(q.blocks?.length);
   const [placed, setPlaced] = useState<number[]>([]);
   const answered = picked !== undefined;
+
+  useEffect(() => {
+    if (isAudioBlocks && q.speak) sayEnglish(q.speak, locale);
+  }, [isAudioBlocks, q.speak, locale]);
 
   if (isBlocks && q.blocks) {
     const right = picked === q.a;
@@ -98,6 +103,12 @@ function Question({
           {index !== undefined ? <Text style={{ color: THEME.ink3 }}>{index + 1}  </Text> : null}
           {q.q}
         </Text>
+        {isAudioBlocks && q.speak ? (
+          <View style={ui.row}>
+            <Button label="Escuchar frase" icon="volume-high" small onPress={() => sayEnglish(q.speak!, locale)} />
+            <Button label="Lento" icon="speedometer-outline" small variant="secondary" onPress={() => sayEnglish(q.speak!, locale, { slow: true })} />
+          </View>
+        ) : null}
         <View
           style={[
             styles.blockTray,
@@ -746,7 +757,7 @@ function SkillStep({
 /* -------------------------------- 8. Quiz final (1 pregunta por pantalla) -------------------------------- */
 
 function QuizStep({ unit }: { unit: Unit }) {
-  const { finishUnitQuiz, goBack } = useGame();
+  const { finishUnitQuiz, goBack, recordMistake } = useGame();
   const [attempt, setAttempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
   const quiz = useMemo(() => buildUnitQuiz(unit, attempt), [unit, attempt]);
   const [idx, setIdx] = useState(0);
@@ -757,7 +768,21 @@ function QuizStep({ unit }: { unit: Unit }) {
 
   const next = () => {
     if (!q) return;
-    const nowCorrect = correct + (picked === q.a ? 1 : 0);
+    const isRight = picked === q.a;
+    if (!isRight) {
+      recordMistake({
+        source: 'quiz',
+        q: q.q,
+        opts: q.opts,
+        a: q.a,
+        why: q.why,
+        kind: q.kind,
+        blocks: q.blocks,
+        pairs: q.pairs,
+        speak: q.speak,
+      });
+    }
+    const nowCorrect = correct + (isRight ? 1 : 0);
     if (idx + 1 < quiz.length) {
       setCorrect(nowCorrect);
       setIdx(idx + 1);

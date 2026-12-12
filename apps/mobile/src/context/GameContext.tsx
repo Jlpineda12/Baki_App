@@ -10,11 +10,13 @@ import React, {
 import {
   applyActivityToStreak,
   flameTier,
+  getDailyQuests,
   isoWeekKey,
   localDateKey,
   QUIZ_PASS,
   unitStars,
   visibleStreak,
+  type DailyQuestItem,
   type FlameTier,
   type PracticeLevel,
   type StreakMilestone,
@@ -67,6 +69,21 @@ export interface ActivityEntry {
   at: number;
 }
 
+export interface SavedMistake {
+  id: string;
+  source: 'quiz' | 'spanglish' | 'listening' | 'reading';
+  q: string;
+  opts: string[];
+  a: number;
+  why?: string;
+  kind?: 'mc' | 'blocks' | 'audio-blocks' | 'match';
+  blocks?: string[];
+  pairs?: Array<{ left: string; right: string }>;
+  speak?: string;
+  wrongCount: number;
+  lastMissedAt: number;
+}
+
 export interface Progress {
   xp: number;
   coins: number;
@@ -110,6 +127,12 @@ export interface Progress {
   tutorialDone?: boolean;
   /** Actividades por día para cumplir la meta (personalizable en Ajustes; por defecto DAILY_GOAL). */
   dailyGoal?: number;
+  /** Bóveda de errores recientes para repaso adaptativo (máximo 40). */
+  mistakes?: SavedMistake[];
+  /** Misiones diarias cobradas por fecha. */
+  claimedQuests?: Record<string, string[]>;
+  /** Errores limpiados por fecha (alimenta las misiones diarias). */
+  mistakesClearedLog?: Record<string, number>;
 }
 
 export interface PlayerAccount {
@@ -166,6 +189,7 @@ export type Screen =
   | { name: 'event' }
   | { name: 'league' }
   | { name: 'unit'; unitId: string }
+  | { name: 'mistakes' }
   | { name: 'settings' }
   | { name: 'privacy' };
 
@@ -289,6 +313,13 @@ interface GameContextValue {
   /** Meta diaria efectiva (actividades por día). */
   dailyGoal: number;
   setDailyGoal: (goal: number) => void;
+  /** Bóveda de errores adaptativa (guarda fallos y los limpia al dominarlos). */
+  mistakes: SavedMistake[];
+  recordMistake: (mistake: Omit<SavedMistake, 'id' | 'wrongCount' | 'lastMissedAt'>) => void;
+  resolveMistake: (mistakeId: string) => void;
+  /** Misiones diarias competitivas con cofres reclamables. */
+  dailyQuests: Array<DailyQuestItem & { claimed: boolean }>;
+  claimDailyQuest: (questId: string) => { ok: boolean; coins?: number; xp?: number };
   completeOnboarding: (config: Partial<PetConfig>, level: PracticeLevel) => void;
   registerAccount: (input: RegisterAccountInput) => { ok: boolean; error?: string; account?: PlayerAccount };
   loginWithAccount: (accountId: string, pin?: string) => { ok: boolean; error?: string };
@@ -1470,6 +1501,87 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setLevel: (level) => setProgress((p) => ({ ...p, level })),
       dailyGoal: progress.dailyGoal ?? DAILY_GOAL,
       setDailyGoal: (goal) => setProgress((p) => ({ ...p, dailyGoal: Math.max(1, Math.min(10, Math.round(goal))) })),
+      mistakes: progress.mistakes ?? [],
+      recordMistake: (m) => {
+        const cleanQ = m.q.trim();
+        if (!cleanQ) return;
+        const id = `${m.source}:${cleanQ.toLowerCase().slice(0, 72)}`;
+        setProgress((p) => {
+          const list = p.mistakes ?? [];
+          const existing = list.find((x) => x.id === id);
+          const nextItem: SavedMistake = {
+            ...m,
+            id,
+            wrongCount: (existing?.wrongCount ?? 0) + 1,
+            lastMissedAt: Date.now(),
+          };
+          const merged = [nextItem, ...list.filter((x) => x.id !== id)].slice(0, 40);
+          return { ...p, mistakes: merged };
+        });
+      },
+      resolveMistake: (mistakeId) => {
+        const key = localDateKey();
+        const wk = isoWeekKey(key);
+        setProgress((p) => {
+          const list = p.mistakes ?? [];
+          if (!list.some((x) => x.id === mistakeId)) return p;
+          return {
+            ...p,
+            xp: p.xp + 6,
+            coins: p.coins + 4,
+            weeklyXp: { ...(p.weeklyXp ?? {}), [wk]: (p.weeklyXp?.[wk] ?? 0) + 6 },
+            mistakes: list.filter((x) => x.id !== mistakeId),
+            mistakesClearedLog: {
+              ...(p.mistakesClearedLog ?? {}),
+              [key]: (p.mistakesClearedLog?.[key] ?? 0) + 1,
+            },
+          };
+        });
+        bumpStats({ happiness: 4 });
+      },
+      dailyQuests: (() => {
+        const todayActs = progress.activityLog[todayKey] ?? [];
+        const todayXp = todayActs.reduce((sum, a) => sum + a.xp, 0);
+        const claimed = progress.claimedQuests?.[todayKey] ?? [];
+        const base = getDailyQuests(todayKey, {
+          todayActivitiesCount: todayActs.length,
+          todayXp,
+          dailyDropCount: (progress.dailyQuizDone[todayKey] ?? []).length,
+          minigamesPlayedToday: Object.keys(progress.minigameLog?.[todayKey] ?? {}).length,
+          mistakesClearedToday: progress.mistakesClearedLog?.[todayKey] ?? 0,
+          speakingDoneToday: todayActs.some((a) => a.kind === 'speaking'),
+        });
+        return base.map((q) => ({ ...q, claimed: claimed.includes(q.id) }));
+      })(),
+      claimDailyQuest: (questId) => {
+        const todayActs = progress.activityLog[todayKey] ?? [];
+        const todayXp = todayActs.reduce((sum, a) => sum + a.xp, 0);
+        const claimed = progress.claimedQuests?.[todayKey] ?? [];
+        if (claimed.includes(questId)) return { ok: false };
+        const q = getDailyQuests(todayKey, {
+          todayActivitiesCount: todayActs.length,
+          todayXp,
+          dailyDropCount: (progress.dailyQuizDone[todayKey] ?? []).length,
+          minigamesPlayedToday: Object.keys(progress.minigameLog?.[todayKey] ?? {}).length,
+          mistakesClearedToday: progress.mistakesClearedLog?.[todayKey] ?? 0,
+          speakingDoneToday: todayActs.some((a) => a.kind === 'speaking'),
+        }).find((item) => item.id === questId);
+        if (!q || !q.done) return { ok: false };
+        const wk = isoWeekKey(todayKey);
+        setProgress((p) => ({
+          ...p,
+          xp: p.xp + q.rewardXp,
+          coins: p.coins + q.rewardCoins,
+          weeklyXp: { ...(p.weeklyXp ?? {}), [wk]: (p.weeklyXp?.[wk] ?? 0) + q.rewardXp },
+          claimedQuests: {
+            ...(p.claimedQuests ?? {}),
+            [todayKey]: Array.from(new Set([...(p.claimedQuests?.[todayKey] ?? []), questId])),
+          },
+        }));
+        bumpStats({ happiness: 10, energy: 6 });
+        triggerPetEmotion('celebrate', 3600);
+        return { ok: true, coins: q.rewardCoins, xp: q.rewardXp };
+      },
       completeOnboarding: (config, level) => {
         registerAccount({
           playerName: config.name ?? 'Jugador',

@@ -8,3 +8,5 @@ export * from './error-hunt.js';
 export * from './pronunciation.js';
 export * from './experience-bank.js';
 export * from './language.js';
+export * from './feedback-bank.js';
+export * from './daily-quests.js';

@@ -146,7 +146,8 @@ function makeBlockQuestion(
   prompt: string,
   sentence: string,
   seed: string,
-  why?: string
+  why?: string,
+  kind: 'blocks' | 'audio-blocks' = 'blocks'
 ): UnitQuestion | null {
   const clean = sentence.replace(/[“”"]/g, '').trim().replace(/\s+/g, ' ');
   const words = clean.split(' ').filter(Boolean);
@@ -170,7 +171,7 @@ function makeBlockQuestion(
     q: prompt,
     opts,
     a: 0,
-    kind: 'blocks',
+    kind,
     blocks: target,
     speak: clean,
     why: why ?? clean,
@@ -388,16 +389,24 @@ export function buildGrammarPractice(unit: Unit, attempt = 0, size = 6): UnitQue
   const blockItems = unit.grammar.examples
     .map((ex, gi) => {
       const clean = ex.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s*→.*$/, '').trim();
+      const asAudio = gi % 2 === 1;
       return makeBlockQuestion(
-        spanish ? 'Ordena los bloques para armar la oración:' : 'Put the blocks in order:',
+        asAudio
+          ? spanish
+            ? 'Escucha la frase y ármala con los bloques:'
+            : 'Listen and build the sentence:'
+          : spanish
+            ? 'Ordena los bloques para armar la oración:'
+            : 'Put the blocks in order:',
         clean,
         `${seed}-gb-${gi}`,
-        unit.grammar.explain[0]
+        `${clean} · ${unit.grammar.explain[0] ?? ''}`.trim(),
+        asAudio ? 'audio-blocks' : 'blocks'
       );
     })
     .filter((x): x is UnitQuestion => x !== null);
 
-  const pickBlocks = seededShuffle(blockItems, `${seed}-b`).slice(0, 1);
+  const pickBlocks = seededShuffle(blockItems, `${seed}-b`).slice(0, 2);
   const pickMc = seededShuffle(mcItems, `${seed}-m`).slice(0, Math.min(size - pickBlocks.length, mcItems.length));
   return seededShuffle([...pickMc, ...pickBlocks], `${seed}-mix`);
 }
@@ -436,10 +445,17 @@ export function buildLessonPractice(unit: Unit, lessonIndex: number, attempt = 0
   const blockPool = lesson.phrases
     .map((ph, pi) =>
       makeBlockQuestion(
-        spanish ? `Construye la expresión para "${ph.es}":` : `Build the expression for "${ph.es}":`,
+        pi % 2 === 0
+          ? spanish
+            ? `Escucha y arma la expresión (${ph.es}):`
+            : `Listen and build the expression (${ph.es}):`
+          : spanish
+            ? `Construye la expresión para "${ph.es}":`
+            : `Build the expression for "${ph.es}":`,
         ph.en,
         `${seed}-lb-${pi}`,
-        ph.note
+        `${ph.en} — ${ph.es}${ph.note ? ` · ${ph.note}` : ''}`,
+        pi % 2 === 0 ? 'audio-blocks' : 'blocks'
       )
     )
     .filter((x): x is UnitQuestion => x !== null);

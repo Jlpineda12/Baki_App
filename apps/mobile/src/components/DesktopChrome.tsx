@@ -167,7 +167,22 @@ export function DesktopSidebar() {
  * muestra tu compañero Baki vivo (tocarlo lo acaricia), racha animada, monedas y acceso directo.
  */
 export function DesktopRightRail() {
-  const { progress, currentAccount, pet, petStage, streakView, todayActivities, dailyGoal, tab, setTab, petThePet } = useGame();
+  const {
+    progress,
+    currentAccount,
+    pet,
+    petStage,
+    streakView,
+    todayActivities,
+    dailyGoal,
+    dailyQuests,
+    claimDailyQuest,
+    mistakes,
+    tab,
+    setTab,
+    openScreen,
+    petThePet,
+  } = useGame();
   const activeToday = streakView.activeToday;
   const petName = displayPetName(pet.name);
   const playerLvl = levelFromXp(progress.xp);
@@ -270,6 +285,69 @@ export function DesktopRightRail() {
               <Text style={styles.railCtaText}>Ir a mis islas</Text>
             </PressableScale>
           ) : null}
+        </View>
+
+        {/* Acceso rápido a Bóveda de Errores si hay fallos pendientes */}
+        {mistakes.length > 0 ? (
+          <PressableScale
+            onPress={() => openScreen({ name: 'mistakes' })}
+            style={styles.mistakeRailCard}
+            hapticKind="select"
+          >
+            <View style={[styles.miniIcon, { backgroundColor: '#FFFFFF' }]}>
+              <FlatIcon name="shield" size={18} color="#FF7A3D" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.miniTitle}>Repasa tus errores</Text>
+              <Text style={[styles.miniSub, { color: '#C84B00' }]}>
+                {mistakes.length} {mistakes.length === 1 ? 'pendiente' : 'pendientes'} · +XP
+              </Text>
+            </View>
+            <FlatIcon name="chevron-right" size={15} color="#D95D22" />
+          </PressableScale>
+        ) : null}
+
+        {/* Misiones diarias competitivas (3 cofres reclamables) */}
+        <View style={styles.goalCard}>
+          <View style={styles.goalTop}>
+            <Text style={styles.goalTitle}>Misiones del día</Text>
+            <Text style={styles.goalCount}>
+              {dailyQuests.filter((q) => q.done).length}/{dailyQuests.length}
+            </Text>
+          </View>
+          <View style={{ gap: 10 }}>
+            {dailyQuests.map((q) => (
+              <View key={q.id} style={{ gap: 5 }}>
+                <View style={styles.questRowTop}>
+                  <Text style={styles.questTitle} numberOfLines={1}>
+                    {q.titleEs}
+                  </Text>
+                  {q.done && !q.claimed ? (
+                    <PressableScale
+                      onPress={() => {
+                        haptic('success');
+                        claimDailyQuest(q.id);
+                      }}
+                      scaleTo={0.94}
+                      style={styles.claimPill}
+                    >
+                      <Text style={styles.claimPillText}>+{q.rewardCoins}</Text>
+                    </PressableScale>
+                  ) : (
+                    <Text style={[styles.questNum, q.claimed && { color: THEME.green }]}>
+                      {q.claimed ? 'Listo' : `${q.current}/${q.target}`}
+                    </Text>
+                  )}
+                </View>
+                <AnimatedBar
+                  value={q.target > 0 ? q.current / q.target : 0}
+                  colors={q.done ? [THEME.green, THEME.green] : ['#FF7A3D', '#FF7A3D']}
+                  height={6}
+                  track="#ECEAF3"
+                />
+              </View>
+            ))}
+          </View>
         </View>
 
         {/* Acceso rápido contextual (sin duplicar la pestaña actual) */}
@@ -596,5 +674,44 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: THEME.ink2,
+  },
+  mistakeRailCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: PASTEL.peach,
+    borderRadius: 22,
+    padding: 13,
+    borderWidth: 1.5,
+    borderColor: '#FFD8BD',
+  },
+  questRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  questTitle: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 12.5,
+    color: THEME.ink,
+  },
+  questNum: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11.5,
+    color: THEME.ink3,
+  },
+  claimPill: {
+    backgroundColor: THEME.green,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  claimPillText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 });

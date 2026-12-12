@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import { seededShuffle } from '@lingopulse/shared';
+import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { enrichQuestionFeedback, seededShuffle } from '@lingopulse/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useOptionalGame } from '../context/GameContext';
 import { sayEnglish, stopAllAudio } from '../services/neuralTts';
@@ -18,18 +18,21 @@ const NATIVE = Platform.OS !== 'web';
 
 /**
  * Quiz AAA estilo Duolingo × Baki:
- * - 3 formatos interactivos reales: opción múltiple (`mc`), bloques (`blocks`) y unir pares (`match`).
- * - Compañero Baki vivo reaccionando con caja de texto + racha de aciertos + confeti flat.
- * - Banner animado de retroalimentación (verde / coral) al comprobar cada respuesta.
- * - Exige puntaje mínimo aprobatorio (anti-trampa) para desbloquear el siguiente paso.
+ * - 4 formatos interactivos: opción múltiple (`mc`), bloques (`blocks`),
+ *   escucha+bloques (`audio-blocks`) y unir pares (`match`).
+ * - Banco pedagógico de retroalimentación (`enrichQuestionFeedback`) + registro automático
+ *   en la Bóveda de Errores.
+ * - Atajos de teclado en escritorio web (`1–4`, `Enter`, `Espacio`).
+ * - Exige puntaje mínimo aprobatorio (anti-trampa) para avanzar.
  */
 
 export interface QuizItem {
+  id?: string;
   q: string;
   opts: string[];
   a: number;
   why?: string;
-  kind?: 'mc' | 'blocks' | 'match';
+  kind?: 'mc' | 'blocks' | 'audio-blocks' | 'match';
   blocks?: string[];
   pairs?: Array<{ left: string; right: string }>;
   speak?: string;
@@ -42,6 +45,8 @@ export function QuizRunner({
   items,
   onComplete,
   onRetryFresh,
+  onItemOutcome,
+  recordMistakes = true,
   compactOptions = false,
   minPassRatio = 0.65,
 }: {
@@ -52,10 +57,16 @@ export function QuizRunner({
   onComplete?: (correct: number, total: number) => void;
   /** Opcional: pide un nuevo lote de preguntas variadas al reintentar. */
   onRetryFresh?: () => void;
+  /** Callback por cada pregunta respondida (útil para Bóveda de Errores). */
+  onItemOutcome?: (item: QuizItem, correct: boolean) => void;
+  /** Guarda automáticamente los fallos en la Bóveda de Errores del estudiante. */
+  recordMistakes?: boolean;
   compactOptions?: boolean;
   /** Porcentaje mínimo para aprobar el paso (evita avanzar tocando al azar). */
   minPassRatio?: number;
 }) {
+  const { width } = useWindowDimensions();
+  const isDesktop = Platform.OS === 'web' && width >= 960;
   const { locale } = useAppState();
   const game = useOptionalGame();
   const valid = useMemo(
@@ -63,7 +74,7 @@ export function QuizRunner({
       items.filter((it) =>
         it.kind === 'match'
           ? Boolean(it.pairs && it.pairs.length >= 3)
-          : it.kind === 'blocks'
+          : it.kind === 'blocks' || it.kind === 'audio-blocks'
             ? Boolean(it.blocks && it.blocks.length >= 2 && it.opts.length === it.blocks.length)
             : it.opts.length > 1 && it.a >= 0 && it.a < it.opts.length
       ),
@@ -89,7 +100,8 @@ export function QuizRunner({
 
   const finished = results.length === valid.length && valid.length > 0;
   const item = valid[Math.min(idx, Math.max(0, valid.length - 1))];
-  const isBlocks = item?.kind === 'blocks' && Boolean(item.blocks?.length);
+  const isAudioBlocks = item?.kind === 'audio-blocks' && Boolean(item.blocks?.length);
+  const isBlocks = (item?.kind === 'blocks' || isAudioBlocks) && Boolean(item?.blocks?.length);
   const isMatch = item?.kind === 'match' && Boolean(item.pairs?.length);
 
   const shuffledRight = useMemo(() => {
@@ -106,6 +118,13 @@ export function QuizRunner({
   const answered = isMatch ? matchFinished : isBlocks ? blockChecked !== 'idle' : picked !== undefined;
   const isRightNow = isMatch ? matchErrors <= 1 : isBlocks ? blockChecked === 'right' : picked === item?.a;
 
+  // Auto-reproduce el audio al entrar en una ronda `audio-blocks`
+  useEffect(() => {
+    if (!finished && isAudioBlocks && item?.speak) {
+      sayEnglish(item.speak, locale);
+    }
+  }, [finished, isAudioBlocks, item?.speak, idx, round, locale]);
+
   useEffect(() => {
     if (answered) {
       drawerAnim.setValue(0);
@@ -120,9 +139,116 @@ export function QuizRunner({
     }
   }, [answered, drawerAnim]);
 
-  if (!valid.length || !item) return null;
+  const registerOutcome = (ok: boolean, wrongText?: string) => {
+    if (ok) {
+      const nextCombo = combo + 1;
+      setCombo(nextCombo);
+      if (nextCombo >= 3) setConfettiTick((t) => t + 1);
+    } else {
+      setCombo(0);
+      if (recordMistakes && item && game) {
+        const answerText = isBlocks && item.blocks ? item.blocks.join(' ') : item.opts[item.a] ?? '';
+        const enriched = enrichQuestionFeedback({
+          q: item.q,
+          answer: answerText,
+          wrongChosen: wrongText,
+          why: item.why,
+          kind: item.kind ?? 'mc',
+          level: game.progress.level,
+        });
+        game.recordMistake({
+          source: 'quiz',
+          q: item.q,
+          opts: item.opts,
+          a: item.a,
+          why: enriched.tip ? `${enriched.explanation} ${enriched.tip}` : enriched.explanation,
+          kind: item.kind,
+          blocks: item.blocks,
+          pairs: item.pairs,
+          speak: item.speak,
+        });
+      }
+    }
+    if (item) onItemOutcome?.(item, ok);
+  };
 
+  const checkBlocks = () => {
+    if (!item?.blocks || placedIdx.length < item.blocks.length) return;
+    const built = placedIdx.map((i) => item.opts[i] ?? '').join(' ').trim();
+    const expected = item.blocks.join(' ').trim();
+    const ok = built.toLowerCase() === expected.toLowerCase();
+    haptic(ok ? 'success' : 'error');
+    playSfx(ok ? 'correct' : 'wrong');
+    setBlockChecked(ok ? 'right' : 'wrong');
+    registerOutcome(ok, ok ? undefined : built);
+    game?.recordQuizOutcome(ok);
+    if (item.speak) sayEnglish(item.speak, locale);
+  };
+
+  const isLast = idx === valid.length - 1;
   const minNeeded = Math.max(1, Math.ceil(valid.length * minPassRatio));
+
+  const next = () => {
+    if (!answered) return;
+    stopAllAudio();
+    const out = [...results, isRightNow];
+    setResults(out);
+    if (isLast) {
+      const totalRight = out.filter(Boolean).length;
+      if (totalRight >= minNeeded) {
+        playSfx('fanfare');
+        setConfettiTick((t) => t + 1);
+        onComplete?.(totalRight, valid.length);
+      }
+      return;
+    }
+    setIdx(idx + 1);
+    setPicked(undefined);
+    setPlacedIdx([]);
+    setBlockChecked('idle');
+    setSelLeft(null);
+    setSelRight(null);
+    setMatchedLeft([]);
+    setMatchErrors(0);
+    setWrongPair(null);
+  };
+
+  // Atajos de teclado en escritorio web (1-4 eligen opción, Enter comprueba/continúa, Espacio repite audio)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || finished || !item) return;
+    const onKey = (ev: KeyboardEvent) => {
+      const tag = (ev.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (ev.key === 'Enter') {
+        if (answered) {
+          ev.preventDefault();
+          next();
+        } else if (isBlocks && item.blocks && placedIdx.length === item.blocks.length) {
+          ev.preventDefault();
+          checkBlocks();
+        }
+        return;
+      }
+      if (ev.code === 'Space' && item.speak) {
+        ev.preventDefault();
+        sayEnglish(item.speak, locale);
+        return;
+      }
+      if (!answered && !isBlocks && !isMatch) {
+        const n = Number(ev.key);
+        if (n >= 1 && n <= item.opts.length) {
+          ev.preventDefault();
+          const chosen = n - 1;
+          setPicked(chosen);
+          registerOutcome(chosen === item.a, item.opts[chosen]);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  if (!valid.length || !item) return null;
 
   if (finished) {
     const correct = results.filter(Boolean).length;
@@ -200,31 +326,6 @@ export function QuizRunner({
     );
   }
 
-  const isLast = idx === valid.length - 1;
-
-  const registerOutcome = (ok: boolean) => {
-    if (ok) {
-      const nextCombo = combo + 1;
-      setCombo(nextCombo);
-      if (nextCombo >= 3) setConfettiTick((t) => t + 1);
-    } else {
-      setCombo(0);
-    }
-  };
-
-  const checkBlocks = () => {
-    if (!item.blocks || placedIdx.length < item.blocks.length) return;
-    const built = placedIdx.map((i) => item.opts[i] ?? '').join(' ').trim();
-    const expected = item.blocks.join(' ').trim();
-    const ok = built.toLowerCase() === expected.toLowerCase();
-    haptic(ok ? 'success' : 'error');
-    playSfx(ok ? 'correct' : 'wrong');
-    setBlockChecked(ok ? 'right' : 'wrong');
-    registerOutcome(ok);
-    game?.recordQuizOutcome(ok);
-    if (item.speak) sayEnglish(item.speak, locale);
-  };
-
   const tryMatch = (l: number, rOrig: number) => {
     if (!item.pairs) return;
     if (l === rOrig) {
@@ -254,52 +355,43 @@ export function QuizRunner({
     }
   };
 
-  const next = () => {
-    if (!answered) return;
-    stopAllAudio();
-    const out = [...results, isRightNow];
-    setResults(out);
-    if (isLast) {
-      const totalRight = out.filter(Boolean).length;
-      if (totalRight >= minNeeded) {
-        playSfx('fanfare');
-        setConfettiTick((t) => t + 1);
-        onComplete?.(totalRight, valid.length);
-      }
-      return;
-    }
-    setIdx(idx + 1);
-    setPicked(undefined);
-    setPlacedIdx([]);
-    setBlockChecked('idle');
-    setSelLeft(null);
-    setSelRight(null);
-    setMatchedLeft([]);
-    setMatchErrors(0);
-    setWrongPair(null);
-  };
+  const answerText = isBlocks && item.blocks ? item.blocks.join(' ') : item.opts[item.a] ?? '';
+  const enriched = answered
+    ? enrichQuestionFeedback({
+        q: item.q,
+        answer: answerText,
+        wrongChosen: !isRightNow && picked !== undefined ? item.opts[picked] : undefined,
+        why: item.why,
+        kind: item.kind ?? 'mc',
+        level: game?.progress.level,
+      })
+    : null;
 
   const bakiLine = answered
     ? isRightNow
       ? combo >= 3
         ? `¡Racha x${combo}! Estás imparable`
         : '¡Exacto! Muy bien hecho'
-      : '¡Casi! Revisa la pista y sigue'
-    : isMatch
-      ? 'Une cada pareja en inglés y español'
-      : isBlocks
-        ? 'Toca los bloques en el orden correcto'
-        : combo >= 2
-          ? `¡Llevas ${combo} seguidas! Tú puedes`
-          : 'Elige la mejor opción';
+      : 'Guardé este error en tu Bóveda para practicarlo'
+    : isAudioBlocks
+      ? 'Escucha con atención y arma la frase'
+      : isMatch
+        ? 'Une cada pareja en inglés y español'
+        : isBlocks
+          ? 'Toca los bloques en el orden correcto'
+          : combo >= 2
+            ? `¡Llevas ${combo} seguidas! Tú puedes`
+            : isDesktop
+              ? 'Elige o presiona teclas 1–4'
+              : 'Elige la mejor opción';
 
   return (
     <Card style={[styles.card, { overflow: 'visible' }]}>
       <ConfettiBurst trigger={confettiTick} count={14} />
 
       <View style={styles.header}>
-        <Eyebrow icon={isMatch ? 'link' : isBlocks ? 'construct' : icon} color={color}>
-          {isMatch ? 'Une los pares' : isBlocks ? 'Construye la oración' : title}
+        <Eyebrow icon={isAudioBlocks ? 'volume-high' : isMatch ? 'link' : isBlocks ? 'construct' : icon} color={color}>
+          {isAudioBlocks ? 'Escucha y arma' : isMatch ? 'Une los pares' : isBlocks ? 'Construye la oración' : title}
         </Eyebrow>
         <View style={ui.row}>
           {combo >= 2 ? (
@@ -333,6 +425,27 @@ export function QuizRunner({
       ) : null}
 
       <Text style={styles.q}>{item.q}</Text>
+
+      {isAudioBlocks && item.speak ? (
+        <View style={styles.audioBar}>
+          <PressableScale
+            onPress={() => sayEnglish(item.speak!, locale)}
+            hapticKind="select"
+            style={styles.audioMainBtn}
+          >
+            <FlatIcon name="volume" size={20} color="#FFFFFF" />
+            <Text style={styles.audioMainText}>Escuchar frase</Text>
+          </PressableScale>
+          <PressableScale
+            onPress={() => sayEnglish(item.speak!, locale, { slow: true })}
+            hapticKind="select"
+            style={styles.audioSlowBtn}
+          >
+            <FlatIcon name="clock" size={16} color="#6D4AFF" />
+            <Text style={styles.audioSlowText}>Lento</Text>
+          </PressableScale>
+        </View>
+      ) : null}
 
       {isMatch && item.pairs ? (
         <View style={styles.matchGrid}>
@@ -492,12 +605,12 @@ export function QuizRunner({
           {item.opts.map((opt, i) => (
             <View key={`${round}-${idx}-${i}`} style={compactOptions ? styles.optCompact : undefined}>
               <OptionButton
-                label={opt}
+                label={isDesktop ? `${i + 1} · ${opt}` : opt}
                 disabled={answered}
                 state={!answered ? 'idle' : i === item.a ? (i === picked ? 'right' : 'reveal') : i === picked ? 'wrong' : 'idle'}
                 onPress={() => {
                   setPicked(i);
-                  registerOutcome(i === item.a);
+                  registerOutcome(i === item.a, item.opts[i]);
                 }}
               />
             </View>
@@ -505,8 +618,8 @@ export function QuizRunner({
         </View>
       )}
 
-      {/* Banner animado estilo Duolingo al responder */}
-      {answered ? (
+      {/* Cajón animado estilo Duolingo con retroalimentación pedagógica enriquecida */}
+      {answered && enriched ? (
         <Animated.View
           style={[
             styles.feedbackDrawer,
@@ -521,19 +634,32 @@ export function QuizRunner({
             },
           ]}
         >
-          <View style={styles.feedbackHead}>
-            <FlatIcon
-              name={isRightNow ? 'check-circle' : 'close-circle'}
-              size={20}
-              color={isRightNow ? THEME.green : THEME.red}
-            />
-            <Text style={[styles.feedbackTitle, { color: isRightNow ? '#147A52' : '#B81F3D' }]}>
-              {isRightNow ? (combo >= 3 ? `¡Excelente! Racha x${combo}` : '¡Excelente!') : 'Buen intento · Toma nota'}
-            </Text>
+          <View style={styles.feedbackHeadRow}>
+            <View style={styles.feedbackHead}>
+              <FlatIcon
+                name={isRightNow ? 'check-circle' : 'close-circle'}
+                size={20}
+                color={isRightNow ? THEME.green : THEME.red}
+              />
+              <Text style={[styles.feedbackTitle, { color: isRightNow ? '#147A52' : '#B81F3D' }]}>
+                {isRightNow ? (combo >= 3 ? `¡Excelente! Racha x${combo}` : '¡Excelente!') : enriched.headline}
+              </Text>
+            </View>
+            <View style={[styles.feedbackTag, { backgroundColor: isRightNow ? '#FFFFFF' : '#FFE0E6' }]}>
+              <Text style={[styles.feedbackTagText, { color: isRightNow ? '#147A52' : '#B81F3D' }]}>
+                {enriched.tag}
+              </Text>
+            </View>
           </View>
-          {item.why ? <Text style={styles.feedbackWhy}>{item.why}</Text> : null}
+          <Text style={styles.feedbackWhy}>{enriched.explanation}</Text>
+          {enriched.tip ? (
+            <View style={styles.tipPill}>
+              <FlatIcon name="bulb" size={14} color="#D98200" />
+              <Text style={styles.tipText}>{enriched.tip}</Text>
+            </View>
+          ) : null}
           <Button
-            label={isLast ? 'Ver resultado' : 'Continuar'}
+            label={isLast ? 'Ver resultado' : isDesktop ? 'Continuar (Enter)' : 'Continuar'}
             icon="arrow-forward"
             variant={isRightNow ? 'success' : 'danger'}
             onPress={next}
@@ -560,6 +686,35 @@ const styles = StyleSheet.create({
   comboText: { fontFamily: FONTS.extraBold, fontSize: 12, fontWeight: '800', color: '#D95D22' },
   bakiRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   q: { ...TYPE.headline, lineHeight: 22 },
+  audioBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  audioMainBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#6D4AFF',
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#4E2ED4',
+    borderRadius: 16,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+  },
+  audioMainText: { fontFamily: FONTS.extraBold, fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
+  audioSlowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: PASTEL.violet,
+    borderWidth: 1.5,
+    borderColor: '#DDD3FF',
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#CBBDFB',
+    borderRadius: 16,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+  },
+  audioSlowText: { fontFamily: FONTS.extraBold, fontSize: 13.5, fontWeight: '800', color: '#6D4AFF' },
   opts: { gap: 9 },
   optsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   optCompact: { minWidth: 92, flexGrow: 1 },
@@ -659,6 +814,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF1F3',
     borderColor: '#F9C5CE',
   },
+  feedbackHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
   feedbackHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -669,10 +831,36 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
   },
+  feedbackTag: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  feedbackTagText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11,
+    fontWeight: '800',
+  },
   feedbackWhy: {
     fontFamily: FONTS.semi,
     fontSize: 13.5,
     lineHeight: 19,
+    color: THEME.ink,
+  },
+  tipPill: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+    backgroundColor: 'rgba(255,255,255,0.75)',
+    borderRadius: 13,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  tipText: {
+    flex: 1,
+    fontFamily: FONTS.semi,
+    fontSize: 12.5,
+    lineHeight: 18,
     color: THEME.ink2,
   },
 });
