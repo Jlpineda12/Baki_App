@@ -176,6 +176,7 @@ export function HomeScreen() {
   const { width } = useWindowDimensions();
   const isDesktopGrid = width >= 820;
   const isWideDesktop = width >= 1220;
+  const isUltraWide = width >= 1440;
   const { locale, babbleWithPip } = useAppState();
   const {
     pet,
@@ -383,51 +384,59 @@ export function HomeScreen() {
     <View style={ui.screen}>
       {/* Banner de unidad estilo Duolingo (sólido, limpio y alegre) */}
       <Reveal index={0}>
-        <View style={styles.unitBanner}>
+        <View style={[styles.unitBanner, isDesktopGrid && styles.unitBannerDesktop]}>
           <View style={styles.unitBannerTop}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.unitTitle}>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={[styles.unitTitle, isDesktopGrid && styles.unitTitleDesktop]}>
                 {currentAccount ? `Hola, ${currentAccount.playerName}` : 'Tu ruta diaria'}
               </Text>
-              <Text style={styles.unitSub}>
+              <Text style={[styles.unitSub, isDesktopGrid && { fontSize: 14.5 }]}>
                 {levelInfo.titleEs} · {LEVEL_DIFFICULTY_ES[progress.level]} · Cambia cada día
               </Text>
             </View>
             <PressableScale onPress={() => setTab('practice')} hapticKind="select" style={styles.unitGuideBtn}>
-              <FlatIcon name="book" size={18} color="#FFFFFF" />
-              <Text style={styles.unitProgressText}>{doneCount}/5</Text>
+              <FlatIcon name="book" size={isDesktopGrid ? 20 : 18} color="#FFFFFF" />
+              <Text style={[styles.unitProgressText, isDesktopGrid && { fontSize: 15.5 }]}>{doneCount}/5</Text>
             </PressableScale>
           </View>
 
           {/* Acción directa principal para orientación instantánea */}
-          <PressableScale onPress={activeNode.onPress} scaleTo={0.98} hapticKind="medium" style={styles.nextStepBar}>
-            <View style={styles.nextStepIcon}>
-              <FlatIcon name={activeNode.icon} size={17} color="#6D4AFF" />
+          <PressableScale
+            onPress={activeNode.onPress}
+            scaleTo={0.98}
+            hapticKind="medium"
+            style={[styles.nextStepBar, isDesktopGrid && styles.nextStepBarDesktop]}
+          >
+            <View style={[styles.nextStepIcon, isDesktopGrid && { width: 46, height: 46, borderRadius: 16 }]}>
+              <FlatIcon name={activeNode.icon} size={isDesktopGrid ? 21 : 17} color="#6D4AFF" />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.nextStepKicker}>SIGUIENTE PASO</Text>
-              <Text style={styles.nextStepTitle} numberOfLines={1}>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={[styles.nextStepKicker, isDesktopGrid && { fontSize: 11.5 }]}>SIGUIENTE PASO</Text>
+              <Text style={[styles.nextStepTitle, isDesktopGrid && { fontSize: 17.5 }]} numberOfLines={1}>
                 {activeNode.label} · {activeNode.sub}
               </Text>
             </View>
-            <View style={styles.nextStepGo}>
-              <FlatIcon name="play" size={13} color="#FFFFFF" />
+            <View style={[styles.nextStepGo, isDesktopGrid && { width: 40, height: 40, borderRadius: 20 }]}>
+              <FlatIcon name="play" size={isDesktopGrid ? 16 : 13} color="#FFFFFF" />
             </View>
           </PressableScale>
 
           {/* Tira semanal de 7 puntos integrada */}
-          <View style={styles.weekRow}>
+          <View style={[styles.weekRow, isDesktopGrid && { paddingVertical: 11, paddingHorizontal: 18 }]}>
             {week.map((d) => (
               <View key={d.key} style={styles.weekCol}>
-                <Text style={[styles.weekLetter, d.isToday && styles.weekLetterToday]}>{d.label}</Text>
+                <Text style={[styles.weekLetter, isDesktopGrid && { fontSize: 12 }, d.isToday && styles.weekLetterToday]}>
+                  {d.label}
+                </Text>
                 <View
                   style={[
                     styles.weekDot,
+                    isDesktopGrid && { width: 28, height: 28, borderRadius: 14 },
                     d.active && styles.weekDotLit,
                     d.isToday && !d.active && styles.weekDotToday,
                   ]}
                 >
-                  {d.active ? <FlatIcon name="check" size={11} color="#181920" /> : null}
+                  {d.active ? <FlatIcon name="check" size={isDesktopGrid ? 14 : 11} color="#181920" /> : null}
                 </View>
               </View>
             ))}
@@ -473,6 +482,7 @@ export function HomeScreen() {
                   hapticKind="medium"
                   style={[
                     styles.desktopMissionCard,
+                    isUltraWide && styles.desktopMissionCard3Col,
                     isActive && { borderColor: node.color, backgroundColor: '#FFFFFF' },
                     node.done && { borderColor: '#B8EBD4', backgroundColor: '#F6FDF9' },
                   ]}
@@ -485,7 +495,7 @@ export function HomeScreen() {
                   >
                     <FlatIcon
                       name={node.done ? 'check' : node.icon}
-                      size={22}
+                      size={25}
                       color={node.done || isActive ? '#FFFFFF' : node.color}
                     />
                   </View>
@@ -860,6 +870,11 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 14,
   },
+  unitBannerDesktop: {
+    borderRadius: 32,
+    padding: 26,
+    gap: 18,
+  },
   unitBannerTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -872,6 +887,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.3,
+  },
+  unitTitleDesktop: {
+    fontSize: 31,
+    letterSpacing: -0.5,
   },
   unitSub: {
     fontFamily: FONTS.bold,
@@ -1029,6 +1048,9 @@ const styles = StyleSheet.create({
   extraTileDesktop: {
     flexBasis: 0,
     flex: 1,
+    padding: 20,
+    borderRadius: 26,
+    gap: 8,
   },
   nextStepBar: {
     flexDirection: 'row',
@@ -1038,6 +1060,12 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingVertical: 11,
     paddingHorizontal: 13,
+  },
+  nextStepBarDesktop: {
+    borderRadius: 24,
+    paddingVertical: 15,
+    paddingHorizontal: 18,
+    gap: 15,
   },
   nextStepIcon: {
     width: 38,
@@ -1071,43 +1099,46 @@ const styles = StyleSheet.create({
   desktopPathGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 14,
   },
   desktopMissionCard: {
     flexBasis: '48%',
     flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 13,
+    gap: 15,
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 15,
+    borderRadius: 24,
+    padding: 19,
     borderWidth: 1.5,
     borderColor: '#ECEAF3',
   },
+  desktopMissionCard3Col: {
+    flexBasis: '31.5%',
+  },
   desktopMissionIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   desktopMissionStep: {
     fontFamily: FONTS.extraBold,
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '800',
     letterSpacing: 0.5,
     color: THEME.ink3,
   },
   desktopMissionTitle: {
     fontFamily: FONTS.displayBold,
-    fontSize: 16,
+    fontSize: 17.5,
     fontWeight: '700',
     color: THEME.ink,
   },
   desktopMissionSub: {
     fontFamily: FONTS.semi,
-    fontSize: 13,
+    fontSize: 13.5,
     color: THEME.ink2,
   },
   desktopStatusPill: {

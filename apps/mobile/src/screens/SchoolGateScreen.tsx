@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
 import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
 import { BrandWordmark } from '../components/BrandMark';
@@ -19,6 +19,8 @@ export function SchoolGateScreen({
   schoolName?: string;
   onUnlocked: (resolvedSchoolName?: string) => void;
 }) {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 860;
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,91 @@ export function SchoolGateScreen({
       setError(res.error || 'Código incorrecto.');
     }
   };
+
+  if (isDesktop) {
+    return (
+      <KeyboardAvoidingView style={styles.desktopSplit} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.desktopLeft}>
+          <Reveal index={0} style={styles.header}>
+            <BrandWordmark size={46} />
+          </Reveal>
+          <Reveal index={1} style={styles.hero}>
+            <BakiSpeechBubble
+              text={
+                error
+                  ? 'Ese código no coincide… revisa con tu profe'
+                  : schoolName
+                    ? `¡Hola! Escribe el código de ${schoolName}`
+                    : '¡Hola! Escribe el código de tu colegio'
+              }
+              pointer="bottom"
+              style={{ maxWidth: 320, marginBottom: 8 }}
+            />
+            <View style={styles.desktopHalo}>
+              <BakiBuddy
+                shapeId="chocoramo"
+                colorOverride="#6D4AFF"
+                stage="egg"
+                mood={mood}
+                state={mood === 'celebrate' ? 'celebrate' : 'greet'}
+                size={180}
+                showVoiceDots={false}
+              />
+            </View>
+          </Reveal>
+        </View>
+
+        <View style={styles.desktopRight}>
+          <Reveal index={2} style={styles.desktopFormBox}>
+            <View style={styles.labelRow}>
+              <View style={[styles.lockBadge, { width: 48, height: 48, borderRadius: 16 }]}>
+                <FlatIcon name="lock" size={20} color="#6D4AFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.title, { fontSize: 26 }]}>Acceso del colegio</Text>
+                <Text style={[styles.hint, { fontSize: 14.5 }]}>Solo te lo pedimos una vez en este dispositivo.</Text>
+              </View>
+            </View>
+
+            <TextInput
+              value={code}
+              onChangeText={(t) => {
+                setCode(t);
+                if (error) setError(null);
+                if (mood === 'angry') setMood('happy');
+              }}
+              placeholder="Ej. BAKI2026"
+              placeholderTextColor={THEME.ink3}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              returnKeyType="go"
+              onSubmitEditing={() => void submit()}
+              style={[styles.input, { paddingVertical: 18, fontSize: 20 }]}
+              accessibilityLabel="Código de acceso del colegio"
+            />
+
+            {error ? (
+              <View style={styles.errorPill}>
+                <FlatIcon name="close-circle" size={16} color={THEME.red} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
+
+            <PressableScale
+              onPress={() => void submit()}
+              disabled={busy || !code.trim()}
+              scaleTo={0.98}
+              hapticKind="medium"
+              style={[styles.cta, { paddingVertical: 18 }, (busy || !code.trim()) && { opacity: 0.5 }]}
+            >
+              <Text style={[styles.ctaText, { fontSize: 17 }]}>{busy ? 'Verificando…' : 'Entrar a Baki'}</Text>
+              <FlatIcon name="arrow-right" size={18} color="#FFFFFF" />
+            </PressableScale>
+          </Reveal>
+        </View>
+      </KeyboardAvoidingView>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -217,6 +304,41 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     paddingVertical: 16,
     paddingHorizontal: 22,
+  },
+  desktopSplit: {
+    flex: 1,
+    flexDirection: 'row',
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#FFFFFF',
+  },
+  desktopLeft: {
+    flex: 1.05,
+    backgroundColor: PASTEL.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 40,
+    gap: 24,
+  },
+  desktopHalo: {
+    width: 228,
+    height: 228,
+    borderRadius: 114,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  desktopRight: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 48,
+  },
+  desktopFormBox: {
+    width: '100%',
+    maxWidth: 440,
+    gap: 18,
   },
   ctaText: {
     fontFamily: FONTS.extraBold,

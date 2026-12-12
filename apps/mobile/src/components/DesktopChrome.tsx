@@ -38,6 +38,7 @@ const DESKTOP_TABS: Array<{
 export function DesktopSidebar() {
   const { width } = useWindowDimensions();
   const compactStats = width < 1220;
+  const isUltraWide = width >= 1440;
   const { tab, setTab, screen, pet, progress, streakView, currentAccount, openScreen, replayTutorial, logout } = useGame();
   const petName = displayPetName(pet.name);
   const tabRefs = useRef<Partial<Record<TabId, View | null>>>({});
@@ -53,7 +54,7 @@ export function DesktopSidebar() {
   }, []);
 
   return (
-    <View style={styles.sidebar} onLayout={() => notifyTutorialTargetsChanged()}>
+    <View style={[styles.sidebar, isUltraWide && styles.sidebarWide]} onLayout={() => notifyTutorialTargetsChanged()}>
       <View style={styles.brandRow}>
         <BrandWordmark size={34} />
         <View style={styles.levelBadge}>
@@ -187,6 +188,8 @@ export function DesktopSidebar() {
  * muestra tu compañero Baki vivo (tocarlo lo acaricia), racha animada, monedas y acceso directo.
  */
 export function DesktopRightRail() {
+  const { width } = useWindowDimensions();
+  const isUltraWide = width >= 1440;
   const {
     progress,
     currentAccount,
@@ -210,7 +213,7 @@ export function DesktopRightRail() {
   const goalPct = dailyGoal > 0 ? Math.min(1, goalDone / dailyGoal) : 1;
 
   return (
-    <View style={styles.rightRail}>
+    <View style={[styles.rightRail, isUltraWide && styles.rightRailWide]}>
       <ScrollView contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>
         {/* Racha y monedas en vivo */}
         <View style={styles.statsRow}>
@@ -399,6 +402,11 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
     gap: 18,
   },
+  sidebarWide: {
+    width: 276,
+    paddingHorizontal: 20,
+    paddingTop: 26,
+  },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -530,6 +538,11 @@ const styles = StyleSheet.create({
     borderLeftColor: '#ECEAF3',
     paddingHorizontal: 18,
     paddingVertical: 22,
+  },
+  rightRailWide: {
+    width: 340,
+    paddingHorizontal: 22,
+    paddingVertical: 26,
   },
   statsRow: {
     flexDirection: 'row',

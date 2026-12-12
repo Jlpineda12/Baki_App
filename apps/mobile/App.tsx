@@ -129,13 +129,14 @@ function TabContent() {
 function ScreenFrame({ children, fullScreen = false }: { children: React.ReactNode; fullScreen?: boolean }) {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 960;
+  const isUltraWide = width >= 1440;
   return (
     <View style={{ flex: 1, backgroundColor: fullScreen && isDesktop ? '#F3F1F8' : THEME.bg }}>
       <ScrollView
         style={{ flex: 1, backgroundColor: 'transparent' }}
         contentContainerStyle={[
           styles.scrollContent,
-          isDesktop && styles.desktopScrollPad,
+          isDesktop && (isUltraWide ? styles.ultraWideScrollPad : styles.desktopScrollPad),
           fullScreen && { paddingBottom: 36 },
         ]}
         keyboardShouldPersistTaps="handled"
@@ -449,24 +450,25 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: THEME.bg },
-  scrollContent: { alignItems: 'center' },
-  desktopScrollPad: { paddingHorizontal: 32, paddingTop: 22, paddingBottom: 42 },
+  scrollContent: { alignItems: 'center', flexGrow: 1 },
+  desktopScrollPad: { paddingHorizontal: 28, paddingTop: 22, paddingBottom: 42 },
+  ultraWideScrollPad: { paddingHorizontal: 40, paddingTop: 26, paddingBottom: 48 },
   maxWidth: { width: '100%', maxWidth: 640 },
-  desktopMaxWidth: { maxWidth: 920 },
+  desktopMaxWidth: { maxWidth: 1440 },
   detailDesktopCard: {
-    maxWidth: 760,
+    maxWidth: 920,
     backgroundColor: THEME.bg,
     borderRadius: 30,
     borderWidth: 1.5,
     borderColor: '#E8E5F0',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
   },
   unitViewport: { flex: 1, backgroundColor: THEME.bg, alignItems: 'center' },
   unitDesktopBg: { backgroundColor: '#F3F1F8', paddingVertical: 20, paddingHorizontal: 24 },
   unitInner: { flex: 1, width: '100%', maxWidth: 560 },
   unitDesktopCard: {
-    maxWidth: 740,
+    maxWidth: 880,
     backgroundColor: THEME.bg,
     borderRadius: 32,
     overflow: 'hidden',

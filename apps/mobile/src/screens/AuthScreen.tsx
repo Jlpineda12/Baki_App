@@ -18,11 +18,11 @@ import { PlacementTestView } from './auth/PlacementTestView';
 const NATIVE = Platform.OS !== 'web';
 type AuthView = 'landing' | 'login' | 'pet' | 'level';
 
-const ORBIT_FRIENDS: Array<{ id: BakiShapeId; top: number; side: 'left' | 'right'; inset: number; size: number; delay: number }> = [
-  { id: 'arepa', top: 18, side: 'left', inset: 22, size: 50, delay: 0 },
-  { id: 'dona', top: 26, side: 'right', inset: 20, size: 52, delay: 380 },
-  { id: 'tinto', top: 148, side: 'left', inset: 14, size: 48, delay: 720 },
-  { id: 'croissant', top: 152, side: 'right', inset: 16, size: 50, delay: 1100 },
+const ORBIT_FRIENDS: Array<{ id: BakiShapeId; topPct: `${number}%`; side: 'left' | 'right'; insetPct: `${number}%`; size: number; delay: number }> = [
+  { id: 'arepa', topPct: '10%', side: 'left', insetPct: '8%', size: 52, delay: 0 },
+  { id: 'dona', topPct: '13%', side: 'right', insetPct: '7%', size: 54, delay: 380 },
+  { id: 'tinto', topPct: '66%', side: 'left', insetPct: '6%', size: 50, delay: 720 },
+  { id: 'croissant', topPct: '68%', side: 'right', insetPct: '7%', size: 52, delay: 1100 },
 ];
 
 function FloatingFriend({
@@ -75,8 +75,9 @@ function FloatingFriend({
  * - Logotipo curvo "baki" + una frase clara + 2 únicos botones (Empezar / Ya tengo una cuenta).
  */
 export function AuthScreen() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const isDesktop = width >= 860;
+  const isLargeDesktop = width >= 1280;
   const { accounts, registerAccount } = useGame();
   const { locale } = useAppState();
 
@@ -153,56 +154,85 @@ export function AuthScreen() {
   }
 
   if (isDesktop) {
+    const heroSize = isLargeDesktop ? 228 : 186;
+    const haloSize = isLargeDesktop ? 276 : 228;
+    const friendScale = isLargeDesktop ? 1.32 : 1.12;
     return (
-      <View style={[local.root, local.desktopRoot]}>
-        <View style={local.desktopCard}>
-          <View style={local.desktopVisualPane}>
-            <View style={local.stageOrbit}>
-              {ORBIT_FRIENDS.map((f) => (
-                <FloatingFriend
-                  key={f.id}
-                  shapeId={f.id}
-                  size={f.size}
-                  delay={f.delay}
-                  style={{
-                    position: 'absolute',
-                    top: f.top,
-                    ...(f.side === 'left' ? { left: f.inset } : { right: f.inset }),
-                  }}
-                />
-              ))}
-              <View style={[local.centerHalo, { backgroundColor: '#FFFFFF' }]}>
-                <BakiBuddy
-                  shapeId="chocoramo"
-                  colorOverride="#181920"
-                  config={{ accessory: 'candle', eyeStyle: 'round' }}
-                  state="idle"
-                  mood="happy"
-                  size={168}
-                />
-              </View>
+      <View style={[local.root, local.desktopFullSplit]}>
+        {/* Mitad izquierda a pantalla completa con escena animada de Bakis */}
+        <View style={local.desktopVisualPane}>
+          <View style={[local.desktopOrbitStage, { maxWidth: isLargeDesktop ? 560 : 440, height: Math.min(460, Math.max(320, height * 0.54)) }]}>
+            {ORBIT_FRIENDS.map((f) => (
+              <FloatingFriend
+                key={f.id}
+                shapeId={f.id}
+                size={Math.round(f.size * friendScale)}
+                delay={f.delay}
+                style={{
+                  position: 'absolute',
+                  top: f.topPct,
+                  ...(f.side === 'left' ? { left: f.insetPct } : { right: f.insetPct }),
+                }}
+              />
+            ))}
+            <View
+              style={[
+                local.centerHalo,
+                {
+                  width: haloSize,
+                  height: haloSize,
+                  borderRadius: haloSize / 2,
+                  backgroundColor: '#FFFFFF',
+                },
+              ]}
+            >
+              <BakiBuddy
+                shapeId="chocoramo"
+                colorOverride="#181920"
+                config={{ accessory: 'candle', eyeStyle: 'round' }}
+                state="idle"
+                mood="happy"
+                size={heroSize}
+              />
             </View>
           </View>
 
-          <View style={local.desktopCopyPane}>
-            <View style={{ alignItems: 'flex-start', gap: 14 }}>
-              <BakiWordmarkSvg height={50} />
-              <Text style={local.desktopHeadline}>Aprende inglés 5 minutos al día con tu compañero</Text>
-              <Text style={local.desktopSub}>
+          <View style={local.desktopFeatureStrip}>
+            <View style={local.desktopFeatureChip}>
+              <Text style={local.desktopFeatureText}>A1 → C2</Text>
+            </View>
+            <View style={local.desktopFeatureChip}>
+              <Text style={local.desktopFeatureText}>Pronunciación IA</Text>
+            </View>
+            <View style={local.desktopFeatureChip}>
+              <Text style={local.desktopFeatureText}>Duelos 1v1</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Mitad derecha a pantalla completa con marca y acciones */}
+        <View style={local.desktopCopyPane}>
+          <View style={local.desktopCopyInner}>
+            <View style={{ alignItems: 'flex-start', gap: 18 }}>
+              <BakiWordmarkSvg height={isLargeDesktop ? 62 : 52} />
+              <Text style={[local.desktopHeadline, isLargeDesktop && local.desktopHeadlineLarge]}>
+                Aprende inglés 5 minutos al día con tu compañero
+              </Text>
+              <Text style={[local.desktopSub, isLargeDesktop && { fontSize: 17, lineHeight: 26 }]}>
                 Tu cuenta se sincroniza entre celular y computador con tu @usuario y PIN.
               </Text>
             </View>
 
-            <View style={local.ctaStack}>
+            <View style={local.desktopCtaStack}>
               <PressableScale
                 onPress={() => {
                   haptic('medium');
                   setView('pet');
                 }}
-                scaleTo={0.97}
-                style={local.primaryCta}
+                scaleTo={0.98}
+                style={[local.primaryCta, local.desktopCtaBtn]}
               >
-                <Text style={local.primaryCtaText}>Empezar</Text>
+                <Text style={[local.primaryCtaText, { fontSize: 18 }]}>Empezar</Text>
               </PressableScale>
 
               <PressableScale
@@ -211,12 +241,20 @@ export function AuthScreen() {
                   setView('login');
                 }}
                 scaleTo={0.98}
-                style={local.secondaryCta}
+                style={[local.secondaryCta, local.desktopCtaBtn]}
               >
-                <Text style={local.secondaryCtaText}>
+                <Text style={[local.secondaryCtaText, { fontSize: 17 }]}>
                   {accounts.length > 0 ? `Ya tengo una cuenta (${accounts.length})` : 'Ya tengo una cuenta'}
                 </Text>
               </PressableScale>
+            </View>
+
+            <View style={local.desktopBrandFoot}>
+              <Text style={local.desktopBrandFootText}>Hecho por</Text>
+              <View style={local.badge186}>
+                <Text style={local.badge186Num}>186</Text>
+                <View style={local.badge186Bar} />
+              </View>
             </View>
           </View>
         </View>
@@ -238,8 +276,8 @@ export function AuthScreen() {
                 delay={f.delay}
                 style={{
                   position: 'absolute',
-                  top: f.top,
-                  ...(f.side === 'left' ? { left: f.inset } : { right: f.inset }),
+                  top: f.topPct,
+                  ...(f.side === 'left' ? { left: f.insetPct } : { right: f.insetPct }),
                 }}
               />
             ))}
@@ -373,47 +411,116 @@ const local = StyleSheet.create({
     fontWeight: '800',
     color: '#6D4AFF',
   },
-  desktopRoot: {
-    backgroundColor: '#F3F1F8',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 32,
-  },
-  desktopCard: {
-    width: '100%',
-    maxWidth: 880,
-    minHeight: 490,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 36,
-    borderWidth: 1.5,
-    borderColor: '#E8E5F0',
+  desktopFullSplit: {
     flexDirection: 'row',
-    overflow: 'hidden',
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#FFFFFF',
   },
   desktopVisualPane: {
-    flex: 1,
+    flex: 1.08,
     backgroundColor: PASTEL.violet,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 32,
+    paddingHorizontal: 40,
+    paddingVertical: 36,
+    gap: 28,
+  },
+  desktopOrbitStage: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  desktopFeatureStrip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  desktopFeatureChip: {
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(109,74,255,0.14)',
+  },
+  desktopFeatureText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#6D4AFF',
   },
   desktopCopyPane: {
     flex: 1,
-    padding: 44,
-    justifyContent: 'space-between',
-    gap: 28,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 48,
+    paddingVertical: 40,
+  },
+  desktopCopyInner: {
+    width: '100%',
+    maxWidth: 480,
+    gap: 34,
   },
   desktopHeadline: {
     fontFamily: FONTS.displayBold,
-    fontSize: 28,
-    lineHeight: 35,
+    fontSize: 32,
+    lineHeight: 40,
     fontWeight: '700',
     color: THEME.ink,
+    letterSpacing: -0.4,
+  },
+  desktopHeadlineLarge: {
+    fontSize: 40,
+    lineHeight: 48,
+    letterSpacing: -0.6,
   },
   desktopSub: {
     fontFamily: FONTS.semi,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 16,
+    lineHeight: 24,
     color: THEME.ink2,
+  },
+  desktopCtaStack: {
+    width: '100%',
+    gap: 12,
+  },
+  desktopCtaBtn: {
+    paddingVertical: 19,
+  },
+  desktopBrandFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 6,
+  },
+  desktopBrandFootText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: THEME.ink3,
+  },
+  badge186: {
+    backgroundColor: '#0b0b0b',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingTop: 3,
+    paddingBottom: 4,
+    alignItems: 'center',
+  },
+  badge186Num: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#efede6',
+    letterSpacing: -0.5,
+  },
+  badge186Bar: {
+    width: '100%',
+    height: 2.5,
+    backgroundColor: '#d4ff3a',
+    borderRadius: 2,
+    marginTop: 1.5,
   },
 });
