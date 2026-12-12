@@ -587,9 +587,9 @@ export function HomeScreen() {
               <FlatIcon name="trophy" size={20} color={accent.gold.solid} />
             </View>
             <Text style={styles.extraTitle} numberOfLines={1}>
-              #{league.myRank} · {league_tier.nameEs.replace('Liga ', '')}
+              Liga {progress.level === 'C1' || progress.level === 'C2' ? 'C1+C2' : progress.level === 'B1' || progress.level === 'B2' ? 'B1+B2' : 'A1+A2'}
             </Text>
-            <Text style={styles.extraSub}>{league.weekXp} XP</Text>
+            <Text style={styles.extraSub}>{league.weekXp} XP semana</Text>
           </PressableScale>
 
           <PressableScale

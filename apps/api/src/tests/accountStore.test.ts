@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  listLeagueStandings,
   loginCloudAccount,
   normalizeHandle,
   registerCloudAccount,
@@ -83,6 +84,24 @@ test('cloud account register, login across devices, PIN protection, and sync', a
       assert.equal(laptopLogin.data.progress.xp, 185);
       assert.equal(laptopLogin.data.progress.level, 'B1');
     }
+
+    // Real CEFR-grouped League Standings (A1+A2, B1+B2, C1+C2)
+    await registerCloudAccount({
+      handle: '@camila',
+      playerName: 'Camila',
+      pin: '1111',
+      account: { id: 'player-2', playerName: 'Camila', handle: '@camila' },
+      progress: { xp: 90, streak: 3, level: 'A1', weeklyXp: { '2026-W50': 75 }, onboarded: true },
+      pet: { name: 'Empanada', bakiShape: 'empanada', bodyColor: '#FF7A3D' },
+      stats: { fullness: 90, energy: 90, happiness: 90, lastUpdated: 2000 },
+    });
+    const standings = await listLeagueStandings('2026-W50');
+    assert.equal(standings.bands['A1-A2'].length, 1);
+    assert.equal(standings.bands['A1-A2'][0]?.handle, '@camila');
+    assert.equal(standings.bands['A1-A2'][0]?.weekXp, 75);
+    assert.equal(standings.bands['B1-B2'].length, 1);
+    assert.equal(standings.bands['B1-B2'][0]?.handle, '@sofia');
+    assert.equal(standings.bands['C1-C2'].length, 0);
   } finally {
     if (prevStore === undefined) delete process.env.ACCOUNT_STORE_FILE;
     else process.env.ACCOUNT_STORE_FILE = prevStore;

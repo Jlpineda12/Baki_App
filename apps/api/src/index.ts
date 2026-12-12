@@ -55,6 +55,7 @@ import { attachSpeechStream, speechStreamEnabled } from './speechStream.js';
 import { findMission, parseHistory, roleplayTurn } from './services/roleplay.js';
 import {
   cloudAccountBackend,
+  listLeagueStandings,
   loginCloudAccount,
   registerCloudAccount,
   syncCloudAccount,
@@ -497,6 +498,14 @@ const server = createServer(async (req, res) => {
         return;
       }
       sendJson(res, 200, { ok: true, duel: out.data });
+      return;
+    }
+
+    // 1E. Ligas reales conectadas a Supabase (agrupadas en A1+A2, B1+B2 y C1+C2)
+    if (req.method === 'GET' && url.pathname === '/api/league/standings') {
+      const week = (url.searchParams.get('week') ?? '').trim();
+      const data = await listLeagueStandings(week);
+      sendJson(res, 200, { ok: true, ...data });
       return;
     }
 

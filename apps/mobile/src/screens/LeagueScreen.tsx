@@ -1,113 +1,204 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { isDuelUnlockedForLevel, type BakiShapeId } from '@lingopulse/shared';
+import { isDuelUnlockedForLevel, isoWeekKey, type BakiShapeId } from '@lingopulse/shared';
 import { Text } from '../i18n';
 import { useGame } from '../context/GameContext';
 import { BakiMiniShape } from '../components/BakiBuddy';
-import { FlatIcon } from '../components/FlatIcons';
+import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import { PressableScale, Reveal } from '../components/motion';
 import { ShareButton } from '../components/ShareCard';
 import { Badge, Button, Card, ScreenHeader, ui } from '../components/ui';
 import { eventTimeLeft } from '../game/events';
-import { DEMOTE, LEAGUE_SIZE, LEAGUE_TIERS, PROMOTE, zoneFor } from '../game/league';
+import {
+  fetchLeagueStandings,
+  leagueBandFor,
+  type LeagueBandId,
+  type LiveLeagueEntry,
+} from '../services/league';
 import { FONTS, PASTEL, RADIUS, THEME, TYPE } from '../theme/colors';
 
-const RIVAL_SHAPES: readonly BakiShapeId[] = [
-  'chocoramo',
-  'arepa',
-  'empanada',
-  'dona',
-  'tinto',
-  'croissant',
-  'cupcake',
-  'pandebono',
-  'torta',
-  'galleta',
-];
-const RIVAL_COLORS = ['#6D4AFF', '#22B07D', '#FF7A3D', '#EE428A', '#1B6EF3', '#F2A318'] as const;
+const BAND_META: Record<
+  LeagueBandId,
+  {
+    id: LeagueBandId;
+    tabLabel: string;
+    title: string;
+    subtitle: string;
+    color: string;
+    soft: string;
+  }
+> = {
+  'A1-A2': {
+    id: 'A1-A2',
+    tabLabel: 'A1 + A2',
+    title: 'Liga Inicial · A1 + A2',
+    subtitle: 'Principiantes y nivel básico',
+    color: '#22B07D',
+    soft: PASTEL.mint,
+  },
+  'B1-B2': {
+    id: 'B1-B2',
+    tabLabel: 'B1 + B2',
+    title: 'Liga Intermedia · B1 + B2',
+    subtitle: 'Intermedio e intermedio alto',
+    color: '#6D4AFF',
+    soft: PASTEL.violet,
+  },
+  'C1-C2': {
+    id: 'C1-C2',
+    tabLabel: 'C1 + C2',
+    title: 'Liga Avanzada · C1 + C2',
+    subtitle: 'Nivel avanzado y maestría',
+    color: '#F2A318',
+    soft: PASTEL.butter,
+  },
+};
+
+const BAND_ORDER: readonly LeagueBandId[] = ['A1-A2', 'B1-B2', 'C1-C2'];
 
 /**
- * Liga semanal 100% flat estilo Baki:
- * - Vista por defecto compacta ("Mi zona": top 3 + tus rivales directos) para evitar listas interminables,
- *   con opción de expandir a "Todos (20)".
- * - Iconografía flat + siluetas BakiMiniShape (cero Glyph heredado, cero gradientes pesados).
+ * Ligas semanales 100% reales conectadas a Supabase:
+ * - Agrupadas por nivel CEFR: A1 + A2, B1 + B2 y C1 + C2 (cero bots falsos).
+ * - Ordenadas por XP semanal real (desempate por XP total y racha).
+ * - Muestra avatares reales de cada Baki, nivel, racha y posición en vivo.
  */
 export function LeagueScreen() {
-  const { goBack, league, progress, pet, openScreen, dismissLeagueResult } = useGame();
-  const tier = LEAGUE_TIERS[league.tier] ?? LEAGUE_TIERS[0]!;
+  const { goBack, currentAccount, progress, pet, todayKey, openScreen } = useGame();
+  const myBand = leagueBandFor(progress.level);
+  const weekKey = isoWeekKey(todayKey);
   const left = eventTimeLeft();
-  const result = progress.leagueResult;
-  const zone = zoneFor(league.myRank);
-  const [filter, setFilter] = useState<'focus' | 'all'>('focus');
+  const myLocalWeekXp = progress.weeklyXp?.[weekKey] ?? 0;
 
-  const visibleEntries = useMemo(() => {
-    const indexed = league.entries.map((entry, idx) => ({ entry, rank: idx + 1 }));
-    if (filter === 'all') return indexed;
-    const myIdx = Math.max(0, league.myRank - 1);
-    const keep = new Set<number>([0, 1, 2]);
-    for (let i = Math.max(0, myIdx - 2); i <= Math.min(indexed.length - 1, myIdx + 2); i++) {
-      keep.add(i);
+  const [selectedBand, setSelectedBand] = useState<LeagueBandId>(myBand);
+  const [bands, setBands] = useState<Record<LeagueBandId, LiveLeagueEntry[]>>({
+    'A1-A2': [],
+    'B1-B2': [],
+    'C1-C2': [],
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadStandings = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const res = await fetchLeagueStandings(weekKey);
+    if (res.ok) {
+      setBands(res.data.bands);
+    } else {
+      setError(res.error);
     }
-    return indexed.filter((_, idx) => keep.has(idx));
-  }, [league.entries, league.myRank, filter]);
+    setLoading(false);
+  }, [weekKey]);
+
+  useEffect(() => {
+    void loadStandings();
+  }, [loadStandings]);
+
+  // Refleja inmediatamente el XP local del jugador actual aunque el guardado a la nube tarde 2 s
+  const mergedBands = useMemo(() => {
+    const myHandle = currentAccount?.handle?.toLowerCase();
+    const out: Record<LeagueBandId, LiveLeagueEntry[]> = {
+      'A1-A2': [...bands['A1-A2']],
+      'B1-B2': [...bands['B1-B2']],
+      'C1-C2': [...bands['C1-C2']],
+    };
+    if (currentAccount && myHandle) {
+      for (const b of BAND_ORDER) {
+        out[b] = out[b].filter((e) => e.handle.toLowerCase() !== myHandle);
+      }
+      out[myBand].push({
+        handle: currentAccount.handle,
+        playerName: currentAccount.playerName,
+        level: progress.level,
+        band: myBand,
+        weekXp: myLocalWeekXp,
+        totalXp: progress.xp,
+        streak: progress.streak,
+        bakiShape: (pet.bakiShape as BakiShapeId) ?? 'chocoramo',
+        bodyColor: pet.bodyColor,
+      });
+    }
+    const sortFn = (a: LiveLeagueEntry, b: LiveLeagueEntry) =>
+      b.weekXp - a.weekXp || b.totalXp - a.totalXp || b.streak - a.streak || a.playerName.localeCompare(b.playerName);
+    out['A1-A2'].sort(sortFn);
+    out['B1-B2'].sort(sortFn);
+    out['C1-C2'].sort(sortFn);
+    return out;
+  }, [bands, currentAccount, myBand, myLocalWeekXp, progress.level, progress.xp, progress.streak, pet.bakiShape, pet.bodyColor]);
+
+  const activeMeta = BAND_META[selectedBand];
+  const entries = mergedBands[selectedBand];
+  const myRankInOwnBand = useMemo(() => {
+    const myHandle = currentAccount?.handle?.toLowerCase();
+    if (!myHandle) return 1;
+    const idx = mergedBands[myBand].findIndex((e) => e.handle.toLowerCase() === myHandle);
+    return idx >= 0 ? idx + 1 : 1;
+  }, [mergedBands, myBand, currentAccount?.handle]);
+  const myBandTotal = mergedBands[myBand].length;
 
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title={tier.nameEs}
-        subtitle={`Termina en ${left.days} d ${left.hours} h`}
+        title={activeMeta.title}
+        subtitle={`En vivo · Termina en ${left.days} d ${left.hours} h`}
         onBack={goBack}
         icon="trophy"
       />
 
-      {result ? (
-        <Reveal index={0}>
-          <Card tone={result.zone === 'promote' ? 'green' : result.zone === 'demote' ? 'coral' : 'blue'}>
-            <View style={ui.rowBetween}>
-              <View style={ui.row}>
-                <FlatIcon
-                  name={result.zone === 'promote' ? 'trophy' : result.zone === 'demote' ? 'alert' : 'star'}
-                  size={22}
-                  color={result.zone === 'promote' ? THEME.green : result.zone === 'demote' ? THEME.red : THEME.blue}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={TYPE.headline}>
-                    {result.zone === 'promote'
-                      ? `¡Subiste a ${LEAGUE_TIERS[result.toTier]?.nameEs}!`
-                      : result.zone === 'demote'
-                        ? `Bajaste a ${LEAGUE_TIERS[result.toTier]?.nameEs}`
-                        : `Te mantuviste en ${LEAGUE_TIERS[result.toTier]?.nameEs}`}
-                  </Text>
-                  <Text style={TYPE.footnote}>La semana pasada quedaste #{result.rank}.</Text>
-                </View>
-              </View>
-              <Button label="OK" small variant="secondary" onPress={dismissLeagueResult} />
-            </View>
-          </Card>
-        </Reveal>
-      ) : null}
-
-      {/* Tarjeta limpia de posición actual */}
-      <Reveal index={1}>
-        <View style={[styles.heroCard, { backgroundColor: tier.soft, borderColor: `${tier.color}35` }]}>
-          <View style={[styles.trophyCircle, { backgroundColor: tier.color }]}>
-            <FlatIcon name="trophy" size={28} color="#FFFFFF" />
+      {/* Tarjeta limpia de tu posición real en tu liga */}
+      <Reveal index={0}>
+        <View
+          style={[
+            styles.heroCard,
+            { backgroundColor: BAND_META[myBand].soft, borderColor: `${BAND_META[myBand].color}35` },
+          ]}
+        >
+          <View style={[styles.trophyCircle, { backgroundColor: BAND_META[myBand].color }]}>
+            <FlatIcon name="trophy" size={26} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.kicker}>TU POSICIÓN</Text>
+            <Text style={styles.kicker}>TU POSICIÓN EN {BAND_META[myBand].tabLabel}</Text>
             <View style={ui.row}>
-              <Text style={[styles.rank, { color: tier.color }]}>#{league.myRank}</Text>
+              <Text style={[styles.rank, { color: BAND_META[myBand].color }]}>#{myRankInOwnBand}</Text>
               <Badge
-                label={zone === 'promote' ? 'Ascenso' : zone === 'demote' ? 'En riesgo' : 'Zona segura'}
+                label={myRankInOwnBand <= 3 ? 'Podio Top 3' : `de ${myBandTotal} jugadores`}
                 bg="#FFFFFF"
-                color={zone === 'promote' ? THEME.green : zone === 'demote' ? THEME.red : '#6D4AFF'}
+                color={myRankInOwnBand <= 3 ? THEME.green : BAND_META[myBand].color}
               />
             </View>
-            <Text style={styles.subMeta}>{league.weekXp} XP acumulados esta semana</Text>
+            <Text style={styles.subMeta}>
+              {myLocalWeekXp} XP esta semana · {progress.xp} XP total
+            </Text>
           </View>
-          <ShareButton data={{ kind: 'league', rank: league.myRank, leagueName: tier.nameEs }} />
+          <ShareButton data={{ kind: 'league', rank: myRankInOwnBand, leagueName: BAND_META[myBand].title }} />
         </View>
       </Reveal>
+
+      {/* Selector de ligas por nivel: A1 + A2 | B1 + B2 | C1 + C2 */}
+      <View style={styles.bandTabs}>
+        {BAND_ORDER.map((bandId) => {
+          const m = BAND_META[bandId];
+          const active = selectedBand === bandId;
+          const isMine = myBand === bandId;
+          const count = mergedBands[bandId].length;
+          return (
+            <PressableScale
+              key={bandId}
+              onPress={() => setSelectedBand(bandId)}
+              hapticKind="select"
+              style={[
+                styles.bandTab,
+                active && { backgroundColor: '#FFFFFF', borderColor: m.color, borderWidth: 1.5 },
+              ]}
+            >
+              <Text style={[styles.bandTabLabel, active && { color: m.color }]}>{m.tabLabel}</Text>
+              <Text style={styles.bandTabCount}>
+                {isMine ? `Tu liga · ${count}` : `${count} jug.`}
+              </Text>
+            </PressableScale>
+          );
+        })}
+      </View>
 
       {/* Acceso directo a Duelos 1v1 contra compañeros del mismo nivel (activo desde B1) */}
       <Reveal index={1}>
@@ -153,105 +244,96 @@ export function LeagueScreen() {
         </PressableScale>
       </Reveal>
 
-      {/* Progresión de divisiones */}
-      <View style={styles.tiers}>
-        {LEAGUE_TIERS.map((t) => {
-          const current = t.id === league.tier;
-          const locked = t.id > league.tier;
-          return (
-            <View
-              key={t.id}
-              style={[
-                styles.tierDot,
-                current && { borderColor: t.color, backgroundColor: t.soft },
-                locked && { opacity: 0.45 },
-              ]}
-            >
-              <FlatIcon
-                name={locked ? 'lock' : 'crown'}
-                size={18}
-                color={locked ? THEME.ink3 : t.color}
-              />
-            </View>
-          );
-        })}
-      </View>
-
-      {/* Filtro compacto para evitar un listado infinito */}
-      <View style={styles.segment}>
-        <PressableScale
-          onPress={() => setFilter('focus')}
-          hapticKind="select"
-          style={[styles.segBtn, filter === 'focus' && styles.segBtnActive]}
-        >
-          <Text style={[styles.segText, filter === 'focus' && { color: THEME.ink }]}>Top 3 y mi zona</Text>
-        </PressableScale>
-        <PressableScale
-          onPress={() => setFilter('all')}
-          hapticKind="select"
-          style={[styles.segBtn, filter === 'all' && styles.segBtnActive]}
-        >
-          <Text style={[styles.segText, filter === 'all' && { color: THEME.ink }]}>Tabla completa ({LEAGUE_SIZE})</Text>
+      {/* Cabecera de tabla + botón actualizar */}
+      <View style={ui.rowBetween}>
+        <Text style={styles.listHeading}>
+          Clasificación {activeMeta.tabLabel} ({entries.length})
+        </Text>
+        <PressableScale onPress={() => void loadStandings()} hapticKind="light" style={styles.refreshBtn}>
+          <FlatIcon name={resolveFlatIcon('refresh')} size={14} color="#6D4AFF" />
+          <Text style={styles.refreshText}>{loading ? 'Cargando…' : 'Actualizar'}</Text>
         </PressableScale>
       </View>
 
+      {error ? (
+        <Card tone="amber" style={{ gap: 8 }}>
+          <Text style={TYPE.subhead}>{error}</Text>
+          <Button label="Reintentar" small variant="secondary" icon="refresh" onPress={() => void loadStandings()} />
+        </Card>
+      ) : null}
+
+      {/* Lista real de estudiantes desde la base de datos */}
       <View style={styles.list}>
-        {visibleEntries.map(({ entry: e, rank }, idx) => {
-          const prevRank = idx > 0 ? visibleEntries[idx - 1]!.rank : 0;
-          const hasGap = idx > 0 && rank - prevRank > 1;
-          const z = zoneFor(rank);
-          const shapeId: BakiShapeId = e.isUser
-            ? pet.bakiShape ?? 'chocoramo'
-            : RIVAL_SHAPES[rank % RIVAL_SHAPES.length]!;
-          const color = e.isUser ? pet.bodyColor : RIVAL_COLORS[rank % RIVAL_COLORS.length]!;
-          return (
-            <View key={e.id}>
-              {hasGap ? (
-                <Text style={styles.gapDots}>• • •</Text>
-              ) : null}
-              {filter === 'all' && rank === PROMOTE + 1 ? (
-                <ZoneLine label="Zona de ascenso arriba" color={THEME.green} />
-              ) : null}
-              {filter === 'all' && rank === LEAGUE_SIZE - DEMOTE + 1 ? (
-                <ZoneLine label="Zona de descenso abajo" color={THEME.red} />
-              ) : null}
+        {loading && entries.length === 0 ? (
+          <Card>
+            <Text style={TYPE.subhead}>Cargando jugadores de {activeMeta.tabLabel}…</Text>
+          </Card>
+        ) : entries.length === 0 ? (
+          <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 22 }}>
+            <FlatIcon name="trophy" size={28} color={activeMeta.color} />
+            <Text style={TYPE.headline}>Aún no hay jugadores en {activeMeta.tabLabel}</Text>
+            <Text style={[TYPE.subhead, { textAlign: 'center' }]}>
+              Cuando otros estudiantes lleguen a estos niveles aparecerán aquí en tiempo real.
+            </Text>
+          </Card>
+        ) : (
+          entries.map((e, idx) => {
+            const rank = idx + 1;
+            const isMe = Boolean(
+              currentAccount?.handle && e.handle.toLowerCase() === currentAccount.handle.toLowerCase()
+            );
+            const medalColor =
+              rank === 1 ? '#F2A318' : rank === 2 ? '#8A94A6' : rank === 3 ? '#CD7F32' : THEME.ink3;
+            return (
               <View
+                key={e.handle}
                 style={[
                   styles.row,
-                  e.isUser && { backgroundColor: PASTEL.violet, borderColor: '#6D4AFF' },
+                  isMe && { backgroundColor: activeMeta.soft, borderColor: activeMeta.color },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.pos,
-                    z === 'promote' && { color: THEME.green },
-                    z === 'demote' && { color: THEME.red },
-                  ]}
-                >
-                  {rank}
-                </Text>
-                <View style={styles.avatar}>
-                  <BakiMiniShape shapeId={shapeId} color={color} size={28} />
+                <View style={styles.posBox}>
+                  {rank <= 3 ? (
+                    <FlatIcon name={rank === 1 ? 'crown' : 'trophy'} size={18} color={medalColor} />
+                  ) : (
+                    <Text style={styles.pos}>{rank}</Text>
+                  )}
                 </View>
-                <Text style={[styles.name, e.isUser && { fontFamily: FONTS.extraBold, fontWeight: '800' }]} numberOfLines={1}>
-                  {e.isUser ? `${e.name} (tú)` : e.name}
-                </Text>
-                <Text style={[styles.xp, e.isUser && { color: '#6D4AFF' }]}>{e.xp} XP</Text>
-              </View>
-            </View>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
 
-function ZoneLine({ label, color }: { label: string; color: string }) {
-  return (
-    <View style={styles.zone}>
-      <View style={[styles.zoneLine, { backgroundColor: color }]} />
-      <Text style={[styles.zoneText, { color }]}>{label}</Text>
-      <View style={[styles.zoneLine, { backgroundColor: color }]} />
+                <View style={styles.avatar}>
+                  <BakiMiniShape
+                    shapeId={(e.bakiShape as BakiShapeId) ?? 'chocoramo'}
+                    color={e.bodyColor || '#6D4AFF'}
+                    size={28}
+                  />
+                </View>
+
+                <View style={{ flex: 1, gap: 2 }}>
+                  <View style={[ui.row, { gap: 6 }]}>
+                    <Text
+                      style={[styles.name, isMe && { fontFamily: FONTS.extraBold, fontWeight: '800' }]}
+                      numberOfLines={1}
+                    >
+                      {isMe ? `${e.playerName} (tú)` : e.playerName}
+                    </Text>
+                    <View style={[styles.lvlPill, { backgroundColor: `${activeMeta.color}1C` }]}>
+                      <Text style={[styles.lvlPillText, { color: activeMeta.color }]}>{e.level}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.playerSub} numberOfLines={1}>
+                    {e.handle} · {e.streak} d racha · {e.totalXp} XP total
+                  </Text>
+                </View>
+
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={[styles.xp, isMe && { color: activeMeta.color }]}>{e.weekXp} XP</Text>
+                  <Text style={styles.xpLabel}>semana</Text>
+                </View>
+              </View>
+            );
+          })
+        )}
+      </View>
     </View>
   );
 }
@@ -267,63 +349,72 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   trophyCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 20,
+    width: 54,
+    height: 54,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   kicker: { fontFamily: FONTS.extraBold, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7, color: THEME.ink3 },
-  rank: { fontFamily: FONTS.displayBold, fontSize: 34, fontWeight: '700', lineHeight: 38 },
+  rank: { fontFamily: FONTS.displayBold, fontSize: 30, fontWeight: '700' },
   subMeta: { fontFamily: FONTS.semi, fontSize: 12.5, color: THEME.ink2 },
-  tiers: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  tierDot: {
-    flex: 1,
-    height: 44,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#ECEAF3',
-  },
-  segment: {
+  bandTabs: {
     flexDirection: 'row',
     backgroundColor: '#ECEAF3',
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 4,
     gap: 4,
   },
-  segBtn: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 12 },
-  segBtnActive: { backgroundColor: '#FFFFFF' },
-  segText: { fontFamily: FONTS.extraBold, fontSize: 12.5, fontWeight: '800', color: THEME.ink3 },
-  list: { gap: 7 },
-  gapDots: { textAlign: 'center', color: THEME.ink3, fontSize: 13, fontWeight: '800', paddingVertical: 2 },
+  bandTab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    gap: 2,
+  },
+  bandTabLabel: { fontFamily: FONTS.extraBold, fontSize: 13, fontWeight: '800', color: THEME.ink2 },
+  bandTabCount: { fontFamily: FONTS.semi, fontSize: 10.5, color: THEME.ink3 },
+  listHeading: { fontFamily: FONTS.displayBold, fontSize: 15, fontWeight: '700', color: THEME.ink },
+  refreshBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: PASTEL.violet,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+  },
+  refreshText: { fontFamily: FONTS.extraBold, fontSize: 12, fontWeight: '800', color: '#6D4AFF' },
+  list: { gap: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 11,
     backgroundColor: '#FFFFFF',
-    paddingVertical: 10,
-    paddingHorizontal: 13,
     borderRadius: 18,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
     borderWidth: 1.5,
-    borderColor: '#ECEAF3',
+    borderColor: '#ECEAF2',
   },
-  pos: { width: 24, fontFamily: FONTS.extraBold, fontSize: 14.5, fontWeight: '800', color: THEME.ink2, textAlign: 'center' },
+  posBox: { width: 26, alignItems: 'center', justifyContent: 'center' },
+  pos: { fontFamily: FONTS.extraBold, fontSize: 14, fontWeight: '800', color: THEME.ink3 },
   avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    backgroundColor: '#FAF9FC',
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: '#F5F4F8',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: { flex: 1, fontFamily: FONTS.bold, fontSize: 14.5, fontWeight: '700', color: THEME.ink },
-  xp: { fontFamily: FONTS.extraBold, fontSize: 13.5, fontWeight: '800', color: THEME.ink2, fontVariant: ['tabular-nums'] },
-  zone: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 6 },
-  zoneLine: { flex: 1, height: 2, borderRadius: 1, opacity: 0.45 },
-  zoneText: { fontFamily: FONTS.extraBold, fontSize: 11, fontWeight: '800', letterSpacing: 0.4 },
+  name: { fontFamily: FONTS.bold, fontSize: 14.5, fontWeight: '700', color: THEME.ink, flexShrink: 1 },
+  lvlPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
+  lvlPillText: { fontFamily: FONTS.extraBold, fontSize: 10.5, fontWeight: '800' },
+  playerSub: { fontFamily: FONTS.semi, fontSize: 11.5, color: THEME.ink3 },
+  xp: { fontFamily: FONTS.extraBold, fontSize: 14, fontWeight: '800', color: THEME.ink },
+  xpLabel: { fontFamily: FONTS.semi, fontSize: 10, color: THEME.ink3 },
   duelBanner: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -408,6 +408,103 @@ export async function findPublicPlayer(identifier: unknown): Promise<PublicPlaye
   return row ? rowToPublicCard(row) : null;
 }
 
+export type LeagueBandId = 'A1-A2' | 'B1-B2' | 'C1-C2';
+
+export interface LeaguePlayerEntry {
+  handle: string;
+  playerName: string;
+  level: string;
+  band: LeagueBandId;
+  weekXp: number;
+  totalXp: number;
+  streak: number;
+  bakiShape: string;
+  bodyColor: string;
+}
+
+export function leagueBandForLevel(level: string): LeagueBandId {
+  const up = level.toUpperCase();
+  if (up === 'C1' || up === 'C2') return 'C1-C2';
+  if (up === 'B1' || up === 'B2') return 'B1-B2';
+  return 'A1-A2';
+}
+
+function rowToLeagueEntry(row: StoredCloudRow, weekKey: string): LeaguePlayerEntry {
+  const prog = isPlainObject(row.progress_json) ? row.progress_json : {};
+  const pet = isPlainObject(row.pet_json) ? row.pet_json : {};
+  const level = typeof prog.level === 'string' ? prog.level : 'A1';
+  const totalXp = typeof prog.xp === 'number' && Number.isFinite(prog.xp) ? Math.max(0, Math.round(prog.xp)) : 0;
+  const streak = typeof prog.streak === 'number' && Number.isFinite(prog.streak) ? Math.max(0, Math.round(prog.streak)) : 0;
+  const weeklyMap = isPlainObject(prog.weeklyXp) ? prog.weeklyXp : {};
+  const rawWeekXp = weeklyMap[weekKey];
+  const weekXp = typeof rawWeekXp === 'number' && Number.isFinite(rawWeekXp) ? Math.max(0, Math.round(rawWeekXp)) : 0;
+  const bakiShape = typeof pet.bakiShape === 'string' && pet.bakiShape ? pet.bakiShape : 'chocoramo';
+  const bodyColor = typeof pet.bodyColor === 'string' && pet.bodyColor ? pet.bodyColor : '#6D4AFF';
+  return {
+    handle: row.handle,
+    playerName: row.player_name,
+    level,
+    band: leagueBandForLevel(level),
+    weekXp,
+    totalXp,
+    streak,
+    bakiShape,
+    bodyColor,
+  };
+}
+
+/**
+ * Tabla real de Ligas por banda CEFR (A1+A2, B1+B2, C1+C2) desde la base de datos.
+ * Nunca devuelve PINs, hashes ni datos privados.
+ */
+export async function listLeagueStandings(weekKey: string): Promise<{
+  weekKey: string;
+  bands: Record<LeagueBandId, LeaguePlayerEntry[]>;
+  totalPlayers: number;
+  backend: 'supabase' | 'file';
+}> {
+  const cleanWeek = String(weekKey ?? '').trim().slice(0, 16) || 'current';
+  let rows: StoredCloudRow[] = [];
+  const sb = supabaseConfig();
+  if (sb) {
+    const res = await fetch(
+      `${sb.url}/rest/v1/baki_accounts?select=handle,player_name,progress_json,pet_json,updated_at&order=updated_at.desc&limit=250`,
+      {
+        headers: supabaseHeaders(sb.key, { Accept: 'application/json' }),
+      }
+    );
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase league lookup failed (${res.status}): ${detail}`);
+    }
+    rows = (await res.json()) as StoredCloudRow[];
+  } else {
+    rows = Object.values(await readLocalMap());
+  }
+
+  const bands: Record<LeagueBandId, LeaguePlayerEntry[]> = {
+    'A1-A2': [],
+    'B1-B2': [],
+    'C1-C2': [],
+  };
+  for (const row of rows) {
+    const entry = rowToLeagueEntry(row, cleanWeek);
+    bands[entry.band].push(entry);
+  }
+  const sortEntries = (a: LeaguePlayerEntry, b: LeaguePlayerEntry) =>
+    b.weekXp - a.weekXp || b.totalXp - a.totalXp || b.streak - a.streak || a.playerName.localeCompare(b.playerName);
+  bands['A1-A2'].sort(sortEntries);
+  bands['B1-B2'].sort(sortEntries);
+  bands['C1-C2'].sort(sortEntries);
+
+  return {
+    weekKey: cleanWeek,
+    bands,
+    totalPlayers: rows.length,
+    backend: cloudAccountBackend(),
+  };
+}
+
 /** Lista estudiantes públicos del MISMO nivel CEFR (para retar en Duelos 1v1). */
 export async function listPeersByLevel(level: string, excludeHandle: string, limit = 24): Promise<PublicPlayerCard[]> {
   const cleanExclude = normalizeHandle(excludeHandle);
