@@ -97,6 +97,24 @@ function WindingPathNode({
 }) {
   const circleBg = node.done ? THEME.green : isActive ? node.color : '#ECEAE4';
   const iconColor = node.done || isActive ? '#FFFFFF' : THEME.ink3;
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!isActive) {
+      pulse.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+        Animated.timing(pulse, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isActive, pulse]);
+
+  const haloScale = isActive ? pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) : 1;
 
   return (
     <View style={styles.pathRow}>
@@ -117,17 +135,22 @@ function WindingPathNode({
           accessibilityLabel={`${node.label}: ${node.sub}`}
           style={styles.nodePressable}
         >
-          <View
+          <Animated.View
             style={[
               styles.nodeHalo,
-              isActive && { borderColor: node.color, borderWidth: 3.5, backgroundColor: node.soft },
+              isActive && {
+                borderColor: node.color,
+                borderWidth: 3.5,
+                backgroundColor: node.soft,
+                transform: [{ scale: haloScale }],
+              },
               node.done && { borderColor: '#B8EBD4', borderWidth: 2.5, backgroundColor: PASTEL.mint },
             ]}
           >
             <View style={[styles.nodeCircle, { backgroundColor: circleBg }]}>
               <FlatIcon name={node.done ? 'check' : node.icon} size={28} color={iconColor} />
             </View>
-          </View>
+          </Animated.View>
         </PressableScale>
 
         <View style={styles.nodeCaptionWrap}>
@@ -493,9 +516,11 @@ export function HomeScreen() {
         ) : (
           <View style={styles.windingPath}>
             {pathNodes.map((node, idx) => {
+              const offsetScale = width < 380 ? 0.68 : 1;
               const rawOffset = PATH_OFFSETS[idx % PATH_OFFSETS.length]!;
               const isActive = idx === activeIdx;
-              const offset = isActive && rawOffset === 0 ? -56 : rawOffset;
+              const baseOffset = isActive && rawOffset === 0 ? -56 : rawOffset;
+              const offset = Math.round(baseOffset * offsetScale);
               const bakiSide = offset <= 0 ? 'right' : 'left';
               return (
                 <WindingPathNode
@@ -510,14 +535,14 @@ export function HomeScreen() {
                       <BakiSpeechBubble
                         text={HOME_GREETINGS[greetIdx]!}
                         pointer="bottom"
-                        style={{ maxWidth: 138, marginBottom: 4 }}
+                        style={{ maxWidth: width < 380 ? 116 : 138, marginBottom: 4 }}
                       />
                       <BakiBuddy
                         config={pet}
                         stage={petStage.stage}
                         mood={bakiState === 'greet' ? 'celebrate' : mood}
                         state={bakiState}
-                        size={90}
+                        size={width < 380 ? 76 : 90}
                         showVoiceDots={false}
                         onTap={tapBaki}
                       />

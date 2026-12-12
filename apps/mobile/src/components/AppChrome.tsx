@@ -470,18 +470,18 @@ const TABS: Array<{
     activeBg: accent.blue.soft,
   },
   {
-    id: 'daily',
-    icon: 'chest',
-    label: 'Cofre',
-    activeColor: accent.gold.solid,
-    activeBg: accent.gold.soft,
-  },
-  {
     id: 'practice',
     icon: 'compass',
     label: 'Islas',
     activeColor: accent.green.solid,
     activeBg: accent.green.soft,
+  },
+  {
+    id: 'daily',
+    icon: 'chest',
+    label: 'Cofre',
+    activeColor: accent.gold.solid,
+    activeBg: accent.gold.soft,
   },
   {
     id: 'compete',
@@ -507,6 +507,7 @@ export function TabBar() {
   const activeTabMeta = TABS[activeIndex] ?? TABS[0]!;
   const x = useRef(new Animated.Value(0)).current;
   const itemW = width / TABS.length;
+  const isCompactBar = width > 0 && width < 370;
 
   useEffect(() => {
     const cleanups = TABS.map((t) =>
@@ -583,6 +584,7 @@ export function TabBar() {
                 <Text
                   style={[
                     styles.tabLabel,
+                    isCompactBar && { fontSize: 10 },
                     active && { color: t.activeColor, fontWeight: '800' },
                   ]}
                   numberOfLines={1}

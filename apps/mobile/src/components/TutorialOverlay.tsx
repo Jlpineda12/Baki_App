@@ -83,6 +83,14 @@ const STEPS: TourStep[] = [
     tint: PASTEL.peach,
   },
   {
+    title: 'Compite en vivo',
+    body: 'Sube en tu liga semanal real con compañeros de tu nivel y, desde B1, reta a duelos 1v1 para ganar +30 pts en el ranking.',
+    tab: 'compete',
+    spotLabel: 'Compite',
+    accent: '#EE428A',
+    tint: PASTEL.blush,
+  },
+  {
     title: 'Tu estudio Baki',
     body: 'Personaliza los colores de tu compañero y desbloquea accesorios mientras evoluciona con tu constancia.',
     tab: 'pet',

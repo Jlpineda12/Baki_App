@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
 import {
   alignWords,
@@ -13,13 +13,62 @@ import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { AlignmentView } from '../components/FeedbackView';
 import { DailyDoneCard } from '../components/DailyDoneCard';
+import { FlatIcon } from '../components/FlatIcons';
 import { MultipleChoice } from '../components/MultipleChoice';
+import { AnimatedBar, PressableScale } from '../components/motion';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ScreenHeader, ui } from '../components/ui';
 import { stopAllAudio } from '../services/neuralTts';
 import { speakSequence } from '../services/speech';
-import { COLORS } from '../theme/colors';
+import { COLORS, FONTS, PASTEL, RADIUS, THEME } from '../theme/colors';
 
 const MAX_DAILY_LISTENING = 2;
+const WAVE_WEIGHTS = [0.42, 0.78, 0.55, 1, 0.68, 0.92, 0.48, 0.85, 0.6, 0.95, 0.52, 0.75];
+
+/** Ecualizador compacto animado mientras se reproduce el audio de Listening. */
+function AudioWaveBars({ active }: { active: boolean }) {
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!active) {
+      anim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(anim, { toValue: 1, duration: 520, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(anim, { toValue: 0, duration: 520, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [active, anim]);
+
+  return (
+    <View style={styles.waveBox} accessibilityLabel={active ? 'Reproduciendo audio' : 'Audio en pausa'}>
+      {WAVE_WEIGHTS.map((w, idx) => {
+        const minScale = 0.25 + (idx % 3) * 0.1;
+        const maxScale = w;
+        const scaleY = active
+          ? anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: idx % 2 === 0 ? [minScale, maxScale] : [maxScale, minScale],
+            })
+          : 0.28 + (idx % 3) * 0.08;
+        return (
+          <Animated.View
+            key={idx}
+            style={[
+              styles.waveBar,
+              {
+                backgroundColor: active ? '#6D4AFF' : '#D3CAE8',
+                transform: [{ scaleY }],
+              },
+            ]}
+          />
+        );
+      })}
+    </View>
+  );
+}
 
 export function ListeningScreen({ trackId, embedded = false }: { trackId?: string; embedded?: boolean }) {
   const { goBack, completeActivity, progress, isDoneToday, countDoneToday } = useGame();
@@ -133,10 +182,38 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
         <ScreenHeader title={track.title} subtitle={`Listening · ${track.level}`} onBack={goBack} icon="headset" gradient="listening" />
       )}
 
+      {/* Progreso visual compacto de la sesión de Listening */}
+      <View style={styles.progressWrap}>
+        <View style={ui.rowBetween}>
+          <Badge
+            label={`Preguntas ${Object.keys(answers).length}/${shuffledQuestions.length}`}
+            color={COLORS.purple}
+            bg={PASTEL.violet}
+            icon="help-circle"
+          />
+          <Badge
+            label={`Dictado ${Math.min(dictResults.length, track.dictation.length)}/${track.dictation.length}`}
+            color={THEME.blue}
+            bg={PASTEL.sky}
+            icon="keypad"
+          />
+        </View>
+        <AnimatedBar
+          value={
+            (Object.keys(answers).length + Math.min(dictResults.length, track.dictation.length)) /
+            Math.max(1, shuffledQuestions.length + track.dictation.length)
+          }
+          colors={['#6D4AFF', '#1B6EF3']}
+          height={7}
+          track="#ECEAF3"
+        />
+      </View>
+
       <Card tone="purple">
         <Eyebrow color={COLORS.purple} icon="information-circle">Contexto</Eyebrow>
         <Body>{track.contextEs}</Body>
         <Badge label={`Dificultad ${track.level}: ${profile.labelEs}`} icon="speedometer-outline" color={COLORS.purple} bg="#F3EEFF" />
+        <AudioWaveBars active={playing} />
         {profile.allowSlow ? (
           <View style={ui.rowWrap}>
             <Chip label="Velocidad del nivel" icon="speedometer-outline" active={!slow} onPress={() => setSlow(false)} />
@@ -171,9 +248,10 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
             : `Te quedan ${playsLeft} de ${profile.maxPlays} escuchas. Concéntrate en la idea general y luego en los detalles.`}
         </Muted>
         {transcriptAllowed ? (
-          <Pressable onPress={() => setShowTranscript((v) => !v)}>
+          <PressableScale onPress={() => setShowTranscript((v) => !v)} hapticKind="select" style={styles.transcriptToggle}>
+            <FlatIcon name="book" size={14} color="#6D4AFF" />
             <Text style={styles.link}>{showTranscript ? 'Ocultar transcripción' : 'Mostrar transcripción'}</Text>
-          </Pressable>
+          </PressableScale>
         ) : (
           <Muted>
             {profile.transcript === 'after_first_play'
@@ -326,8 +404,36 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
 }
 
 const styles = StyleSheet.create({
-  link: { fontSize: 13, fontWeight: '800', color: COLORS.accentBlue },
-  transcript: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, gap: 6 },
+  progressWrap: { gap: 8 },
+  waveBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 36,
+    backgroundColor: 'rgba(255,255,255,0.75)',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+  },
+  waveBar: {
+    width: 5,
+    height: 26,
+    borderRadius: 999,
+  },
+  transcriptToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: '#E3DCF7',
+  },
+  link: { fontFamily: FONTS.extraBold, fontSize: 13, fontWeight: '800', color: '#6D4AFF' },
+  transcript: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, gap: 7 },
   transcriptLine: { fontSize: 15, lineHeight: 22, color: COLORS.inkPrimary },
   speaker: { fontWeight: '900', color: COLORS.purple },
   accuracy: { fontSize: 18, fontWeight: '900', color: COLORS.inkPrimary },

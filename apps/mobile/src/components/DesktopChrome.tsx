@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { accent } from '@lingopulse/shared';
 import { getUiLanguage, Text } from '../i18n';
 import { useGame, type TabId } from '../context/GameContext';
@@ -36,7 +36,9 @@ const DESKTOP_TABS: Array<{
  * Registra cada botón en `tutorialTargets` para que la guía interactiva señale con precisión en PC.
  */
 export function DesktopSidebar() {
-  const { tab, setTab, screen, pet, progress, currentAccount, openScreen, replayTutorial, logout } = useGame();
+  const { width } = useWindowDimensions();
+  const compactStats = width < 1220;
+  const { tab, setTab, screen, pet, progress, streakView, currentAccount, openScreen, replayTutorial, logout } = useGame();
   const petName = displayPetName(pet.name);
   const tabRefs = useRef<Partial<Record<TabId, View | null>>>({});
 
@@ -59,6 +61,23 @@ export function DesktopSidebar() {
           <Text style={styles.levelBadgeText}>{progress.level}</Text>
         </View>
       </View>
+
+      {/* En laptops medianas (960–1219px) el panel derecho se oculta: mostramos racha y monedas aquí */}
+      {compactStats ? (
+        <View style={styles.compactStatsRow}>
+          <View style={[styles.compactStatPill, streakView.activeToday && styles.statFireOn]}>
+            <AnimatedMiniFlame lit={streakView.activeToday} size={20} tier={streakView.tier} />
+            <AnimatedNumber
+              value={streakView.streak}
+              style={[styles.compactStatVal, streakView.activeToday && { color: '#C84B00' }]}
+            />
+          </View>
+          <View style={styles.compactStatPill}>
+            <FlatIcon name="coin" size={17} color={THEME.goldBright} />
+            <AnimatedNumber value={progress.coins} style={styles.compactStatVal} />
+          </View>
+        </View>
+      ) : null}
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }} showsVerticalScrollIndicator={false}>
         {DESKTOP_TABS.map((t) => {
@@ -400,6 +419,31 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: '#6D4AFF',
+  },
+  compactStatsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 4,
+  },
+  compactStatPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FAF9F6',
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+  },
+  compactStatVal: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 15,
+    fontWeight: '700',
+    color: THEME.ink,
+    fontVariant: ['tabular-nums'],
   },
   navItem: {
     flexDirection: 'row',

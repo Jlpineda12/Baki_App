@@ -69,8 +69,12 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   style.textContent =
     'html,body,#root{height:100%;height:100dvh;min-height:100dvh;width:100%;margin:0;padding:0;overflow:hidden;overscroll-behavior:none;background:#FAF9F6}' +
     'body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}' +
-    'input,textarea{outline:none}' +
-    '[role="button"],[role="tab"],button{cursor:pointer;user-select:none}' +
+    '::selection{background:rgba(109,74,255,0.18);color:#181920}' +
+    'input,textarea{outline:none;transition:border-color 0.16s ease,box-shadow 0.16s ease}' +
+    'input:focus,textarea:focus{box-shadow:0 0 0 3px rgba(109,74,255,0.16)}' +
+    '[role="button"],[role="tab"],button{cursor:pointer;user-select:none;transition:transform 0.16s cubic-bezier(0.22,1,0.36,1),filter 0.14s ease,box-shadow 0.18s ease}' +
+    '@media (hover:hover){[role="button"]:hover,[role="tab"]:hover,button:hover{filter:brightness(0.985)}}' +
+    '[role="button"]:focus-visible,[role="tab"]:focus-visible,button:focus-visible{outline:2.5px solid #6D4AFF;outline-offset:2px}' +
     '::-webkit-scrollbar{width:7px;height:7px}' +
     '::-webkit-scrollbar-track{background:transparent}' +
     '::-webkit-scrollbar-thumb{background:rgba(24,25,32,0.14);border-radius:999px}' +
