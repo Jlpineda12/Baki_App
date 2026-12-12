@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { resolveBakiShape } from '@lingopulse/shared';
 import { Text, TextInput } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
@@ -36,6 +36,8 @@ const SECTIONS: Array<{ id: PetSection; label: string; icon: FlatIconName }> = [
  * - Personalización limpia de color, ojos y accesorios (sin selector de fondo).
  */
 export function PetScreen() {
+  const { width } = useWindowDimensions();
+  const isDesktopSplit = width >= 820;
   const {
     pet,
     stats,
@@ -133,9 +135,12 @@ export function PetScreen() {
         </View>
       </Reveal>
 
-      {/* Escenario limpio flat sin puntos */}
-      <Reveal index={1}>
-        <View style={[styles.stage, SHADOW.card]}>
+      {/* En escritorio: estudio dividido en 2 columnas (Baki a la izquierda, controles a la derecha) */}
+      <View style={isDesktopSplit ? styles.desktopSplit : styles.mobileStack}>
+        <View style={isDesktopSplit ? styles.desktopLeftCol : undefined}>
+          {/* Escenario limpio flat sin puntos */}
+          <Reveal index={1}>
+            <View style={[styles.stage, SHADOW.card]}>
           <View style={styles.stageTop}>
             <View style={styles.statusPill}>
               <View style={[styles.statusDot, { backgroundColor: THEME.green }]} />
@@ -256,7 +261,9 @@ export function PetScreen() {
           <Text style={styles.noticeText}>{notice}</Text>
         </View>
       ) : null}
+        </View>
 
+        <View style={isDesktopSplit ? styles.desktopRightCol : styles.mobileStack}>
       {/* Selector limpio de 3 pestañas */}
       <View style={styles.sectionBar}>
         {SECTIONS.map((s) => {
@@ -388,6 +395,8 @@ export function PetScreen() {
           </Card>
         </Reveal>
       ) : null}
+        </View>
+      </View>
     </View>
   );
 }
@@ -592,4 +601,18 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
   },
   playBtnText: { fontFamily: FONTS.extraBold, fontSize: 15.5, fontWeight: '800', color: '#FFFFFF' },
+  mobileStack: { gap: 14 },
+  desktopSplit: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 20,
+  },
+  desktopLeftCol: {
+    flex: 0.92,
+    gap: 12,
+  },
+  desktopRightCol: {
+    flex: 1.08,
+    gap: 14,
+  },
 });

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../i18n';
 import { FlatIcon, resolveFlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
@@ -109,11 +109,21 @@ interface IslandItem {
 }
 
 export function PracticeHubScreen() {
+  const { width } = useWindowDimensions();
+  const isDesktopGrid = width >= 820;
   const { locale } = useAppState();
   const { progress, setLevel, openScreen, completeActivity, todayKey, pet, petStage } = useGame();
   const [activeTab, setActiveTab] = useState<HubCategory>('topics');
   const [lockedHint, setLockedHint] = useState<string | null>(null);
   const [levelPickerOpen, setLevelPickerOpen] = useState(false);
+
+  const completedTitles = useMemo(() => {
+    const set = new Set<string>();
+    for (const entries of Object.values(progress.activityLog ?? {})) {
+      for (const e of entries) set.add(e.title.toLowerCase());
+    }
+    return set;
+  }, [progress.activityLog]);
 
   // Estado para Misiones de Roleplay Rápidas
   const [selectedMission, setSelectedMission] = useState<QuickRoleplayMission | null>(null);
@@ -194,6 +204,9 @@ export function PracticeHubScreen() {
       (r) => r.level === progress.level
     );
 
+    const firstPendingIdx = filteredIslands.findIndex((it) => !completedTitles.has(it.title.toLowerCase()));
+    const activeSkillIdx = firstPendingIdx >= 0 ? firstPendingIdx : 0;
+
     return (
       <View style={{ gap: 14 }}>
         <Reveal index={2}>
@@ -204,30 +217,79 @@ export function PracticeHubScreen() {
           />
         </Reveal>
 
-        <IslandSkyBackdrop>
-          {filteredIslands.map((item, idx) => {
-            const isCurrent = idx === 0;
-            const isLast = idx === filteredIslands.length - 1;
-            return (
-              <Reveal key={item.id} index={3 + Math.min(idx, 8)}>
-                <FloatingIslandQuestNode
-                  index={idx}
-                  biomeKey={catKey}
-                  stepLabel={`ISLA ${idx + 1} · ${item.level}`}
-                  title={item.title}
-                  level={item.level}
-                  xpReward={item.xpReward}
-                  active={isCurrent}
-                  showCompanion={isCurrent}
+        {isDesktopGrid ? (
+          <View style={styles.desktopGrid}>
+            {filteredIslands.map((item, idx) => {
+              const isDone = completedTitles.has(item.title.toLowerCase());
+              const isCurrent = idx === activeSkillIdx;
+              const palette = BIOME_PALETTES[catKey];
+              return (
+                <PressableScale
+                  key={item.id}
                   onPress={() => openScreen(item.screen)}
-                />
-                {!isLast ? (
-                  <SkyBridgeConnector fromLeft={idx % 2 === 0} />
-                ) : null}
-              </Reveal>
-            );
-          })}
-        </IslandSkyBackdrop>
+                  scaleTo={0.97}
+                  hapticKind="select"
+                  style={[
+                    styles.desktopSkillCard,
+                    isCurrent && { borderColor: palette.accent },
+                    isDone && { borderColor: '#B8EBD4', backgroundColor: '#F6FDF9' },
+                  ]}
+                >
+                  <View style={ui.rowBetween}>
+                    <View
+                      style={[
+                        styles.desktopSkillBadge,
+                        { backgroundColor: isDone ? PASTEL.mint : `${palette.accent}1A` },
+                      ]}
+                    >
+                      <FlatIcon
+                        name={isDone ? 'check' : resolveFlatIcon(HUB_WORLDS.find((w) => w.id === catKey)?.mcIcon ?? 'compass')}
+                        size={16}
+                        color={isDone ? THEME.green : palette.accent}
+                      />
+                    </View>
+                    <View style={[styles.desktopMiniTag, { backgroundColor: isDone ? PASTEL.mint : PASTEL.violet }]}>
+                      <Text style={[styles.desktopMiniTagText, { color: isDone ? THEME.green : '#6D4AFF' }]}>
+                        {isDone ? 'Completada' : `+${item.xpReward} XP`}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.desktopCardTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.desktopCardSub} numberOfLines={2}>
+                    {item.sub}
+                  </Text>
+                </PressableScale>
+              );
+            })}
+          </View>
+        ) : (
+          <IslandSkyBackdrop>
+            {filteredIslands.map((item, idx) => {
+              const isCurrent = idx === activeSkillIdx;
+              const isLast = idx === filteredIslands.length - 1;
+              return (
+                <Reveal key={item.id} index={3 + Math.min(idx, 8)}>
+                  <FloatingIslandQuestNode
+                    index={idx}
+                    biomeKey={catKey}
+                    stepLabel={`ISLA ${idx + 1} · ${item.level}`}
+                    title={item.title}
+                    level={item.level}
+                    xpReward={item.xpReward}
+                    active={isCurrent}
+                    showCompanion={isCurrent}
+                    onPress={() => openScreen(item.screen)}
+                  />
+                  {!isLast ? (
+                    <SkyBridgeConnector fromLeft={idx % 2 === 0} />
+                  ) : null}
+                </Reveal>
+              );
+            })}
+          </IslandSkyBackdrop>
+        )}
       </View>
     );
   };
@@ -239,12 +301,14 @@ export function PracticeHubScreen() {
     const currentIdx = Math.max(0, units.findIndex((u) => unitStars(all[u.id]) === 0));
     const conquered = units.filter((u) => unitStars(all[u.id]) > 0).length;
     const totalStars = units.reduce((a, u) => a + unitStars(all[u.id]), 0);
+    const currentUnit = units[currentIdx] ?? units[0];
+    const currentUnitOpen = currentUnit ? unitLockState(units, currentUnit.id, all, todayKey) === 'open' : false;
     return (
       <View style={{ gap: 16 }}>
         {/* Banner vibrante de mapa (estilo Duolingo × Headspace) */}
         <Reveal index={2}>
           <View style={styles.islandBanner}>
-            <View style={{ flex: 1, gap: 4 }}>
+            <View style={{ flex: 1, gap: 5 }}>
               <Text style={styles.islandBannerTitle}>Mapa de islas · {progress.level}</Text>
               <Text style={styles.islandBannerSub}>
                 Una isla nueva cada día · {conquered}/{units.length} completadas
@@ -258,9 +322,19 @@ export function PracticeHubScreen() {
                   <FlatIcon name="compass" size={13} color="#FFFFFF" />
                   <Text style={styles.islandStatText}>{units.length} paradas</Text>
                 </View>
+                {currentUnit && currentUnitOpen ? (
+                  <PressableScale
+                    onPress={() => openScreen({ name: 'unit', unitId: currentUnit.id })}
+                    scaleTo={0.96}
+                    style={styles.islandBannerCta}
+                  >
+                    <FlatIcon name="play" size={12} color="#22B07D" />
+                    <Text style={styles.islandBannerCtaText}>Continuar Isla {currentUnit.n}</Text>
+                  </PressableScale>
+                ) : null}
               </View>
             </View>
-            <BakiBuddy config={pet} stage={petStage.stage} size={74} showVoiceDots={false} />
+            {!isDesktopGrid ? <BakiBuddy config={pet} stage={petStage.stage} size={74} showVoiceDots={false} /> : null}
           </View>
         </Reveal>
 
@@ -277,7 +351,100 @@ export function PracticeHubScreen() {
           </Card>
         ) : null}
 
-        {/* Camino serpenteante colorido de islas (juguetón, sin tarjetas serias repetitivas) */}
+        {/* En escritorio: cuadrícula limpia de 2 columnas; en móvil: camino serpenteante */}
+        {isDesktopGrid ? (
+          <View style={styles.desktopGrid}>
+            {units.map((u, idx) => {
+              const stars = unitStars(all[u.id]);
+              const lock = unitLockState(units, u.id, all, todayKey);
+              const unlocked = lock === 'open';
+              const isCurrent = idx === currentIdx && unlocked;
+              const tone = ISLAND_COLORS[idx % ISLAND_COLORS.length]!;
+              const iconName = ISLAND_ICONS[idx % ISLAND_ICONS.length]!;
+              const badgeBg = stars > 0 ? THEME.green : isCurrent ? tone.solid : unlocked ? tone.soft : '#ECEAE4';
+              const iconColor = stars > 0 || isCurrent ? '#FFFFFF' : unlocked ? tone.solid : THEME.ink3;
+              const statusText =
+                stars > 0
+                  ? `${stars}/3 estrellas`
+                  : isCurrent
+                    ? 'Isla actual'
+                    : unlocked
+                      ? 'Disponible'
+                      : lock === 'tomorrow'
+                        ? 'Abre mañana'
+                        : 'Bloqueada';
+              return (
+                <PressableScale
+                  key={u.id}
+                  scaleTo={0.97}
+                  hapticKind={unlocked ? 'medium' : 'light'}
+                  onPress={() => {
+                    if (!unlocked) {
+                      setLockedHint(
+                        lock === 'tomorrow'
+                          ? `“${u.title}” abre mañana. Hoy puedes repasar en Práctica extra o el Cofre Diario.`
+                          : `“${u.title}” se abre cuando conquistes la isla ${u.n - 1}.`,
+                      );
+                      playSfx('wrong');
+                      return;
+                    }
+                    setLockedHint(null);
+                    openScreen({ name: 'unit', unitId: u.id });
+                  }}
+                  style={[
+                    styles.desktopIslandCard,
+                    isCurrent && { borderColor: tone.solid, backgroundColor: '#FFFFFF' },
+                    stars > 0 && { borderColor: '#B8EBD4', backgroundColor: '#F6FDF9' },
+                    !unlocked && { opacity: 0.68 },
+                  ]}
+                >
+                  <View style={[styles.desktopIslandIcon, { backgroundColor: badgeBg }]}>
+                    <FlatIcon name={stars > 0 ? 'check' : unlocked ? iconName : 'lock'} size={22} color={iconColor} />
+                  </View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <View style={ui.rowBetween}>
+                      <Text style={styles.desktopIslandNum}>ISLA {u.n}</Text>
+                      <View
+                        style={[
+                          styles.desktopMiniTag,
+                          {
+                            backgroundColor:
+                              stars > 0 ? PASTEL.mint : isCurrent ? tone.soft : '#F2F0F7',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.desktopMiniTagText,
+                            { color: stars > 0 ? THEME.green : isCurrent ? tone.solid : THEME.ink3 },
+                          ]}
+                        >
+                          {statusText}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.desktopCardTitle} numberOfLines={1}>
+                      {u.title}
+                    </Text>
+                    <Text style={styles.desktopCardSub} numberOfLines={1}>
+                      {u.titleEs}
+                    </Text>
+                    <View style={styles.desktopStarRow}>
+                      {[1, 2, 3].map((s) => (
+                        <FlatIcon
+                          key={s}
+                          name="star"
+                          size={14}
+                          color={s <= stars ? '#F2A318' : '#E3E0EC'}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                </PressableScale>
+              );
+            })}
+          </View>
+        ) : (
         <View style={styles.islandPath}>
           {units.map((u, idx) => {
             const stars = unitStars(all[u.id]);
@@ -359,6 +526,7 @@ export function PracticeHubScreen() {
             );
           })}
         </View>
+        )}
       </View>
     );
   };
@@ -932,5 +1100,95 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontWeight: '800',
     color: THEME.ink,
+  },
+  islandBannerCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+  },
+  islandBannerCtaText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#198A60',
+  },
+  desktopGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  desktopIslandCard: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 15,
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+  },
+  desktopIslandIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  desktopIslandNum: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    color: THEME.ink3,
+  },
+  desktopCardTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 16,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
+  desktopCardSub: {
+    fontFamily: FONTS.semi,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: THEME.ink2,
+  },
+  desktopStarRow: {
+    flexDirection: 'row',
+    gap: 3,
+    marginTop: 2,
+  },
+  desktopMiniTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+  },
+  desktopMiniTagText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  desktopSkillCard: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 15,
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+  },
+  desktopSkillBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

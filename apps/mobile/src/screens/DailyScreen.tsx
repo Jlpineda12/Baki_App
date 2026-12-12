@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text, getUiLanguage } from '../i18n';
 import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -85,6 +85,8 @@ export const CATEGORY_STYLE: Record<
 };
 
 export function DailyScreen() {
+  const { width } = useWindowDimensions();
+  const isDesktopGrid = width >= 820;
   const { todayKey, progress, awardDailyQuiz, completeActivity, todayActivities, toggleSavedWord } = useGame();
   const drop = useMemo(() => getDailyDrop(todayKey, progress.level), [todayKey, progress.level]);
   // Se elige por palabra (no por categoría): si un nivel no tiene, p. ej., slang, esa casilla trae otra palabra de su nivel.
@@ -164,6 +166,58 @@ export function DailyScreen() {
       {view === 'today' ? (
         <>
           <Reveal index={1}>
+            {isDesktopGrid ? (
+              <View style={styles.catGridDesktop}>
+                {drop.items.map((dropItem) => {
+                  const c = dropItem.category;
+                  const meta = DAILY_CATEGORY_META[c];
+                  const st = CATEGORY_STYLE[c];
+                  const isDone = done.includes(dropItem.id);
+                  const active = !libraryItem && item.id === dropItem.id;
+                  return (
+                    <PressableScale
+                      key={dropItem.id}
+                      hapticKind="select"
+                      onPress={() => {
+                        setLibraryItem(null);
+                        setSelectedId(dropItem.id);
+                      }}
+                      style={[
+                        styles.cat,
+                        styles.catDesktop,
+                        active && {
+                          backgroundColor: st.solid,
+                          borderColor: st.solid,
+                        },
+                      ]}
+                    >
+                      <View style={[styles.catIconDot, { backgroundColor: active ? 'rgba(255,255,255,0.22)' : `${st.solid}1A` }]}>
+                        <FlatIcon name={resolveFlatIcon(st.icon)} size={14} color={active ? '#FFFFFF' : st.solid} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[styles.catLabel, active && { color: '#FFFFFF', fontWeight: '800' }]}
+                          numberOfLines={1}
+                        >
+                          {getUiLanguage() === 'es' ? meta.labelEs : meta.labelEn}
+                        </Text>
+                        <Text
+                          style={[styles.catWordPreview, active && { color: 'rgba(255,255,255,0.88)' }]}
+                          numberOfLines={1}
+                        >
+                          {dropItem.term}
+                        </Text>
+                      </View>
+                      {isDone ? (
+                        <View style={styles.catDone}>
+                          <FlatIcon name="check" size={10} color="#FFFFFF" />
+                        </View>
+                      ) : null}
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
               {drop.items.map((dropItem) => {
                 const c = dropItem.category;
@@ -205,6 +259,7 @@ export function DailyScreen() {
                 );
               })}
             </ScrollView>
+            )}
           </Reveal>
 
           {libraryItem ? (
@@ -991,5 +1046,22 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontWeight: '700',
     color: THEME.ink,
+  },
+  catGridDesktop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  catDesktop: {
+    flexBasis: '31.5%',
+    flexGrow: 1,
+    borderRadius: 18,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  catWordPreview: {
+    fontFamily: FONTS.semi,
+    fontSize: 11.5,
+    color: THEME.ink3,
   },
 });

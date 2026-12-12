@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BakiShapeId, PracticeLevel } from '@lingopulse/shared';
 import { resolveBakiShape } from '@lingopulse/shared';
 import { Text } from '../i18n';
@@ -75,6 +75,8 @@ function FloatingFriend({
  * - Logotipo curvo "baki" + una frase clara + 2 únicos botones (Empezar / Ya tengo una cuenta).
  */
 export function AuthScreen() {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 860;
   const { accounts, registerAccount } = useGame();
   const { locale } = useAppState();
 
@@ -147,6 +149,78 @@ export function AuthScreen() {
         error={registerError}
         speak={(text) => sayEnglish(text, locale)}
       />
+    );
+  }
+
+  if (isDesktop) {
+    return (
+      <View style={[local.root, local.desktopRoot]}>
+        <View style={local.desktopCard}>
+          <View style={local.desktopVisualPane}>
+            <View style={local.stageOrbit}>
+              {ORBIT_FRIENDS.map((f) => (
+                <FloatingFriend
+                  key={f.id}
+                  shapeId={f.id}
+                  size={f.size}
+                  delay={f.delay}
+                  style={{
+                    position: 'absolute',
+                    top: f.top,
+                    ...(f.side === 'left' ? { left: f.inset } : { right: f.inset }),
+                  }}
+                />
+              ))}
+              <View style={[local.centerHalo, { backgroundColor: '#FFFFFF' }]}>
+                <BakiBuddy
+                  shapeId="chocoramo"
+                  colorOverride="#181920"
+                  config={{ accessory: 'candle', eyeStyle: 'round' }}
+                  state="idle"
+                  mood="happy"
+                  size={168}
+                />
+              </View>
+            </View>
+          </View>
+
+          <View style={local.desktopCopyPane}>
+            <View style={{ alignItems: 'flex-start', gap: 14 }}>
+              <BakiWordmarkSvg height={50} />
+              <Text style={local.desktopHeadline}>Aprende inglés 5 minutos al día con tu compañero</Text>
+              <Text style={local.desktopSub}>
+                Tu cuenta se sincroniza entre celular y computador con tu @usuario y PIN.
+              </Text>
+            </View>
+
+            <View style={local.ctaStack}>
+              <PressableScale
+                onPress={() => {
+                  haptic('medium');
+                  setView('pet');
+                }}
+                scaleTo={0.97}
+                style={local.primaryCta}
+              >
+                <Text style={local.primaryCtaText}>Empezar</Text>
+              </PressableScale>
+
+              <PressableScale
+                onPress={() => {
+                  haptic('select');
+                  setView('login');
+                }}
+                scaleTo={0.98}
+                style={local.secondaryCta}
+              >
+                <Text style={local.secondaryCtaText}>
+                  {accounts.length > 0 ? `Ya tengo una cuenta (${accounts.length})` : 'Ya tengo una cuenta'}
+                </Text>
+              </PressableScale>
+            </View>
+          </View>
+        </View>
+      </View>
     );
   }
 
@@ -298,5 +372,48 @@ const local = StyleSheet.create({
     fontSize: 15.5,
     fontWeight: '800',
     color: '#6D4AFF',
+  },
+  desktopRoot: {
+    backgroundColor: '#F3F1F8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+  },
+  desktopCard: {
+    width: '100%',
+    maxWidth: 880,
+    minHeight: 490,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 36,
+    borderWidth: 1.5,
+    borderColor: '#E8E5F0',
+    flexDirection: 'row',
+    overflow: 'hidden',
+  },
+  desktopVisualPane: {
+    flex: 1,
+    backgroundColor: PASTEL.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+  },
+  desktopCopyPane: {
+    flex: 1,
+    padding: 44,
+    justifyContent: 'space-between',
+    gap: 28,
+  },
+  desktopHeadline: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 28,
+    lineHeight: 35,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
+  desktopSub: {
+    fontFamily: FONTS.semi,
+    fontSize: 15,
+    lineHeight: 22,
+    color: THEME.ink2,
   },
 });

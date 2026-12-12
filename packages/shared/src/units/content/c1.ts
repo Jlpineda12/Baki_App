@@ -329,7 +329,7 @@ export const C1_UNITS: Unit[] = [
       examples: ['The government\'s failure to fund bilingual schools accelerated the decline.', 'There has been a significant increase in the number of heritage-language programmes.', 'The stigmatisation of regional accents affects job opportunities.', 'The preservation of endangered languages requires community involvement.'],
       watchOut: 'Don\'t overdo it — too many nominalisations make text heavy and unclear. Also check the preposition: "an increase of students" ✗ → "an increase in the number of students" ✓.',
       practice: [
-        { q: 'The ___ of the language accelerated after 1950. (decline)', a: 'decline', opts: ['declining', 'decline', 'declined'], why: 'The decline of… (noun).' },
+        { q: 'The ___ of the language accelerated after 1950.', a: 'decline', opts: ['declining', 'decline', 'declined'], why: 'After "The" + "of" we need the noun form ("decline").' },
         { q: 'There has been a sharp rise ___ the number of bilingual schools.', a: 'in', opts: ['of', 'in', 'at'], why: 'a rise in.' },
         { q: 'The ___ of minority languages is a priority. (preserve)', a: 'preservation', opts: ['preserving', 'preservation', 'preserve'], why: 'preserve → preservation.' },
         { q: 'Researchers studied the impact of migration ___ language use.', a: 'on', opts: ['in', 'on', 'for'], why: 'the impact of X on Y.' },

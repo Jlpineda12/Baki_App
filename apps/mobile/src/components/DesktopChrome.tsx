@@ -9,7 +9,7 @@ import { BakiBuddy, BakiMiniShape } from './BakiBuddy';
 import { BrandWordmark } from './BrandMark';
 import { AnimatedMiniFlame } from './FireStreakCard';
 import { FlatIcon, type FlatIconName } from './FlatIcons';
-import { AnimatedNumber, haptic, PressableScale } from './motion';
+import { AnimatedBar, AnimatedNumber, haptic, PressableScale } from './motion';
 import {
   measureNodeInWindow,
   notifyTutorialTargetsChanged,
@@ -137,6 +137,20 @@ export function DesktopSidebar() {
         ) : null}
       </ScrollView>
 
+      {currentAccount ? (
+        <View style={styles.accountFoot}>
+          <View style={styles.syncDot} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.accountFootName} numberOfLines={1}>
+              {currentAccount.playerName}
+            </Text>
+            <Text style={styles.accountFootHandle} numberOfLines={1}>
+              {currentAccount.handle} · Sincronizado
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
       <View style={styles.footer186}>
         <Text style={styles.footer186Text}>Hecho por</Text>
         <View style={styles.badge186}>
@@ -153,14 +167,16 @@ export function DesktopSidebar() {
  * muestra tu compañero Baki vivo (tocarlo lo acaricia), racha animada, monedas y acceso directo.
  */
 export function DesktopRightRail() {
-  const { progress, currentAccount, pet, petStage, streakView, setTab, petThePet } = useGame();
+  const { progress, currentAccount, pet, petStage, streakView, todayActivities, dailyGoal, tab, setTab, petThePet } = useGame();
   const activeToday = streakView.activeToday;
   const petName = displayPetName(pet.name);
   const playerLvl = levelFromXp(progress.xp);
+  const goalDone = Math.min(dailyGoal, todayActivities.length);
+  const goalPct = dailyGoal > 0 ? Math.min(1, goalDone / dailyGoal) : 1;
 
   return (
     <View style={styles.rightRail}>
-      <ScrollView contentContainerStyle={{ gap: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>
         {/* Racha y monedas en vivo */}
         <View style={styles.statsRow}>
           <View style={[styles.statCard, activeToday ? styles.statFireOn : styles.statFireOff]}>
@@ -181,6 +197,27 @@ export function DesktopRightRail() {
               <Text style={styles.statSub}>Monedas</Text>
             </View>
           </View>
+        </View>
+
+        {/* Meta diaria clara para no perder el rumbo */}
+        <View style={styles.goalCard}>
+          <View style={styles.goalTop}>
+            <Text style={styles.goalTitle}>Meta de hoy</Text>
+            <Text style={[styles.goalCount, goalDone >= dailyGoal && { color: THEME.green }]}>
+              {goalDone}/{dailyGoal}
+            </Text>
+          </View>
+          <AnimatedBar
+            value={goalPct}
+            colors={goalDone >= dailyGoal ? [THEME.green, THEME.green] : ['#6D4AFF', '#6D4AFF']}
+            height={8}
+            track="#ECEAF3"
+          />
+          <Text style={styles.goalHint}>
+            {goalDone >= dailyGoal
+              ? '¡Meta cumplida! Sigue practicando para ganar más XP.'
+              : `Te ${dailyGoal - goalDone === 1 ? 'falta 1 actividad' : `faltan ${dailyGoal - goalDone} actividades`} hoy.`}
+          </Text>
         </View>
 
         {/* Tarjeta viva de tu compañero Baki */}
@@ -211,8 +248,8 @@ export function DesktopRightRail() {
               config={pet}
               stage={petStage.stage}
               mood={activeToday ? 'happy' : 'sad'}
-              state={activeToday ? 'idle' : 'idle'}
-              size={112}
+              state="idle"
+              size={104}
               showVoiceDots={false}
             />
           </PressableScale>
@@ -223,27 +260,31 @@ export function DesktopRightRail() {
               : `Completa 1 actividad hoy para encender la racha con ${petName}.`}
           </Text>
 
-          <PressableScale
-            onPress={() => setTab('practice')}
-            style={styles.railCta}
-            hapticKind="select"
-          >
-            <FlatIcon name="compass" size={16} color="#FFFFFF" />
-            <Text style={styles.railCtaText}>Ir a mis islas</Text>
-          </PressableScale>
+          {tab !== 'practice' ? (
+            <PressableScale
+              onPress={() => setTab('practice')}
+              style={styles.railCta}
+              hapticKind="select"
+            >
+              <FlatIcon name="compass" size={16} color="#FFFFFF" />
+              <Text style={styles.railCtaText}>Ir a mis islas</Text>
+            </PressableScale>
+          ) : null}
         </View>
 
-        {/* Tarjeta limpia de personalización rápida */}
-        <PressableScale onPress={() => setTab('pet')} style={styles.miniCard} hapticKind="select">
-          <View style={[styles.miniIcon, { backgroundColor: PASTEL.violet }]}>
-            <FlatIcon name="sparkle" size={18} color="#6D4AFF" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.miniTitle}>Estudio de {petName}</Text>
-            <Text style={styles.miniSub}>Colores, accesorios y evolución</Text>
-          </View>
-          <FlatIcon name="chevron-right" size={15} color={THEME.ink3} />
-        </PressableScale>
+        {/* Acceso rápido contextual (sin duplicar la pestaña actual) */}
+        {tab !== 'pet' ? (
+          <PressableScale onPress={() => setTab('pet')} style={styles.miniCard} hapticKind="select">
+            <View style={[styles.miniIcon, { backgroundColor: PASTEL.violet }]}>
+              <FlatIcon name="sparkle" size={18} color="#6D4AFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.miniTitle}>Estudio de {petName}</Text>
+              <Text style={styles.miniSub}>Colores, accesorios y evolución</Text>
+            </View>
+            <FlatIcon name="chevron-right" size={15} color={THEME.ink3} />
+          </PressableScale>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -496,5 +537,64 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: THEME.ink3,
+  },
+  accountFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FAF9FC',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#ECEAF3',
+  },
+  syncDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: THEME.green,
+  },
+  accountFootName: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 13,
+    fontWeight: '800',
+    color: THEME.ink,
+  },
+  accountFootHandle: {
+    fontFamily: FONTS.bold,
+    fontSize: 11.5,
+    color: THEME.ink3,
+  },
+  goalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 15,
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+  },
+  goalTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  goalTitle: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 14,
+    fontWeight: '800',
+    color: THEME.ink,
+  },
+  goalCount: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#6D4AFF',
+  },
+  goalHint: {
+    fontFamily: FONTS.semi,
+    fontSize: 12,
+    lineHeight: 17,
+    color: THEME.ink2,
   },
 });

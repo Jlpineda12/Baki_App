@@ -65,7 +65,12 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   style.textContent =
     'html,body,#root{height:100%;height:100dvh;min-height:100dvh;width:100%;margin:0;padding:0;overflow:hidden;overscroll-behavior:none;background:#FAF9F6}' +
     'body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}' +
-    'input,textarea{outline:none}';
+    'input,textarea{outline:none}' +
+    '[role="button"],[role="tab"],button{cursor:pointer;user-select:none}' +
+    '::-webkit-scrollbar{width:7px;height:7px}' +
+    '::-webkit-scrollbar-track{background:transparent}' +
+    '::-webkit-scrollbar-thumb{background:rgba(24,25,32,0.14);border-radius:999px}' +
+    '::-webkit-scrollbar-thumb:hover{background:rgba(24,25,32,0.26)}';
   document.head.appendChild(style);
 }
 
@@ -112,18 +117,25 @@ function ScreenFrame({ children, fullScreen = false }: { children: React.ReactNo
   const { width } = useWindowDimensions();
   const isDesktop = width >= 960;
   return (
-    <View style={{ flex: 1, backgroundColor: THEME.bg }}>
+    <View style={{ flex: 1, backgroundColor: fullScreen && isDesktop ? '#F3F1F8' : THEME.bg }}>
       <ScrollView
         style={{ flex: 1, backgroundColor: 'transparent' }}
         contentContainerStyle={[
           styles.scrollContent,
           isDesktop && styles.desktopScrollPad,
-          fullScreen && { paddingBottom: 32 },
+          fullScreen && { paddingBottom: 36 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.maxWidth, isDesktop && styles.desktopMaxWidth]}>{children}</View>
+        <View
+          style={[
+            styles.maxWidth,
+            isDesktop && (fullScreen ? styles.detailDesktopCard : styles.desktopMaxWidth),
+          ]}
+        >
+          {children}
+        </View>
       </ScrollView>
     </View>
   );
@@ -424,14 +436,23 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: THEME.bg },
   scrollContent: { alignItems: 'center' },
-  desktopScrollPad: { paddingHorizontal: 28, paddingTop: 18, paddingBottom: 36 },
+  desktopScrollPad: { paddingHorizontal: 32, paddingTop: 22, paddingBottom: 42 },
   maxWidth: { width: '100%', maxWidth: 640 },
-  desktopMaxWidth: { maxWidth: 760 },
+  desktopMaxWidth: { maxWidth: 920 },
+  detailDesktopCard: {
+    maxWidth: 760,
+    backgroundColor: THEME.bg,
+    borderRadius: 30,
+    borderWidth: 1.5,
+    borderColor: '#E8E5F0',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
   unitViewport: { flex: 1, backgroundColor: THEME.bg, alignItems: 'center' },
   unitDesktopBg: { backgroundColor: '#F3F1F8', paddingVertical: 20, paddingHorizontal: 24 },
   unitInner: { flex: 1, width: '100%', maxWidth: 560 },
   unitDesktopCard: {
-    maxWidth: 680,
+    maxWidth: 740,
     backgroundColor: THEME.bg,
     borderRadius: 32,
     overflow: 'hidden',

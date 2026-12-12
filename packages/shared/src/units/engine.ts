@@ -192,19 +192,22 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
     const others = vocab.filter((o) => o.term !== v.term);
     const samePos = others.filter((o) => o.pos.toLowerCase() === v.pos.toLowerCase());
     const diffPos = others.filter((o) => o.pos.toLowerCase() !== v.pos.toLowerCase());
-    const pick = (f: (o: (typeof vocab)[number]) => string, salt = '') => {
-      const ordered = [
-        ...seededShuffle(samePos, `${unit.id}-${v.term}-${i}-${salt}-sp`),
-        ...seededShuffle(diffPos, `${unit.id}-${v.term}-${i}-${salt}-dp`),
-      ];
+    const pick = (f: (o: (typeof vocab)[number]) => string, targetText: string, salt = '') => {
+      const targetLen = targetText.length;
+      const byLen = (list: typeof vocab, tag: string) =>
+        seededShuffle(list, `${unit.id}-${v.term}-${i}-${salt}-${tag}`)
+          .map((item, idx) => ({ item, score: Math.abs(f(item).length - targetLen) + (idx % 3) * 1.5 }))
+          .sort((a, b) => a.score - b.score)
+          .map((x) => x.item);
+      const ordered = [...byLen(samePos, 'sp'), ...byLen(diffPos, 'dp')];
       return ordered.map(f).filter((x, j, arr) => Boolean(x) && arr.indexOf(x) === j);
     };
 
-    // 1) Significado / Definición (con distractores de la misma categoría gramatical)
+    // 1) Significado / Definición (con distractores de la misma categoría gramatical y longitud similar)
     if (spanish) {
-      bank.push(mc(`¿Qué significa "${v.term}"?`, v.es, pick((o) => o.es, 'm'), `${unit.id}-m-${i}`, `${v.term} = ${v.es}. ${v.ex}`));
+      bank.push(mc(`¿Qué significa "${v.term}"?`, v.es, pick((o) => o.es, v.es, 'm'), `${unit.id}-m-${i}`, `${v.term} = ${v.es}. ${v.ex}`));
     } else {
-      bank.push(mc(`Which word matches this definition? "${v.def}"`, v.term, pick((o) => o.term, 'd'), `${unit.id}-d-${i}`, v.ex));
+      bank.push(mc(`Which word matches this definition? "${v.def}"`, v.term, pick((o) => o.term, v.term, 'd'), `${unit.id}-d-${i}`, v.ex));
     }
 
     // 2) Hueco en contexto real
@@ -216,27 +219,28 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
         mc(
           spanish ? `Completa: ${gap}` : `Complete: ${gap}`,
           answer,
-          pick((o) => o.term, 'g'),
+          pick((o) => o.term, answer, 'g'),
           `${unit.id}-g-${i}`,
           spanish ? `${v.term} = ${v.es}` : v.def
         )
       );
 
       // 3) Comprensión en contexto real (deducir significado dentro de la oración)
+      const ctxAns = spanish ? v.es : v.def;
       bank.push(
         mc(
           spanish ? `En “${v.ex}”, ¿qué quiere decir "${used}"?` : `In “${v.ex}”, what does "${used}" mean?`,
-          spanish ? v.es : v.def,
-          pick((o) => (spanish ? o.es : o.def), 'ctx'),
+          ctxAns,
+          pick((o) => (spanish ? o.es : o.def), ctxAns, 'ctx'),
           `${unit.id}-ctx-${i}`,
-          `${v.term} (${v.pos}): ${spanish ? v.es : v.def}`
+          `${v.term} (${v.pos}): ${ctxAns}`
         )
       );
     }
 
     // 4) Recuerdo inverso (español → inglés en A1–A2; definición → término en todos con otro ángulo)
     if (spanish) {
-      bank.push(mc(`¿Cómo se dice "${v.es}" en inglés?`, v.term, pick((o) => o.term, 'r'), `${unit.id}-r-${i}`, v.ex));
+      bank.push(mc(`¿Cómo se dice "${v.es}" en inglés?`, v.term, pick((o) => o.term, v.term, 'r'), `${unit.id}-r-${i}`, v.ex));
     }
 
     // 5) Construir la oración con bloques (ejemplos reales de vocabulario)

@@ -509,7 +509,7 @@ export const C2_UNITS: Unit[] = [
       { term: 'authentic', pos: 'adjective', ipa: '/ɔːˈθentɪk/', es: 'auténtico', def: 'true to one\'s own values and character', ex: 'Existentialists urge us to live an authentic life.' },
       { term: 'contingent', pos: 'adjective', ipa: '/kənˈtɪndʒənt/', es: 'contingente', def: 'possible but not necessary; dependent on chance', ex: 'Our existence is contingent, not predetermined.' },
       { term: 'nihilism', pos: 'noun', ipa: '/ˈnaɪɪlɪzəm/', es: 'nihilismo', def: 'the belief that life has no meaning or value', ex: 'Camus rejected nihilism as a response to the absurd.' },
-      { term: 'incumbent', pos: 'adjective', ipa: '/ɪnˈkʌmbənt/', es: 'que incumbe, obligatorio', def: 'necessary as a duty (incumbent on / upon)', ex: 'It is incumbent on us to create our own meaning.' },
+      { term: 'incumbent', pos: 'adjective', ipa: '/ɪnˈkʌmbənt/', es: 'que incumbe, obligatorio', def: 'necessary as a moral or official duty (used with on / upon)', ex: 'It is incumbent on us to create our own meaning.' },
       { term: 'resignation', pos: 'noun', ipa: '/ˌrezɪɡˈneɪʃən/', es: 'resignación', def: 'accepting something unpleasant you cannot change', ex: 'He accepted the news with quiet resignation.' },
       { term: 'revolt', pos: 'noun', ipa: '/rɪˈvoʊlt/', es: 'rebelión', def: 'refusal to accept authority or a situation', ex: 'For Camus, revolt gives life its value.' },
       { term: 'void', pos: 'noun', ipa: '/vɔɪd/', es: 'vacío', def: 'a large empty space; a feeling of emptiness', ex: 'Some people fill the void with work.' },

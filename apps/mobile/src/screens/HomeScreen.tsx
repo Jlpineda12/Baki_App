@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../i18n';
 import {
   accent,
@@ -7,6 +7,7 @@ import {
   CEFR_LEVEL_META,
   getDailyDrop,
   getDailyPractice,
+  seededShuffle,
   SPANGLISH_TRAPS,
   weekStartKey,
 } from '@lingopulse/shared';
@@ -147,6 +148,9 @@ function WindingPathNode({
  * - Accesos rápidos limpios abajo (Evento, Liga, Minijuegos, Spanglish) sobre fondo limpio sin puntos.
  */
 export function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const isDesktopGrid = width >= 820;
+  const isWideDesktop = width >= 1220;
   const { locale, babbleWithPip, lesson } = useAppState();
   const {
     pet,
@@ -271,8 +275,21 @@ export function HomeScreen() {
     const matching = SPANGLISH_TRAPS.filter((t) => t.level === progress.level);
     return matching.length > 0 ? matching : SPANGLISH_TRAPS;
   }, [progress.level]);
-  const currentTrap = levelTraps[trapIdx % levelTraps.length]!;
+  const currentTrapRaw = levelTraps[trapIdx % levelTraps.length]!;
+  const currentTrap = useMemo(() => {
+    const indexed = currentTrapRaw.options.map((text, idx) => ({
+      text,
+      isAnswer: idx === currentTrapRaw.answerIndex,
+    }));
+    const mixed = seededShuffle(indexed, `home-trap-${currentTrapRaw.id}-${trapIdx}`);
+    return {
+      ...currentTrapRaw,
+      options: mixed.map((m) => m.text),
+      answerIndex: mixed.findIndex((m) => m.isAnswer),
+    };
+  }, [currentTrapRaw, trapIdx]);
   const league_tier = LEAGUE_TIERS[league.tier] ?? LEAGUE_TIERS[0]!;
+  const activeNode = pathNodes[activeIdx] ?? pathNodes[0]!;
 
   const tapBaki = () => {
     setGreetIdx((i) => (i + 1) % HOME_GREETINGS.length);
@@ -300,6 +317,22 @@ export function HomeScreen() {
             </PressableScale>
           </View>
 
+          {/* Acción directa principal para orientación instantánea */}
+          <PressableScale onPress={activeNode.onPress} scaleTo={0.98} hapticKind="medium" style={styles.nextStepBar}>
+            <View style={styles.nextStepIcon}>
+              <FlatIcon name={activeNode.icon} size={17} color="#6D4AFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.nextStepKicker}>SIGUIENTE PASO</Text>
+              <Text style={styles.nextStepTitle} numberOfLines={1}>
+                {activeNode.label} · {activeNode.sub}
+              </Text>
+            </View>
+            <View style={styles.nextStepGo}>
+              <FlatIcon name="play" size={13} color="#FFFFFF" />
+            </View>
+          </PressableScale>
+
           {/* Tira semanal de 7 puntos integrada */}
           <View style={styles.weekRow}>
             {week.map((d) => (
@@ -320,56 +353,110 @@ export function HomeScreen() {
         </View>
       </Reveal>
 
-      {/* Camino serpenteante centrado estilo Duolingo con Baki al costado del paso activo */}
+      {/* En escritorio: cuadrícula limpia de 2 columnas sin saturar; en móvil: camino serpenteante estilo Duolingo */}
       <Reveal index={1}>
-        <View style={styles.windingPath}>
-          {pathNodes.map((node, idx) => {
-            const rawOffset = PATH_OFFSETS[idx % PATH_OFFSETS.length]!;
-            const isActive = idx === activeIdx;
-            const offset = isActive && rawOffset === 0 ? -56 : rawOffset;
-            const bakiSide = offset <= 0 ? 'right' : 'left';
-            return (
-              <WindingPathNode
-                key={node.id}
-                node={node}
-                offsetX={offset}
-                isActive={isActive}
-                showBaki={isActive}
-                bakiSide={bakiSide}
-                petProps={
-                  <View style={styles.bakiCompanion}>
-                    <BakiSpeechBubble
-                      text={HOME_GREETINGS[greetIdx]!}
-                      pointer="bottom"
-                      style={{ maxWidth: 138, marginBottom: 4 }}
-                    />
-                    <BakiBuddy
-                      config={pet}
-                      stage={petStage.stage}
-                      mood={bakiState === 'greet' ? 'celebrate' : mood}
-                      state={bakiState}
-                      size={90}
-                      showVoiceDots={false}
-                      onTap={tapBaki}
+        {isDesktopGrid ? (
+          <View style={styles.desktopPathGrid}>
+            {pathNodes.map((node, idx) => {
+              const isActive = idx === activeIdx;
+              return (
+                <PressableScale
+                  key={node.id}
+                  onPress={node.onPress}
+                  scaleTo={0.97}
+                  hapticKind="medium"
+                  style={[
+                    styles.desktopMissionCard,
+                    isActive && { borderColor: node.color, backgroundColor: '#FFFFFF' },
+                    node.done && { borderColor: '#B8EBD4', backgroundColor: '#F6FDF9' },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.desktopMissionIcon,
+                      { backgroundColor: node.done ? THEME.green : isActive ? node.color : node.soft },
+                    ]}
+                  >
+                    <FlatIcon
+                      name={node.done ? 'check' : node.icon}
+                      size={22}
+                      color={node.done || isActive ? '#FFFFFF' : node.color}
                     />
                   </View>
-                }
-              />
-            );
-          })}
-        </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <View style={ui.rowBetween}>
+                      <Text style={styles.desktopMissionStep}>PASO {idx + 1}</Text>
+                      {node.done ? (
+                        <View style={[styles.desktopStatusPill, { backgroundColor: PASTEL.mint }]}>
+                          <Text style={[styles.desktopStatusText, { color: THEME.green }]}>Listo</Text>
+                        </View>
+                      ) : isActive ? (
+                        <View style={[styles.desktopStatusPill, { backgroundColor: node.soft }]}>
+                          <Text style={[styles.desktopStatusText, { color: node.color }]}>Ahora</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={styles.desktopMissionTitle} numberOfLines={1}>
+                      {node.label}
+                    </Text>
+                    <Text style={styles.desktopMissionSub} numberOfLines={1}>
+                      {node.sub}
+                    </Text>
+                  </View>
+                </PressableScale>
+              );
+            })}
+          </View>
+        ) : (
+          <View style={styles.windingPath}>
+            {pathNodes.map((node, idx) => {
+              const rawOffset = PATH_OFFSETS[idx % PATH_OFFSETS.length]!;
+              const isActive = idx === activeIdx;
+              const offset = isActive && rawOffset === 0 ? -56 : rawOffset;
+              const bakiSide = offset <= 0 ? 'right' : 'left';
+              return (
+                <WindingPathNode
+                  key={node.id}
+                  node={node}
+                  offsetX={offset}
+                  isActive={isActive}
+                  showBaki={isActive && !isWideDesktop}
+                  bakiSide={bakiSide}
+                  petProps={
+                    <View style={styles.bakiCompanion}>
+                      <BakiSpeechBubble
+                        text={HOME_GREETINGS[greetIdx]!}
+                        pointer="bottom"
+                        style={{ maxWidth: 138, marginBottom: 4 }}
+                      />
+                      <BakiBuddy
+                        config={pet}
+                        stage={petStage.stage}
+                        mood={bakiState === 'greet' ? 'celebrate' : mood}
+                        state={bakiState}
+                        size={90}
+                        showVoiceDots={false}
+                        onTap={tapBaki}
+                      />
+                    </View>
+                  }
+                />
+              );
+            })}
+          </View>
+        )}
       </Reveal>
 
-      {/* Extras rápidos en cuadrícula 2x2 limpia */}
+      {/* Extras rápidos: 4 columnas en escritorio, 2x2 limpio en móvil */}
       <Reveal index={2}>
         <Text style={[TYPE.title2, { paddingHorizontal: 2 }]}>Retos extra</Text>
       </Reveal>
       <Reveal index={3}>
-        <View style={styles.moreGrid}>
+        <View style={[styles.moreGrid, isDesktopGrid && styles.moreGridDesktop]}>
           <PressableScale
             onPress={() => openScreen({ name: 'event' })}
             scaleTo={0.96}
-            style={[styles.extraTile, { backgroundColor: PASTEL.peach }]}
+            style={[styles.extraTile, isDesktopGrid && styles.extraTileDesktop, { backgroundColor: PASTEL.peach }]}
           >
             <View style={styles.extraIcon}>
               <FlatIcon name="sparkle" size={20} color={accent.coral.solid} />
@@ -387,7 +474,7 @@ export function HomeScreen() {
           <PressableScale
             onPress={() => openScreen({ name: 'league' })}
             scaleTo={0.96}
-            style={[styles.extraTile, { backgroundColor: PASTEL.butter }]}
+            style={[styles.extraTile, isDesktopGrid && styles.extraTileDesktop, { backgroundColor: PASTEL.butter }]}
           >
             <View style={styles.extraIcon}>
               <FlatIcon name="trophy" size={20} color={accent.gold.solid} />
@@ -401,7 +488,7 @@ export function HomeScreen() {
           <PressableScale
             onPress={() => openScreen({ name: 'minigame' })}
             scaleTo={0.96}
-            style={[styles.extraTile, { backgroundColor: PASTEL.violet }]}
+            style={[styles.extraTile, isDesktopGrid && styles.extraTileDesktop, { backgroundColor: PASTEL.violet }]}
           >
             <View style={styles.extraIcon}>
               <FlatIcon name="game" size={20} color="#6D4AFF" />
@@ -415,6 +502,7 @@ export function HomeScreen() {
             scaleTo={0.96}
             style={[
               styles.extraTile,
+              isDesktopGrid && styles.extraTileDesktop,
               { backgroundColor: PASTEL.mint },
               trapOpen && { borderWidth: 2, borderColor: THEME.green },
             ]}
@@ -685,12 +773,107 @@ const styles = StyleSheet.create({
     color: THEME.ink,
   },
   moreGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  moreGridDesktop: { flexWrap: 'nowrap', gap: 12 },
   extraTile: {
     flexBasis: '47%',
     flexGrow: 1,
     borderRadius: 24,
     padding: 15,
     gap: 6,
+  },
+  extraTileDesktop: {
+    flexBasis: 0,
+    flex: 1,
+  },
+  nextStepBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+  },
+  nextStepIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    backgroundColor: PASTEL.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nextStepKicker: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    color: '#6D4AFF',
+  },
+  nextStepTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 15,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
+  nextStepGo: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#6D4AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  desktopPathGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  desktopMissionCard: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 15,
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+  },
+  desktopMissionIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  desktopMissionStep: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    color: THEME.ink3,
+  },
+  desktopMissionTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 16,
+    fontWeight: '700',
+    color: THEME.ink,
+  },
+  desktopMissionSub: {
+    fontFamily: FONTS.semi,
+    fontSize: 13,
+    color: THEME.ink2,
+  },
+  desktopStatusPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+  },
+  desktopStatusText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 11,
+    fontWeight: '800',
   },
   extraIcon: {
     width: 38,

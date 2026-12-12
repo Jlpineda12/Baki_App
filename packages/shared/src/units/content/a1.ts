@@ -542,7 +542,7 @@ export const A1_UNITS: Unit[] = [
       questions: [
         { q: '¿Qué bebida pide?', opts: ['Un espresso', 'Un latte', 'Un chocolate'], a: 1 },
         { q: '¿Qué tamaño?', opts: ['Pequeño', 'Mediano', 'Grande'], a: 1 },
-        { q: '¿Para tomar allí o para llevar?', opts: ['Para tomar allí', 'Para llevar', 'No lo dice'], a: 1 },
+        { q: '¿Dónde tomará el café el cliente?', opts: ['En una mesa dentro del local', 'Para llevar fuera del local', 'Todavía no ha decidido'], a: 1 },
         { q: '¿Cuánto paga?', opts: ['$5.60', '$6.50', '$16.50'], a: 1 },
       ],
       dictation: ['Can I have a latte, please?', 'For here or to go?'],

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
 import {
   alignWords,
   LISTENING_PROFILES,
   LISTENING_TRACKS,
+  seededShuffle,
   type AlignmentResult,
   type ListeningTrack,
 } from '@lingopulse/shared';
@@ -38,8 +39,24 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
   const [dictText, setDictText] = useState('');
   const [dictResults, setDictResults] = useState<AlignmentResult[]>([]);
   const [finished, setFinished] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => () => stopAllAudio(), []);
+
+  // Mezcla determinista de opciones en cada intento (evita patrones de posición fija)
+  const shuffledQuestions = useMemo(
+    () =>
+      track.questions.map((q, qi) => {
+        const indexed = q.options.map((text, idx) => ({ text, isAnswer: idx === q.answerIndex }));
+        const mixed = seededShuffle(indexed, `${track.id}-${qi}-${attempt}`);
+        return {
+          ...q,
+          options: mixed.map((m) => m.text),
+          answerIndex: mixed.findIndex((m) => m.isAnswer),
+        };
+      }),
+    [track, attempt],
+  );
 
   const playsLeft = profile.maxPlays === null ? null : Math.max(0, profile.maxPlays - plays);
   const play = () => {
@@ -53,8 +70,9 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
     );
   };
 
-  const correct = track.questions.filter((q, i) => answers[i] === q.answerIndex).length;
-  const allAnswered = Object.keys(answers).length === track.questions.length;
+  const correct = shuffledQuestions.filter((q, i) => answers[i] === q.answerIndex).length;
+  const allAnswered = Object.keys(answers).length === shuffledQuestions.length;
+  const passedListening = shuffledQuestions.length === 0 || correct / shuffledQuestions.length >= 0.5;
   const transcriptAllowed =
     profile.transcript === 'always' ||
     (profile.transcript === 'after_first_play' && plays > 0) ||
@@ -82,6 +100,7 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
     setDictText('');
     setDictResults([]);
     setFinished(false);
+    setAttempt(0);
   };
 
   return (
@@ -156,9 +175,9 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
           <Muted>Reproduce el audio al menos una vez arriba para desbloquear las preguntas de comprensión.</Muted>
         ) : (
           <>
-            {track.questions.map((q, i) => (
+            {shuffledQuestions.map((q, i) => (
               <MultipleChoice
-                key={`${track.id}-${i}`}
+                key={`${track.id}-${attempt}-${i}`}
                 index={i}
                 question={q}
                 picked={answers[i]}
@@ -167,9 +186,9 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
             ))}
             {allAnswered ? (
               <Badge
-                label={`${correct}/${track.questions.length} correctas`}
-                color={correct === track.questions.length ? COLORS.emerald : COLORS.accentBlue}
-                bg={correct === track.questions.length ? COLORS.emeraldSoftBg : COLORS.accentSoftBg}
+                label={`${correct}/${shuffledQuestions.length} correctas`}
+                color={passedListening ? COLORS.emerald : COLORS.accentBlue}
+                bg={passedListening ? COLORS.emeraldSoftBg : COLORS.accentSoftBg}
               />
             ) : null}
           </>
@@ -231,13 +250,28 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
       </Card>
 
       {!finished ? (
-        <Button
-          label={plays === 0 ? 'Escucha primero el audio' : 'Terminar y guardar progreso'}
-          variant="success"
-          icon="flag"
-          disabled={!allAnswered || plays === 0}
-          onPress={finish}
-        />
+        allAnswered && !passedListening ? (
+          <View style={{ gap: 8 }}>
+            <Muted>Escucha con atención y acierta al menos la mitad de las preguntas para completar Listening.</Muted>
+            <Button
+              label="Reintentar preguntas"
+              variant="secondary"
+              icon="refresh"
+              onPress={() => {
+                setAnswers({});
+                setAttempt((a) => a + 1);
+              }}
+            />
+          </View>
+        ) : (
+          <Button
+            label={plays === 0 ? 'Escucha primero el audio' : 'Terminar y guardar progreso'}
+            variant="success"
+            icon="flag"
+            disabled={!allAnswered || plays === 0}
+            onPress={finish}
+          />
+        )
       ) : embedded ? (
         <Card tone="green">
           <Text style={styles.done}>Listening completado</Text>
