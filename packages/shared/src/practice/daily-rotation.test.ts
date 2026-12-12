@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildDailyChestQuiz,
   completedIslandToday,
   DAILY_CATEGORIES,
   DAILY_ITEMS,
@@ -8,6 +9,7 @@ import {
   getDailyDrop,
   getDailyPractice,
   getDailyVoiceArenaTheme,
+  getItemsForLevel,
   isDailyChestQuizDoneToday,
   pickNonRepeatingByDay,
   SPANGLISH_TRAPS,
@@ -69,4 +71,22 @@ test('isDailyChestQuizDoneToday detects both dailyQuizDone and dailyCompleted ke
   assert.equal(isDailyChestQuizDoneToday('sl-01', '2026-07-10', { '2026-07-10': ['sl-01'] }, {}), true);
   assert.equal(isDailyChestQuizDoneToday('pv-01', '2026-07-10', {}, { '2026-07-10': ['daily:quiz:pv-01'] }), true);
   assert.equal(isDailyChestQuizDoneToday('pv-02', '2026-07-10', { '2026-07-09': ['pv-02'] }, {}), false);
+});
+
+test('buildDailyChestQuiz never uses the card term as an obvious multiple-choice answer and includes trap tile', () => {
+  const levels: PracticeLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  for (const level of levels) {
+    const pool = getItemsForLevel(level);
+    const drop = getDailyDrop('2026-12-11', level);
+    for (const item of drop.items) {
+      const quiz = buildDailyChestQuiz(item, pool, '2026-12-11');
+      assert.equal(quiz.meaning.options.length, 3);
+      assert.ok(quiz.meaning.answerIndex >= 0 && quiz.meaning.answerIndex < 3);
+      for (const opt of quiz.meaning.options) {
+        assert.notEqual(opt.toLowerCase(), item.term.toLowerCase(), `Option should not trivially equal term "${item.term}"`);
+      }
+      assert.ok(quiz.builder.target.length >= 3);
+      assert.ok(quiz.builder.shuffled.length >= quiz.builder.target.length);
+    }
+  }
 });

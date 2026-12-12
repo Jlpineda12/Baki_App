@@ -12,3 +12,4 @@ export * from './feedback-bank.js';
 export * from './daily-quests.js';
 export * from './duel.js';
 export * from './daily-rotation.js';
+export * from './daily-quiz-engine.js';

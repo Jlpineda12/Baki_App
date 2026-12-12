@@ -5,13 +5,13 @@ import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   alignWords,
+  buildDailyChestQuiz,
   DAILY_CATEGORY_META,
   DAILY_ITEMS,
   findDailyItem,
   getDailyDrop,
   getItemsForLevel,
   isDailyChestQuizDoneToday,
-  seededShuffle,
   type AlignmentResult,
   type DailyCategory,
   type PronunciationReport,
@@ -181,7 +181,7 @@ export function DailyScreen() {
                   const c = dropItem.category;
                   const meta = DAILY_CATEGORY_META[c];
                   const st = CATEGORY_STYLE[c];
-                  const isDone = done.includes(dropItem.id);
+                  const isDone = isDailyChestQuizDoneToday(dropItem.id, todayKey, progress.dailyQuizDone, progress.dailyCompleted);
                   const active = !libraryItem && item.id === dropItem.id;
                   return (
                     <PressableScale
@@ -232,7 +232,7 @@ export function DailyScreen() {
                 const c = dropItem.category;
                 const meta = DAILY_CATEGORY_META[c];
                 const st = CATEGORY_STYLE[c];
-                const isDone = done.includes(dropItem.id);
+                const isDone = isDailyChestQuizDoneToday(dropItem.id, todayKey, progress.dailyQuizDone, progress.dailyCompleted);
                 const active = !libraryItem && item.id === dropItem.id;
                 return (
                   <PressableScale
@@ -283,6 +283,8 @@ export function DailyScreen() {
           <DailyItemCard
             key={item.id}
             item={item}
+            levelPool={levelItems}
+            dateKey={todayKey}
             saved={progress.savedWordIds.includes(item.id)}
             onToggleSave={() => toggleSavedWord(item.id)}
             isAlbumReview={Boolean(libraryItem)}
@@ -322,31 +324,12 @@ export function DailyScreen() {
 }
 
 const MAX_DAILY_SPEAK_ATTEMPTS = 3;
-
-/** Divide una frase en 4–7 fichas limpias para el reto "Construye la oración". */
-function buildSentenceTiles(sentence: string, seed: string): { target: string[]; shuffled: Array<{ id: number; text: string }> } {
-  const words = sentence.trim().replace(/\s+/g, ' ').split(' ').filter(Boolean);
-  const chunks: string[] = [];
-  if (words.length <= 7) {
-    chunks.push(...words);
-  } else {
-    // Agrupa de a 2 palabras para que siempre queden entre 4 y 7 fichas legibles en móvil y PC.
-    const step = Math.ceil(words.length / 6);
-    for (let k = 0; k < words.length; k += step) {
-      chunks.push(words.slice(k, k + step).join(' '));
-    }
-  }
-  const indexed = chunks.map((text, id) => ({ id, text }));
-  let shuffled = seededShuffle(indexed, seed);
-  // Evita que salga ya ordenado idéntico al original
-  if (shuffled.length > 1 && shuffled.every((t, idx) => t.id === idx)) {
-    shuffled = [...shuffled.slice(1), shuffled[0]!];
-  }
-  return { target: chunks, shuffled };
-}
+const MAX_BUILDER_ATTEMPTS = 2;
 
 function DailyItemCard({
   item,
+  levelPool,
+  dateKey,
   saved,
   onToggleSave,
   isAlbumReview = false,
@@ -356,6 +339,8 @@ function DailyItemCard({
   hasNextPending,
 }: {
   item: DailyItem;
+  levelPool: DailyItem[];
+  dateKey: string;
   saved: boolean;
   onToggleSave: () => void;
   isAlbumReview?: boolean;
@@ -367,20 +352,23 @@ function DailyItemCard({
   const { locale } = useAppState();
   const { isDoneToday, markDoneToday, countDoneToday } = useGame();
   const persistedSpeakTries = countDoneToday(`daily:speak:try:${item.id}:`);
+  const persistedBuilderTries = countDoneToday(`daily:quiz:r2:${item.id}:`);
   const part1AlreadyDone = isDoneToday(`daily:quiz:p1:${item.id}`);
+  const part1PersistedOk = isDoneToday(`daily:quiz:p1ok:${item.id}`);
   const meta = DAILY_CATEGORY_META[item.category];
   const st = CATEGORY_STYLE[item.category];
-  // Reto 1 (completar) + Reto 2 (construir la oración)
-  const shuffledOpts = useMemo(() => seededShuffle(item.quiz.options, `dq-${item.id}`), [item]);
-  const builder = useMemo(
-    () => buildSentenceTiles(item.examples[0] ?? item.quiz.sentence.replace('___', item.quiz.answer), `db-${item.id}`),
-    [item]
-  );
+  // Quiz inteligente sin respuestas obvias: Reto 1 (significado en contexto) + Reto 2 (armar oración con ficha trampa)
+  const smartQuiz = useMemo(() => buildDailyChestQuiz(item, levelPool, dateKey), [item, levelPool, dateKey]);
+  const meaning = smartQuiz.meaning;
+  const builder = smartQuiz.builder;
+
   const [quizPart, setQuizPart] = useState<1 | 2>(part1AlreadyDone ? 2 : 1);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [pickedIdx, setPickedIdx] = useState<number | null>(null);
   const [placedIds, setPlacedIds] = useState<number[]>([]);
+  const [builderTries, setBuilderTries] = useState(persistedBuilderTries);
   const [builderStatus, setBuilderStatus] = useState<'idle' | 'right' | 'wrong'>('idle');
   const [quizFinishedNow, setQuizFinishedNow] = useState(false);
+  const [quizPassedAll, setQuizPassedAll] = useState(false);
   const [rewarded, setRewarded] = useState(false);
 
   const [showSpanish, setShowSpanish] = useState(false);
@@ -393,7 +381,7 @@ function DailyItemCard({
   const [speakBest, setSpeakBest] = useState<number | null>(null);
   const attemptRef = useRef(0);
   const [step, setStep] = useState<'learn' | 'quiz' | 'speak'>('learn');
-  const practiceSentence = item.examples[0] ?? item.term;
+  const practiceSentence = builder.sentence;
   const say = (t: string, slow = false) => sayEnglish(t, locale, { slow });
 
   useEffect(() => {
@@ -401,10 +389,11 @@ function DailyItemCard({
   }, [step]);
 
   const effectiveSpeakTries = Math.min(MAX_DAILY_SPEAK_ATTEMPTS, Math.max(speakTries, persistedSpeakTries));
+  const effectiveBuilderTries = Math.min(MAX_BUILDER_ATTEMPTS, Math.max(builderTries, persistedBuilderTries));
   const speakLockedToday =
     isAlbumReview || isDoneToday(`daily:speak:${item.id}`) || effectiveSpeakTries >= MAX_DAILY_SPEAK_ATTEMPTS;
   const quizLocked = isAlbumReview || quizAlreadyDone || quizFinishedNow;
-  const part1Correct = picked === item.quiz.answer;
+  const part1Correct = pickedIdx !== null ? pickedIdx === meaning.answerIndex : part1PersistedOk;
 
   const handleStepChange = (next: 'learn' | 'quiz' | 'speak') => {
     if (next === 'quiz' && quizLocked) return;
@@ -413,17 +402,23 @@ function DailyItemCard({
   };
 
   const checkBuilder = () => {
+    const usedTrap = placedIds.some((id) => builder.shuffled.find((t) => t.id === id)?.isTrap);
     const built = placedIds
       .map((id) => builder.shuffled.find((t) => t.id === id)?.text ?? '')
       .join(' ')
       .trim();
     const expected = builder.target.join(' ').trim();
-    const ok = built.toLowerCase() === expected.toLowerCase();
+    const ok = !usedTrap && built.toLowerCase() === expected.toLowerCase();
+    const nextTries = effectiveBuilderTries + 1;
+    setBuilderTries(nextTries);
+    markDoneToday(`daily:quiz:r2:${item.id}:${nextTries}`);
     setBuilderStatus(ok ? 'right' : 'wrong');
     playSfx(ok ? 'correct' : 'wrong');
-    if (ok) {
+    if (ok || nextTries >= MAX_BUILDER_ATTEMPTS) {
+      const fullPass = ok && part1Correct;
+      setQuizPassedAll(fullPass);
       setQuizFinishedNow(true);
-      setRewarded(onQuizAnswered(part1Correct));
+      setRewarded(onQuizAnswered(fullPass));
     }
   };
 
@@ -454,6 +449,14 @@ function DailyItemCard({
 
       {step === 'learn' ? (
         <Reveal key="learn" index={0}>
+          {!isAlbumReview && quizLocked && speakLockedToday ? (
+            <View style={styles.doneBanner}>
+              <FlatIcon name="check-circle" size={16} color={THEME.green} />
+              <Text style={styles.doneBannerText}>
+                Completado hoy · Solo puedes ver este inicio para repasar (Quiz y Dilo cerrados por hoy).
+              </Text>
+            </View>
+          ) : null}
           <View style={[styles.hero, SHADOW.card]}>
             {/* Tarjeta editorial táctil de palabra: banda de color + hoja blanca superpuesta */}
             <View style={[styles.heroBand, { backgroundColor: st.solid }]}>
@@ -631,7 +634,7 @@ function DailyItemCard({
                 <Badge label="Completado hoy" color={THEME.green} bg="#FFFFFF" icon="checkmark-circle" />
                 {rewarded ? (
                   <Badge
-                    label={part1Correct ? '+5 XP · +2 monedas' : '+2 XP por completarlo'}
+                    label={quizPassedAll ? '+5 XP · +2 monedas' : '+2 XP por completarlo'}
                     color="#6D4AFF"
                     bg="#FFFFFF"
                     icon="sparkle"
@@ -670,17 +673,23 @@ function DailyItemCard({
           ) : quizPart === 1 ? (
             <Card style={{ gap: 12 }}>
               <View style={ui.rowBetween}>
-                <Eyebrow icon="help-circle">Reto 1 de 2 · Completa la frase</Eyebrow>
+                <Eyebrow icon="help-circle">Reto 1 de 2 · Significado en contexto</Eyebrow>
                 <Badge label={getUiLanguage() === 'es' ? meta.labelEs : meta.labelEn} color={st.solid} bg={`${st.solid}16`} />
               </View>
-              <Text style={[TYPE.headline, { fontSize: 18, lineHeight: 25 }]}>{item.quiz.sentence}</Text>
+              <View style={styles.contextQuoteBox}>
+                <Text style={styles.contextQuoteText}>“{meaning.contextSentence}”</Text>
+                <PressableScale onPress={() => say(meaning.contextSentence)} hapticKind="light" style={styles.examplePlay}>
+                  <FlatIcon name="volume" size={15} color="#6D4AFF" />
+                </PressableScale>
+              </View>
+              <Text style={[TYPE.headline, { fontSize: 17, lineHeight: 23 }]}>{meaning.prompt}</Text>
               <View style={{ gap: 8 }}>
-                {shuffledOpts.map((opt) => {
-                  const isAnswer = opt === item.quiz.answer;
+                {meaning.options.map((opt, idx) => {
+                  const isAnswer = idx === meaning.answerIndex;
                   const state =
-                    picked === null
+                    pickedIdx === null
                       ? 'idle'
-                      : picked === opt
+                      : pickedIdx === idx
                         ? isAnswer
                           ? 'right'
                           : 'wrong'
@@ -689,22 +698,23 @@ function DailyItemCard({
                           : 'idle';
                   return (
                     <OptionButton
-                      key={opt}
+                      key={`${idx}-${opt}`}
                       label={opt}
                       state={state}
-                      disabled={picked !== null}
+                      disabled={pickedIdx !== null}
                       onPress={() => {
-                        setPicked(opt);
+                        setPickedIdx(idx);
                         markDoneToday(`daily:quiz:p1:${item.id}`);
+                        if (isAnswer) markDoneToday(`daily:quiz:p1ok:${item.id}`);
                       }}
                     />
                   );
                 })}
               </View>
-              {picked !== null ? (
+              {pickedIdx !== null ? (
                 <View style={{ gap: 10 }}>
                   <Text style={[TYPE.footnote, { color: part1Correct ? THEME.green : THEME.ink2, fontWeight: '700' }]}>
-                    {part1Correct ? '¡Bien! Ahora arma la oración en contexto.' : `La respuesta correcta era "${item.quiz.answer}". Sigamos con el reto 2.`}
+                    {part1Correct ? `¡Exacto! ${meaning.explanation}` : meaning.explanation}
                   </Text>
                   <Button
                     label="Reto 2: construir oración →"
@@ -720,13 +730,17 @@ function DailyItemCard({
           ) : (
             <Card style={{ gap: 12 }}>
               <View style={ui.rowBetween}>
-                <Eyebrow icon="construct">Reto 2 de 2 · Construye la oración</Eyebrow>
+                <Eyebrow icon="construct">
+                  Reto 2 de 2 · Intento {Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/{MAX_BUILDER_ATTEMPTS}
+                </Eyebrow>
                 <PressableScale onPress={() => say(practiceSentence)} style={styles.examplePlay} hapticKind="light">
                   <FlatIcon name="volume" size={15} color="#6D4AFF" />
                 </PressableScale>
               </View>
               <Text style={TYPE.footnote}>
-                Toca las fichas en orden para formar la oración correcta con “{item.term}”.
+                {builder.trapText
+                  ? `Arma la frase en inglés usando «${item.term}» y deja por fuera 1 ficha trampa que no pertenece.`
+                  : `Toca las fichas en orden para formar la oración correcta con «${item.term}».`}
               </Text>
 
               {/* Bandeja de respuesta armada */}
@@ -779,7 +793,7 @@ function DailyItemCard({
 
               {builderStatus === 'wrong' ? (
                 <Text style={[TYPE.footnote, { color: THEME.red, fontWeight: '700' }]}>
-                  Casi. Escucha el audio arriba o toca una ficha para corregir el orden e inténtalo de nuevo.
+                  Casi. Escucha la pista de audio arriba y recuerda dejar por fuera la ficha trampa (te queda {Math.max(0, MAX_BUILDER_ATTEMPTS - effectiveBuilderTries)} intento).
                 </Text>
               ) : null}
 
@@ -1180,5 +1194,43 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.semi,
     fontSize: 11.5,
     color: THEME.ink3,
+  },
+  doneBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#EAFBF1',
+    borderWidth: 1.5,
+    borderColor: '#B5EAD0',
+    borderRadius: 16,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  doneBannerText: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#147A52',
+    lineHeight: 18,
+  },
+  contextQuoteBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#F7F5FC',
+    borderWidth: 1.5,
+    borderColor: '#E6E1F5',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  contextQuoteText: {
+    flex: 1,
+    fontFamily: FONTS.semi,
+    fontSize: 15.5,
+    lineHeight: 22,
+    color: THEME.ink,
   },
 });
