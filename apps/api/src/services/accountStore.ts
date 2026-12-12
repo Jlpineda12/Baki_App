@@ -89,6 +89,15 @@ function supabaseConfig(): { url: string; key: string } | null {
   return { url, key };
 }
 
+export function supabaseHeaders(key: string, extra: Record<string, string> = {}): Record<string, string> {
+  // Las llaves nuevas `sb_secret_...` de Supabase NO son JWT y deben enviarse solo en `apikey`
+  // (enviarlas en `Authorization: Bearer` hace que PostgREST devuelva 401/403).
+  if (key.startsWith('sb_secret_')) {
+    return { apikey: key, ...extra };
+  }
+  return { apikey: key, Authorization: `Bearer ${key}`, ...extra };
+}
+
 export function cloudAccountBackend(): 'supabase' | 'file' {
   return supabaseConfig() ? 'supabase' : 'file';
 }
@@ -141,13 +150,12 @@ async function findRowByIdentifier(identifier: string): Promise<StoredCloudRow |
   if (sb) {
     const query = `or=(handle.eq.${encodeURIComponent(handle)},player_name.ilike.${encodeURIComponent(trimmed)})&limit=1`;
     const res = await fetch(`${sb.url}/rest/v1/baki_accounts?${query}`, {
-      headers: {
-        apikey: sb.key,
-        Authorization: `Bearer ${sb.key}`,
-        Accept: 'application/json',
-      },
+      headers: supabaseHeaders(sb.key, { Accept: 'application/json' }),
     });
-    if (!res.ok) throw new Error(`Supabase lookup failed (${res.status})`);
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase lookup failed (${res.status}): ${detail}`);
+    }
     const rows = (await res.json()) as StoredCloudRow[];
     return rows[0] ?? null;
   }
@@ -167,15 +175,16 @@ async function saveRow(row: StoredCloudRow): Promise<void> {
   if (sb) {
     const res = await fetch(`${sb.url}/rest/v1/baki_accounts?on_conflict=handle`, {
       method: 'POST',
-      headers: {
-        apikey: sb.key,
-        Authorization: `Bearer ${sb.key}`,
+      headers: supabaseHeaders(sb.key, {
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal',
-      },
+      }),
       body: JSON.stringify(row),
     });
-    if (!res.ok) throw new Error(`Supabase upsert failed (${res.status})`);
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase upsert failed (${res.status}): ${detail}`);
+    }
     return;
   }
 
@@ -407,14 +416,13 @@ export async function listPeersByLevel(level: string, excludeHandle: string, lim
     const res = await fetch(
       `${sb.url}/rest/v1/baki_accounts?select=handle,player_name,progress_json,pet_json,updated_at&order=updated_at.desc&limit=120`,
       {
-        headers: {
-          apikey: sb.key,
-          Authorization: `Bearer ${sb.key}`,
-          Accept: 'application/json',
-        },
+        headers: supabaseHeaders(sb.key, { Accept: 'application/json' }),
       }
     );
-    if (!res.ok) throw new Error(`Supabase peers lookup failed (${res.status})`);
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase peers lookup failed (${res.status}): ${detail}`);
+    }
     const rows = (await res.json()) as StoredCloudRow[];
     return rows
       .map(rowToPublicCard)

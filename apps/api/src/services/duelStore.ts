@@ -7,6 +7,7 @@ import {
   findPublicPlayer,
   listPeersByLevel,
   normalizeHandle,
+  supabaseHeaders,
   verifyAccountCredentials,
   type PublicPlayerCard,
 } from './accountStore.js';
@@ -99,15 +100,16 @@ async function saveDuel(row: DuelRecord): Promise<void> {
   if (sb) {
     const res = await fetch(`${sb.url}/rest/v1/baki_duels?on_conflict=id`, {
       method: 'POST',
-      headers: {
-        apikey: sb.key,
-        Authorization: `Bearer ${sb.key}`,
+      headers: supabaseHeaders(sb.key, {
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal',
-      },
+      }),
       body: JSON.stringify(row),
     });
-    if (!res.ok) throw new Error(`Supabase duel upsert failed (${res.status})`);
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase duel upsert failed (${res.status}): ${detail}`);
+    }
     return;
   }
 
@@ -122,9 +124,12 @@ async function findDuelById(id: string): Promise<DuelRecord | null> {
   const sb = supabaseConfig();
   if (sb) {
     const res = await fetch(`${sb.url}/rest/v1/baki_duels?id=eq.${encodeURIComponent(id)}&limit=1`, {
-      headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}`, Accept: 'application/json' },
+      headers: supabaseHeaders(sb.key, { Accept: 'application/json' }),
     });
-    if (!res.ok) throw new Error(`Supabase duel fetch failed (${res.status})`);
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase duel fetch failed (${res.status}): ${detail}`);
+    }
     const rows = (await res.json()) as DuelRecord[];
     return rows[0] ?? null;
   }
@@ -138,9 +143,12 @@ async function findDuelByCode(code: string): Promise<DuelRecord | null> {
   const sb = supabaseConfig();
   if (sb) {
     const res = await fetch(`${sb.url}/rest/v1/baki_duels?code=eq.${encodeURIComponent(clean)}&limit=1`, {
-      headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}`, Accept: 'application/json' },
+      headers: supabaseHeaders(sb.key, { Accept: 'application/json' }),
     });
-    if (!res.ok) throw new Error(`Supabase duel code fetch failed (${res.status})`);
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase duel code fetch failed (${res.status}): ${detail}`);
+    }
     const rows = (await res.json()) as DuelRecord[];
     return rows[0] ?? null;
   }
@@ -154,9 +162,12 @@ async function listDuelsForPlayer(handle: string): Promise<DuelRecord[]> {
   if (sb) {
     const q = `or=(challenger_handle.eq.${encodeURIComponent(clean)},opponent_handle.eq.${encodeURIComponent(clean)})&order=updated_at.desc&limit=25`;
     const res = await fetch(`${sb.url}/rest/v1/baki_duels?${q}`, {
-      headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}`, Accept: 'application/json' },
+      headers: supabaseHeaders(sb.key, { Accept: 'application/json' }),
     });
-    if (!res.ok) throw new Error(`Supabase duels list failed (${res.status})`);
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase duels list failed (${res.status}): ${detail}`);
+    }
     return (await res.json()) as DuelRecord[];
   }
   const map = await readLocalDuels();

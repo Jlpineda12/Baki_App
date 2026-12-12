@@ -27,3 +27,4 @@ create index if not exists baki_duels_level_idx on public.baki_duels (level);
 alter table public.baki_duels enable row level security;
 
 revoke all on public.baki_duels from anon, authenticated;
+grant all on table public.baki_duels to service_role;
