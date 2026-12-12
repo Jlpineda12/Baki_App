@@ -523,6 +523,7 @@ type SituationSub = 'phrases' | 'dialogue' | 'quiz';
 
 function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
   const { locale } = useAppState();
+  const showEs = uiLanguageFor(unit.level) === 'es';
   const profile = LISTENING_PROFILES[unit.level];
   const lessons = unit.lessons ?? [];
   const [idx, setIdx] = useState(0);

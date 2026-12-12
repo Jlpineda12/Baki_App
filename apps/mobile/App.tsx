@@ -53,6 +53,7 @@ import { EventScreen } from './src/screens/EventScreen';
 import { LeagueScreen } from './src/screens/LeagueScreen';
 import { UnitScreen } from './src/screens/UnitScreen';
 import { MistakeVaultScreen } from './src/screens/MistakeVaultScreen';
+import { DuelScreen } from './src/screens/DuelScreen';
 import { THEME } from './src/theme/colors';
 import { setUiLanguage } from './src/i18n';
 import { uiLanguageFor } from '@lingopulse/shared';
@@ -98,6 +99,8 @@ function DetailContent({ screen }: { screen: Screen }) {
       return <UnitScreen unitId={screen.unitId} />;
     case 'mistakes':
       return <MistakeVaultScreen />;
+    case 'duel':
+      return <DuelScreen />;
     case 'settings':
       return <SettingsScreen />;
     case 'privacy':

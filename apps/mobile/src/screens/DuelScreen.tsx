@@ -1,0 +1,925 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import {
+  alignWords,
+  buildDuelMatch,
+  DUEL_CATEGORY_META,
+  scoreDuelMcRound,
+  scoreDuelPronRound,
+  type BakiShapeId,
+  type DuelRoundResult,
+} from '@lingopulse/shared';
+import { getUiLanguage, Text, TextInput } from '../i18n';
+import { useAppState } from '../context/AppStateContext';
+import { useGame } from '../context/GameContext';
+import { BakiBuddy, BakiMiniShape } from '../components/BakiBuddy';
+import { ConfettiBurst } from '../components/ConfettiBurst';
+import { FlatIcon } from '../components/FlatIcons';
+import { OptionButton } from '../components/MultipleChoice';
+import { RecorderPanel } from '../components/RecorderPanel';
+import { haptic, PressableScale, Reveal } from '../components/motion';
+import { Badge, Button, Card, ScreenHeader, ui } from '../components/ui';
+import {
+  createNewDuel,
+  fetchDuelLobby,
+  joinDuelCode,
+  submitDuelScores,
+  type DuelPlayerCard,
+  type DuelRecordDTO,
+} from '../services/duels';
+import { sayEnglish, stopAllAudio } from '../services/neuralTts';
+import { playSfx } from '../services/sfx';
+import { FONTS, PASTEL, RADIUS, THEME, TYPE } from '../theme/colors';
+
+const ROUND_SECONDS = 20;
+
+/**
+ * Duelo 1v1 estilo Preguntados (100% flat marca Baki):
+ * - Estricto emparejamiento por MISMO nivel CEFR (ej. B1 solo contra B1).
+ * - 4 rondas de trivia cronometradas (Vocabulario, Gramática, Uso real, Situaciones)
+ *   + Ronda 5 final de Pronunciación con voz real.
+ * - Soporta reto directo a compañeros del mismo nivel o por código de 6 caracteres.
+ */
+export function DuelScreen() {
+  const { goBack, currentAccount, progress, pet, petStage, completeActivity } = useGame();
+  const { locale } = useAppState();
+  const isEn = getUiLanguage() === 'en';
+
+  const [view, setView] = useState<'lobby' | 'play' | 'result'>('lobby');
+  const [lobbyTab, setLobbyTab] = useState<'peers' | 'duels'>('peers');
+  const [peers, setPeers] = useState<DuelPlayerCard[]>([]);
+  const [duels, setDuels] = useState<DuelRecordDTO[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState('');
+
+  // Duelo activo
+  const [activeDuel, setActiveDuel] = useState<DuelRecordDTO | null>(null);
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [pickedElapsed, setPickedElapsed] = useState(0);
+  const [voiceScore, setVoiceScore] = useState<number | null>(null);
+  const [voiceTried, setVoiceTried] = useState(false);
+  const [roundResults, setRoundResults] = useState<DuelRoundResult[]>([]);
+  const [confettiTick, setConfettiTick] = useState(0);
+  const roundStartRef = useRef(Date.now());
+  const rewardedDuelRef = useRef<string | null>(null);
+
+  const handle = currentAccount?.handle ?? '';
+  const pin = currentAccount?.pin ?? '';
+  const hasCloudAuth = Boolean(handle && pin.replace(/\D/g, '').length >= 4);
+
+  const loadLobby = useCallback(async () => {
+    if (!hasCloudAuth) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    const res = await fetchDuelLobby(handle, pin);
+    if (res.ok) {
+      setPeers(res.data.peers);
+      setDuels(res.data.duels);
+    } else {
+      setError(res.error);
+    }
+    setLoading(false);
+  }, [handle, pin, hasCloudAuth]);
+
+  useEffect(() => {
+    void loadLobby();
+  }, [loadLobby]);
+
+  useEffect(() => () => stopAllAudio(), []);
+
+  const rounds = useMemo(
+    () => (activeDuel ? buildDuelMatch(activeDuel.level, activeDuel.seed) : []),
+    [activeDuel],
+  );
+  const currentRound = rounds[roundIdx];
+
+  const myRole = useMemo<'challenger' | 'opponent' | null>(() => {
+    if (!activeDuel || !handle) return null;
+    if (activeDuel.challenger_handle.toLowerCase() === handle.toLowerCase()) return 'challenger';
+    if (activeDuel.opponent_handle?.toLowerCase() === handle.toLowerCase()) return 'opponent';
+    return null;
+  }, [activeDuel, handle]);
+
+  const startPlayingDuel = (duel: DuelRecordDTO) => {
+    stopAllAudio();
+    const isCh = duel.challenger_handle.toLowerCase() === handle.toLowerCase();
+    const alreadySubmitted = isCh ? duel.challenger_score !== null : duel.opponent_score !== null;
+    setActiveDuel(duel);
+    if (alreadySubmitted || duel.status === 'completed') {
+      setView('result');
+      return;
+    }
+    setRoundIdx(0);
+    setPicked(null);
+    setPickedElapsed(0);
+    setVoiceScore(null);
+    setVoiceTried(false);
+    setRoundResults([]);
+    setTimeLeft(ROUND_SECONDS);
+    roundStartRef.current = Date.now();
+    setView('play');
+  };
+
+  // Temporizador para las 4 rondas trivia
+  useEffect(() => {
+    if (view !== 'play' || !currentRound || currentRound.kind !== 'mc' || picked !== null) return;
+    if (timeLeft <= 0) {
+      setPickedElapsed(ROUND_SECONDS * 1000);
+      setPicked(-1);
+      playSfx('wrong');
+      return;
+    }
+    const t = setTimeout(() => setTimeLeft((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [view, currentRound, picked, timeLeft]);
+
+  const finishMatch = async (allRounds: DuelRoundResult[]) => {
+    if (!activeDuel) return;
+    setBusy(true);
+    const res = await submitDuelScores(handle, pin, activeDuel.id, allRounds);
+    setBusy(false);
+    if (res.ok) {
+      const updated = res.data.duel;
+      setActiveDuel(updated);
+      setView('result');
+      const won = updated.status === 'completed' && updated.winner_handle?.toLowerCase() === handle.toLowerCase();
+      if (won || updated.status === 'waiting') setConfettiTick((c) => c + 1);
+      if (rewardedDuelRef.current !== updated.id) {
+        rewardedDuelRef.current = updated.id;
+        const total = allRounds.reduce((s, r) => s + r.score, 0);
+        const pct = Math.min(100, Math.round((total / 750) * 100));
+        completeActivity({
+          kind: 'speaking',
+          title: `Duelo 1v1 · ${updated.level}`,
+          score: pct,
+        });
+      }
+      void loadLobby();
+    } else {
+      setError(res.error);
+    }
+  };
+
+  const advanceRound = (result: DuelRoundResult) => {
+    stopAllAudio();
+    const nextList = [...roundResults, result];
+    setRoundResults(nextList);
+    if (roundIdx + 1 >= rounds.length) {
+      void finishMatch(nextList);
+      return;
+    }
+    setRoundIdx((i) => i + 1);
+    setPicked(null);
+    setPickedElapsed(0);
+    setVoiceScore(null);
+    setVoiceTried(false);
+    setTimeLeft(ROUND_SECONDS);
+    roundStartRef.current = Date.now();
+  };
+
+  const handleChallengePeer = async (opponentHandle?: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await createNewDuel(handle, pin, opponentHandle);
+    setBusy(false);
+    if (res.ok) {
+      haptic('success');
+      startPlayingDuel(res.data.duel);
+    } else {
+      setError(res.error);
+    }
+  };
+
+  const handleJoinByCode = async () => {
+    const clean = joinCode.trim().toUpperCase();
+    if (!clean || busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await joinDuelCode(handle, pin, clean);
+    setBusy(false);
+    if (res.ok) {
+      haptic('success');
+      setJoinCode('');
+      startPlayingDuel(res.data.duel);
+    } else {
+      setError(res.error);
+    }
+  };
+
+  const pendingMyTurn = duels.filter((d) => {
+    const isCh = d.challenger_handle.toLowerCase() === handle.toLowerCase();
+    return d.status === 'waiting' && (isCh ? d.challenger_score === null : d.opponent_score === null);
+  });
+
+  /* ------------------------------ VISTA 2: ARENA DE JUEGO ------------------------------ */
+  if (view === 'play' && activeDuel && currentRound) {
+    const meta = DUEL_CATEGORY_META[currentRound.category];
+    const runningScore = roundResults.reduce((s, r) => s + r.score, 0);
+    const opp = myRole === 'challenger' ? activeDuel.opponent_json : activeDuel.challenger_json;
+
+    return (
+      <View style={styles.screen}>
+        {/* Barra superior de 5 rondas estilo Preguntados */}
+        <View style={styles.playTopBar}>
+          <PressableScale
+            onPress={() => {
+              stopAllAudio();
+              setView('lobby');
+            }}
+            style={styles.roundBtn}
+            accessibilityLabel="Salir del duelo"
+          >
+            <FlatIcon name="close" size={18} color={THEME.ink} />
+          </PressableScale>
+
+          <View style={styles.roundPills}>
+            {rounds.map((r, i) => {
+              const res = roundResults[i];
+              const m = DUEL_CATEGORY_META[r.category];
+              const active = i === roundIdx;
+              return (
+                <View
+                  key={r.index}
+                  style={[
+                    styles.roundPill,
+                    res && { backgroundColor: res.correct ? THEME.green : THEME.red },
+                    active && { backgroundColor: m.color, height: 10 },
+                  ]}
+                />
+              );
+            })}
+          </View>
+
+          <View style={styles.scoreBadge}>
+            <FlatIcon name="bolt" size={13} color="#6D4AFF" />
+            <Text style={styles.scoreBadgeText}>{runningScore}</Text>
+          </View>
+        </View>
+
+        {/* Cabecera VS compacta */}
+        <View style={styles.vsMiniBar}>
+          <View style={ui.row}>
+            <BakiMiniShape shapeId={pet.bakiShape ?? 'chocoramo'} color={pet.bodyColor} size={26} />
+            <Text style={styles.vsMiniName} numberOfLines={1}>
+              {currentAccount?.playerName ?? 'Tú'}
+            </Text>
+          </View>
+          <View style={styles.vsChip}>
+            <Text style={styles.vsChipText}>VS · {activeDuel.level}</Text>
+          </View>
+          <View style={ui.row}>
+            <Text style={styles.vsMiniName} numberOfLines={1}>
+              {opp?.playerName ?? (isEn ? 'Open code' : 'Por código')}
+            </Text>
+            <BakiMiniShape
+              shapeId={(opp?.bakiShape as BakiShapeId) ?? 'arepa'}
+              color={opp?.bodyColor ?? '#22B07D'}
+              size={26}
+            />
+          </View>
+        </View>
+
+        <Reveal key={`duel-r-${roundIdx}`} index={0}>
+          <Card style={{ gap: 14 }}>
+            <View style={ui.rowBetween}>
+              <View style={[styles.catPill, { backgroundColor: meta.soft }]}>
+                <FlatIcon
+                  name={currentRound.kind === 'pronunciation' ? 'mic' : 'sparkle'}
+                  size={14}
+                  color={meta.color}
+                />
+                <Text style={[styles.catPillText, { color: meta.color }]}>
+                  {roundIdx + 1}/5 · {isEn ? currentRound.categoryLabelEn : currentRound.categoryLabelEs}
+                </Text>
+              </View>
+              {currentRound.kind === 'mc' ? (
+                <View style={[styles.timerPill, timeLeft <= 5 && { backgroundColor: PASTEL.blush }]}>
+                  <FlatIcon name="clock" size={14} color={timeLeft <= 5 ? THEME.red : THEME.ink2} />
+                  <Text style={[styles.timerText, timeLeft <= 5 && { color: THEME.red }]}>{timeLeft}s</Text>
+                </View>
+              ) : (
+                <Badge label="Hasta 150 pts" bg={PASTEL.blush} color="#EE428A" />
+              )}
+            </View>
+
+            {currentRound.kind === 'mc' ? (
+              <>
+                <Text style={styles.questionText}>{currentRound.q}</Text>
+                <View style={{ gap: 9 }}>
+                  {currentRound.opts.map((opt, idx) => {
+                    const isAns = idx === currentRound.a;
+                    const state =
+                      picked === null
+                        ? 'idle'
+                        : picked === idx
+                          ? isAns
+                            ? 'right'
+                            : 'wrong'
+                          : isAns
+                            ? 'reveal'
+                            : 'idle';
+                    return (
+                      <OptionButton
+                        key={`${roundIdx}-${opt}`}
+                        label={opt}
+                        state={state}
+                        disabled={picked !== null}
+                        onPress={() => {
+                          setPickedElapsed(Date.now() - roundStartRef.current);
+                          setPicked(idx);
+                          haptic(isAns ? 'success' : 'error');
+                        }}
+                      />
+                    );
+                  })}
+                </View>
+
+                {picked !== null ? (
+                  <View style={[styles.roundFeedback, picked === currentRound.a ? styles.fbRight : styles.fbWrong]}>
+                    <Text style={[styles.fbTitle, { color: picked === currentRound.a ? '#147A52' : '#B81F3D' }]}>
+                      {picked === currentRound.a
+                        ? `+${scoreDuelMcRound(true, pickedElapsed, ROUND_SECONDS * 1000)} pts`
+                        : picked === -1
+                          ? 'Se acabó el tiempo · 0 pts'
+                          : '0 pts · Siguiente ronda'}
+                    </Text>
+                    {currentRound.why ? <Text style={styles.fbWhy}>{currentRound.why}</Text> : null}
+                    <Button
+                      label={roundIdx === 3 ? 'Ir al reto de voz →' : 'Siguiente pregunta'}
+                      icon="arrow-forward"
+                      variant={picked === currentRound.a ? 'success' : 'primary'}
+                      onPress={() => {
+                        const ok = picked === currentRound.a;
+                        advanceRound({
+                          index: roundIdx,
+                          correct: ok,
+                          score: scoreDuelMcRound(ok, pickedElapsed, ROUND_SECONDS * 1000),
+                          timeMs: pickedElapsed,
+                        });
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              /* RONDA 5: RETO FINAL DE PRONUNCIACIÓN */
+              <View style={{ gap: 12 }}>
+                <Text style={TYPE.subhead}>
+                  {isEn ? currentRound.promptEn : currentRound.promptEs}
+                </Text>
+                <View style={styles.voicePromptBox}>
+                  <Text style={styles.voiceSentence}>“{currentRound.sentence}”</Text>
+                  <PressableScale
+                    onPress={() => sayEnglish(currentRound.sentence, locale)}
+                    hapticKind="light"
+                    style={styles.voiceListenBtn}
+                  >
+                    <FlatIcon name="volume" size={16} color="#EE428A" />
+                    <Text style={styles.voiceListenText}>Escuchar referencia</Text>
+                  </PressableScale>
+                </View>
+
+                {!voiceTried ? (
+                  <RecorderPanel
+                    locale={locale}
+                    maxSeconds={22}
+                    hint={isEn ? currentRound.hintEn : currentRound.hintEs}
+                    referenceText={currentRound.sentence}
+                    onResult={(out) => {
+                      const al = out.transcript ? alignWords(currentRound.sentence, out.transcript) : null;
+                      const score = out.pronunciation
+                        ? Math.round(out.pronunciation.pronScore)
+                        : al
+                          ? Math.round(al.accuracy)
+                          : 0;
+                      setVoiceScore(score);
+                      setVoiceTried(true);
+                      playSfx(score >= 60 ? 'fanfare' : 'correct');
+                    }}
+                  />
+                ) : (
+                  <View style={[styles.roundFeedback, styles.fbRight]}>
+                    <Text style={[styles.fbTitle, { color: '#147A52' }]}>
+                      Pronunciación: {voiceScore ?? 0}% → +{scoreDuelPronRound(voiceScore ?? 0)} pts
+                    </Text>
+                    <Button
+                      label={busy ? 'Enviando duelo…' : 'Terminar y ver resultado'}
+                      icon="trophy"
+                      variant="success"
+                      disabled={busy}
+                      onPress={() =>
+                        advanceRound({
+                          index: roundIdx,
+                          correct: (voiceScore ?? 0) >= 60,
+                          score: scoreDuelPronRound(voiceScore ?? 0),
+                          pronScore: voiceScore ?? 0,
+                        })
+                      }
+                    />
+                  </View>
+                )}
+              </View>
+            )}
+          </Card>
+        </Reveal>
+      </View>
+    );
+  }
+
+  /* ------------------------------ VISTA 3: RESULTADO VS ------------------------------ */
+  if (view === 'result' && activeDuel) {
+    const meCard = myRole === 'opponent' ? activeDuel.opponent_json : activeDuel.challenger_json;
+    const oppCard = myRole === 'opponent' ? activeDuel.challenger_json : activeDuel.opponent_json;
+    const myScore = myRole === 'opponent' ? activeDuel.opponent_score : activeDuel.challenger_score;
+    const oppScore = myRole === 'opponent' ? activeDuel.challenger_score : activeDuel.opponent_score;
+    const completed = activeDuel.status === 'completed';
+    const iWon = completed && activeDuel.winner_handle?.toLowerCase() === handle.toLowerCase();
+    const tie = completed && activeDuel.winner_handle === null;
+
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader
+          title="Resultado del Duelo"
+          subtitle={`Nivel ${activeDuel.level} · Código ${activeDuel.code}`}
+          onBack={() => setView('lobby')}
+          icon="trophy"
+        />
+
+        <Reveal index={0}>
+          <Card tone={iWon ? 'gold' : completed ? 'purple' : 'blue'} style={styles.resultCard}>
+            <ConfettiBurst trigger={confettiTick} count={24} />
+            <Text style={styles.resultTitle}>
+              {!completed
+                ? '¡Turno completado!'
+                : iWon
+                  ? '¡Ganaste el duelo!'
+                  : tie
+                    ? '¡Empate épico!'
+                    : '¡Buen duelo!'}
+            </Text>
+
+            <View style={styles.vsBigRow}>
+              <View style={styles.vsPlayerCol}>
+                {iWon ? <FlatIcon name="crown" size={22} color="#F2A318" /> : <View style={{ height: 22 }} />}
+                <BakiBuddy
+                  shapeId={(meCard?.bakiShape as BakiShapeId) ?? pet.bakiShape ?? 'chocoramo'}
+                  colorOverride={meCard?.bodyColor ?? pet.bodyColor}
+                  stage={petStage.stage}
+                  mood={iWon || !completed ? 'celebrate' : 'happy'}
+                  state={iWon ? 'celebrate' : 'idle'}
+                  size={86}
+                  showVoiceDots={false}
+                />
+                <Text style={styles.vsName} numberOfLines={1}>
+                  {meCard?.playerName ?? 'Tú'}
+                </Text>
+                <Text style={styles.vsBigScore}>{myScore ?? 0}</Text>
+              </View>
+
+              <View style={styles.vsCenterBadge}>
+                <Text style={styles.vsCenterText}>VS</Text>
+              </View>
+
+              <View style={styles.vsPlayerCol}>
+                {completed && !iWon && !tie ? (
+                  <FlatIcon name="crown" size={22} color="#F2A318" />
+                ) : (
+                  <View style={{ height: 22 }} />
+                )}
+                <BakiBuddy
+                  shapeId={(oppCard?.bakiShape as BakiShapeId) ?? 'arepa'}
+                  colorOverride={oppCard?.bodyColor ?? '#22B07D'}
+                  mood={completed && !iWon && !tie ? 'celebrate' : 'happy'}
+                  size={86}
+                  showVoiceDots={false}
+                />
+                <Text style={styles.vsName} numberOfLines={1}>
+                  {oppCard?.playerName ?? (isEn ? 'Waiting…' : 'Esperando…')}
+                </Text>
+                <Text style={styles.vsBigScore}>{oppScore !== null ? oppScore : '—'}</Text>
+              </View>
+            </View>
+
+            {!completed ? (
+              <View style={styles.codeShareBox}>
+                <Text style={styles.codeShareLabel}>Comparte este código con un compañero de nivel {activeDuel.level}:</Text>
+                <Text style={styles.codeBig}>{activeDuel.code}</Text>
+              </View>
+            ) : null}
+
+            <View style={[ui.row, { width: '100%' }]}>
+              <Button
+                label="Actualizar"
+                icon="refresh"
+                variant="secondary"
+                small
+                onPress={async () => {
+                  const res = await fetchDuelLobby(handle, pin);
+                  if (res.ok) {
+                    setDuels(res.data.duels);
+                    const fresh = res.data.duels.find((d) => d.id === activeDuel.id);
+                    if (fresh) setActiveDuel(fresh);
+                  }
+                }}
+              />
+              <View style={{ flex: 1 }}>
+                <Button
+                  label={completed && oppCard ? 'Pedir revancha' : 'Volver a Duelos'}
+                  icon={completed && oppCard ? 'bolt' : 'arrow-left'}
+                  onPress={() => {
+                    if (completed && oppCard) void handleChallengePeer(oppCard.handle);
+                    else setView('lobby');
+                  }}
+                />
+              </View>
+            </View>
+          </Card>
+        </Reveal>
+      </View>
+    );
+  }
+
+  /* ------------------------------ VISTA 1: LOBBY DE DUELOS ------------------------------ */
+  return (
+    <View style={styles.screen}>
+      <ScreenHeader
+        title="Duelo 1v1"
+        subtitle={`Solo contra nivel ${progress.level}`}
+        onBack={goBack}
+        icon="bolt"
+      />
+
+      {/* Banner hero compacto flat */}
+      <Reveal index={0}>
+        <View style={styles.heroCard}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <View style={styles.heroTag}>
+              <FlatIcon name="crown" size={12} color="#FFFFFF" />
+              <Text style={styles.heroTagText}>Nivel {progress.level} · 5 rondas</Text>
+            </View>
+            <Text style={styles.heroTitle}>Reto Preguntados + Voz</Text>
+            <Text style={styles.heroSub}>
+              4 preguntas rápidas de tu nivel + 1 duelo final de pronunciación.
+            </Text>
+          </View>
+          <BakiBuddy config={pet} stage={petStage.stage} mood="celebrate" size={76} showVoiceDots={false} />
+        </View>
+      </Reveal>
+
+      {!hasCloudAuth ? (
+        <Card tone="amber" style={{ gap: 8 }}>
+          <Text style={TYPE.headline}>Activa tu PIN para jugar duelos</Text>
+          <Text style={TYPE.subhead}>
+            Los duelos conectan cuentas sincronizadas del mismo nivel. Crea un perfil con PIN de 4 dígitos para retar a tus compañeros.
+          </Text>
+        </Card>
+      ) : (
+        <>
+          {/* Acciones rápidas: crear código o unirse con código */}
+          <Reveal index={1}>
+            <Card style={{ gap: 10 }}>
+              <View style={ui.row}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label={busy ? 'Creando…' : 'Crear código de reto'}
+                    icon="bolt"
+                    disabled={busy}
+                    onPress={() => void handleChallengePeer()}
+                  />
+                </View>
+              </View>
+              <View style={ui.row}>
+                <TextInput
+                  value={joinCode}
+                  onChangeText={(t) => {
+                    setJoinCode(t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
+                    setError(null);
+                  }}
+                  placeholder="Código de 6 letras (ej. BK7M4Q)"
+                  placeholderTextColor={THEME.ink3}
+                  autoCapitalize="characters"
+                  maxLength={6}
+                  style={styles.codeInput}
+                />
+                <Button
+                  label="Entrar"
+                  variant="secondary"
+                  small
+                  disabled={joinCode.length < 4 || busy}
+                  onPress={handleJoinByCode}
+                />
+              </View>
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            </Card>
+          </Reveal>
+
+          {/* Pestañas: Compañeros de tu nivel | Mis duelos */}
+          <View style={styles.segment}>
+            <PressableScale
+              onPress={() => setLobbyTab('peers')}
+              hapticKind="select"
+              style={[styles.segBtn, lobbyTab === 'peers' && styles.segBtnActive]}
+            >
+              <Text style={[styles.segText, lobbyTab === 'peers' && { color: THEME.ink }]}>
+                Compañeros {progress.level} ({peers.length})
+              </Text>
+            </PressableScale>
+            <PressableScale
+              onPress={() => setLobbyTab('duels')}
+              hapticKind="select"
+              style={[styles.segBtn, lobbyTab === 'duels' && styles.segBtnActive]}
+            >
+              <Text style={[styles.segText, lobbyTab === 'duels' && { color: THEME.ink }]}>
+                Mis duelos ({duels.length})
+              </Text>
+              {pendingMyTurn.length > 0 ? <View style={styles.notifDot} /> : null}
+            </PressableScale>
+          </View>
+
+          {lobbyTab === 'peers' ? (
+            <Reveal key="peers-list" index={0} style={{ gap: 8 }}>
+              {loading ? (
+                <Card>
+                  <Text style={TYPE.subhead}>Buscando compañeros de nivel {progress.level}…</Text>
+                </Card>
+              ) : peers.length === 0 ? (
+                <Card style={{ alignItems: 'center', gap: 8, paddingVertical: 20 }}>
+                  <FlatIcon name="compass" size={28} color="#6D4AFF" />
+                  <Text style={TYPE.headline}>Aún no hay otros jugadores en {progress.level}</Text>
+                  <Text style={[TYPE.subhead, { textAlign: 'center' }]}>
+                    Toca “Crear código de reto” arriba y pásale el código a un compañero de tu mismo nivel para empezar.
+                  </Text>
+                </Card>
+              ) : (
+                peers.map((p) => (
+                  <View key={p.handle} style={styles.peerRow}>
+                    <View style={styles.peerAvatar}>
+                      <BakiMiniShape shapeId={p.bakiShape ?? 'chocoramo'} color={p.bodyColor} size={32} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.peerName} numberOfLines={1}>
+                        {p.playerName}
+                      </Text>
+                      <Text style={styles.peerMeta}>
+                        {p.handle} · {p.level} · {p.xp} XP
+                      </Text>
+                    </View>
+                    <Button
+                      label="Retar"
+                      icon="bolt"
+                      small
+                      disabled={busy}
+                      onPress={() => void handleChallengePeer(p.handle)}
+                    />
+                  </View>
+                ))
+              )}
+            </Reveal>
+          ) : (
+            <Reveal key="duels-list" index={0} style={{ gap: 8 }}>
+              {duels.length === 0 ? (
+                <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 20 }}>
+                  <Text style={TYPE.headline}>Aún no tienes duelos</Text>
+                  <Text style={TYPE.subhead}>Reta a un compañero de nivel {progress.level} para jugar.</Text>
+                </Card>
+              ) : (
+                duels.map((d) => {
+                  const isCh = d.challenger_handle.toLowerCase() === handle.toLowerCase();
+                  const rival = isCh ? d.opponent_json : d.challenger_json;
+                  const myTurn = d.status === 'waiting' && (isCh ? d.challenger_score === null : d.opponent_score === null);
+                  const won = d.status === 'completed' && d.winner_handle?.toLowerCase() === handle.toLowerCase();
+                  return (
+                    <PressableScale
+                      key={d.id}
+                      onPress={() => startPlayingDuel(d)}
+                      scaleTo={0.98}
+                      style={[styles.peerRow, myTurn && { borderColor: '#FF7A3D', backgroundColor: '#FFF9F5' }]}
+                    >
+                      <View style={styles.peerAvatar}>
+                        <BakiMiniShape
+                          shapeId={(rival?.bakiShape as BakiShapeId) ?? 'arepa'}
+                          color={rival?.bodyColor ?? '#6D4AFF'}
+                          size={32}
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.peerName} numberOfLines={1}>
+                          vs {rival?.playerName ?? `Código ${d.code}`}
+                        </Text>
+                        <Text style={styles.peerMeta}>
+                          {d.status === 'completed'
+                            ? `${d.challenger_score ?? 0} - ${d.opponent_score ?? 0} · ${won ? '¡Ganaste!' : d.winner_handle ? 'Finalizado' : 'Empate'}`
+                            : myTurn
+                              ? '¡Tu turno! Toca para jugar'
+                              : `Esperando rival · Código ${d.code}`}
+                        </Text>
+                      </View>
+                      <Badge
+                        label={d.status === 'completed' ? (won ? 'Victoria' : 'Ver') : myTurn ? 'Jugar' : d.code}
+                        bg={myTurn ? '#FF7A3D' : won ? PASTEL.mint : PASTEL.violet}
+                        color={myTurn ? '#FFFFFF' : won ? THEME.green : '#6D4AFF'}
+                      />
+                    </PressableScale>
+                  );
+                })
+              )}
+            </Reveal>
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 48, gap: 14 },
+  heroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: '#6D4AFF',
+    borderRadius: 28,
+    padding: 18,
+  },
+  heroTag: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  heroTagText: { fontFamily: FONTS.extraBold, fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' },
+  heroTitle: { fontFamily: FONTS.displayBold, fontSize: 22, fontWeight: '700', color: '#FFFFFF' },
+  heroSub: { fontFamily: FONTS.semi, fontSize: 13.5, lineHeight: 19, color: 'rgba(255,255,255,0.9)' },
+  codeInput: {
+    flex: 1,
+    backgroundColor: '#FAF9FC',
+    borderWidth: 1.5,
+    borderColor: '#E5E2EE',
+    borderRadius: 15,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    fontFamily: FONTS.extraBold,
+    fontSize: 14,
+    color: THEME.ink,
+    letterSpacing: 1.2,
+  },
+  errorText: { fontFamily: FONTS.bold, fontSize: 13, color: THEME.red },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: '#ECEAF3',
+    borderRadius: 16,
+    padding: 4,
+    gap: 4,
+  },
+  segBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  segBtnActive: { backgroundColor: '#FFFFFF' },
+  segText: { fontFamily: FONTS.extraBold, fontSize: 12.5, fontWeight: '800', color: THEME.ink3 },
+  notifDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF7A3D' },
+  peerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 13,
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+  },
+  peerAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: '#FAF9FC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  peerName: { fontFamily: FONTS.displayBold, fontSize: 15.5, fontWeight: '700', color: THEME.ink },
+  peerMeta: { fontFamily: FONTS.semi, fontSize: 12, color: THEME.ink2 },
+  playTopBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  roundBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roundPills: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  roundPill: { flex: 1, height: 7, borderRadius: 4, backgroundColor: '#E5E2EE' },
+  scoreBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: PASTEL.violet,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  scoreBadgeText: { fontFamily: FONTS.extraBold, fontSize: 13, fontWeight: '800', color: '#6D4AFF' },
+  vsMiniBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderWidth: 1.5,
+    borderColor: '#ECEAF3',
+  },
+  vsMiniName: { fontFamily: FONTS.extraBold, fontSize: 13, fontWeight: '800', color: THEME.ink, maxWidth: 105 },
+  vsChip: { backgroundColor: PASTEL.peach, borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 3 },
+  vsChipText: { fontFamily: FONTS.extraBold, fontSize: 11, fontWeight: '800', color: '#D95D22' },
+  catPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  catPillText: { fontFamily: FONTS.extraBold, fontSize: 12, fontWeight: '800' },
+  timerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F3F1F8',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  timerText: { fontFamily: FONTS.extraBold, fontSize: 12.5, fontWeight: '800', color: THEME.ink2 },
+  questionText: { fontFamily: FONTS.displayBold, fontSize: 18, lineHeight: 24, fontWeight: '700', color: THEME.ink },
+  roundFeedback: { borderRadius: 18, padding: 13, gap: 8, borderWidth: 1.5 },
+  fbRight: { backgroundColor: '#EAFBF1', borderColor: '#B5EAD0' },
+  fbWrong: { backgroundColor: '#FFF1F3', borderColor: '#F9C5CE' },
+  fbTitle: { fontFamily: FONTS.displayBold, fontSize: 16, fontWeight: '700' },
+  fbWhy: { fontFamily: FONTS.semi, fontSize: 13, lineHeight: 18, color: THEME.ink2 },
+  voicePromptBox: {
+    backgroundColor: '#FFF5F9',
+    borderRadius: 20,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1.5,
+    borderColor: '#FAD0E2',
+  },
+  voiceSentence: { fontFamily: FONTS.displayBold, fontSize: 18, lineHeight: 26, color: THEME.ink },
+  voiceListenBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  voiceListenText: { fontFamily: FONTS.extraBold, fontSize: 12.5, fontWeight: '800', color: '#EE428A' },
+  resultCard: { alignItems: 'center', gap: 16, paddingVertical: 22, overflow: 'visible' },
+  resultTitle: { fontFamily: FONTS.displayBold, fontSize: 24, fontWeight: '700', color: THEME.ink },
+  vsBigRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', width: '100%', gap: 8 },
+  vsPlayerCol: { flex: 1, alignItems: 'center', gap: 4 },
+  vsName: { fontFamily: FONTS.extraBold, fontSize: 14, fontWeight: '800', color: THEME.ink },
+  vsBigScore: { fontFamily: FONTS.displayBold, fontSize: 30, fontWeight: '700', color: '#6D4AFF' },
+  vsCenterBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vsCenterText: { fontFamily: FONTS.displayBold, fontSize: 14, fontWeight: '700', color: THEME.ink2 },
+  codeShareBox: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 14,
+    alignItems: 'center',
+    gap: 4,
+  },
+  codeShareLabel: { fontFamily: FONTS.semi, fontSize: 12.5, color: THEME.ink2, textAlign: 'center' },
+  codeBig: { fontFamily: FONTS.displayBold, fontSize: 28, fontWeight: '700', letterSpacing: 4, color: '#6D4AFF' },
+});

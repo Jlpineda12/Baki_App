@@ -1,0 +1,342 @@
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import {
+  cloudAccountBackend,
+  findPublicPlayer,
+  listPeersByLevel,
+  normalizeHandle,
+  verifyAccountCredentials,
+  type PublicPlayerCard,
+} from './accountStore.js';
+
+export interface DuelRoundScore {
+  index: number;
+  correct: boolean;
+  score: number;
+  timeMs?: number;
+  pronScore?: number;
+}
+
+export interface DuelRecord {
+  id: string;
+  code: string;
+  level: string;
+  seed: string;
+  status: 'waiting' | 'completed';
+  challenger_handle: string;
+  opponent_handle: string | null;
+  challenger_json: PublicPlayerCard;
+  opponent_json: PublicPlayerCard | null;
+  challenger_score: number | null;
+  opponent_score: number | null;
+  challenger_rounds: DuelRoundScore[] | null;
+  opponent_rounds: DuelRoundScore[] | null;
+  winner_handle: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type DuelStoreResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: number; code: string; error: string };
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function makeCode(): string {
+  const bytes = randomBytes(6);
+  let out = '';
+  for (let i = 0; i < 6; i++) out += CODE_CHARS[bytes[i]! % CODE_CHARS.length];
+  return out;
+}
+
+function supabaseConfig(): { url: string; key: string } | null {
+  const url = (process.env.SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
+  if (!url || !key) return null;
+  if (!url.startsWith('https://') || url.includes('your-project') || key.includes('your-service-role')) {
+    return null;
+  }
+  return { url, key };
+}
+
+function duelFilePath(): string {
+  const custom = process.env.DUEL_STORE_FILE?.trim();
+  if (custom) return custom;
+  const dataDir = process.env.DATA_DIR?.trim();
+  if (dataDir) return join(dataDir, 'baki-duels.json');
+  return join(tmpdir(), 'baki-duels.json');
+}
+
+let duelQueue: Promise<void> = Promise.resolve();
+function withDuelLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = duelQueue.then(fn, fn);
+  duelQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+async function readLocalDuels(): Promise<Record<string, DuelRecord>> {
+  try {
+    const raw = await readFile(duelFilePath(), 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, DuelRecord>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeLocalDuels(map: Record<string, DuelRecord>): Promise<void> {
+  const p = duelFilePath();
+  await mkdir(dirname(p), { recursive: true });
+  const tmp = `${p}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(tmp, JSON.stringify(map), 'utf8');
+  await rename(tmp, p);
+}
+
+async function saveDuel(row: DuelRecord): Promise<void> {
+  const sb = supabaseConfig();
+  if (sb) {
+    const res = await fetch(`${sb.url}/rest/v1/baki_duels?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        apikey: sb.key,
+        Authorization: `Bearer ${sb.key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify(row),
+    });
+    if (!res.ok) throw new Error(`Supabase duel upsert failed (${res.status})`);
+    return;
+  }
+
+  await withDuelLock(async () => {
+    const map = await readLocalDuels();
+    map[row.id] = row;
+    await writeLocalDuels(map);
+  });
+}
+
+async function findDuelById(id: string): Promise<DuelRecord | null> {
+  const sb = supabaseConfig();
+  if (sb) {
+    const res = await fetch(`${sb.url}/rest/v1/baki_duels?id=eq.${encodeURIComponent(id)}&limit=1`, {
+      headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}`, Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`Supabase duel fetch failed (${res.status})`);
+    const rows = (await res.json()) as DuelRecord[];
+    return rows[0] ?? null;
+  }
+  const map = await readLocalDuels();
+  return map[id] ?? null;
+}
+
+async function findDuelByCode(code: string): Promise<DuelRecord | null> {
+  const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!clean) return null;
+  const sb = supabaseConfig();
+  if (sb) {
+    const res = await fetch(`${sb.url}/rest/v1/baki_duels?code=eq.${encodeURIComponent(clean)}&limit=1`, {
+      headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}`, Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`Supabase duel code fetch failed (${res.status})`);
+    const rows = (await res.json()) as DuelRecord[];
+    return rows[0] ?? null;
+  }
+  const map = await readLocalDuels();
+  return Object.values(map).find((d) => d.code === clean) ?? null;
+}
+
+async function listDuelsForPlayer(handle: string): Promise<DuelRecord[]> {
+  const clean = normalizeHandle(handle);
+  const sb = supabaseConfig();
+  if (sb) {
+    const q = `or=(challenger_handle.eq.${encodeURIComponent(clean)},opponent_handle.eq.${encodeURIComponent(clean)})&order=updated_at.desc&limit=25`;
+    const res = await fetch(`${sb.url}/rest/v1/baki_duels?${q}`, {
+      headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}`, Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`Supabase duels list failed (${res.status})`);
+    return (await res.json()) as DuelRecord[];
+  }
+  const map = await readLocalDuels();
+  return Object.values(map)
+    .filter((d) => d.challenger_handle === clean || d.opponent_handle === clean)
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    .slice(0, 25);
+}
+
+function sanitizeRounds(raw: unknown): DuelRoundScore[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 5) return null;
+  const out: DuelRoundScore[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const r = raw[i];
+    if (!r || typeof r !== 'object') return null;
+    const obj = r as Record<string, unknown>;
+    const score = typeof obj.score === 'number' && Number.isFinite(obj.score) ? Math.max(0, Math.min(150, Math.round(obj.score))) : 0;
+    const correct = obj.correct === true;
+    const timeMs = typeof obj.timeMs === 'number' && Number.isFinite(obj.timeMs) ? Math.max(0, Math.min(60_000, Math.round(obj.timeMs))) : undefined;
+    const pronScore = typeof obj.pronScore === 'number' && Number.isFinite(obj.pronScore) ? Math.max(0, Math.min(100, Math.round(obj.pronScore))) : undefined;
+    out.push({ index: i, correct, score, timeMs, pronScore });
+  }
+  return out;
+}
+
+export async function getDuelLobby(input: {
+  handle?: unknown;
+  pin?: unknown;
+}): Promise<DuelStoreResult<{ me: PublicPlayerCard; peers: PublicPlayerCard[]; duels: DuelRecord[]; backend: 'supabase' | 'file' }>> {
+  const auth = await verifyAccountCredentials(input.handle, input.pin);
+  if (!auth.ok) return auth;
+  const me = auth.data;
+  const [peers, duels] = await Promise.all([
+    listPeersByLevel(me.level, me.handle),
+    listDuelsForPlayer(me.handle),
+  ]);
+  return { ok: true, data: { me, peers, duels, backend: cloudAccountBackend() } };
+}
+
+export async function createDuel(input: {
+  handle?: unknown;
+  pin?: unknown;
+  opponentHandle?: unknown;
+}): Promise<DuelStoreResult<DuelRecord>> {
+  const auth = await verifyAccountCredentials(input.handle, input.pin);
+  if (!auth.ok) return auth;
+  const me = auth.data;
+
+  let opponent: PublicPlayerCard | null = null;
+  const rawOpp = String(input.opponentHandle ?? '').trim();
+  if (rawOpp) {
+    opponent = await findPublicPlayer(rawOpp);
+    if (!opponent) {
+      return { ok: false, status: 404, code: 'opponent_not_found', error: 'No encontramos a ese compañero.' };
+    }
+    if (opponent.handle.toLowerCase() === me.handle.toLowerCase()) {
+      return { ok: false, status: 400, code: 'self_duel', error: 'No puedes retarte a ti mismo.' };
+    }
+    if (opponent.level !== me.level) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'level_mismatch',
+        error: `Solo puedes retar a compañeros de tu mismo nivel (${me.level}). ${opponent.playerName} está en ${opponent.level}.`,
+      };
+    }
+  }
+
+  const now = new Date().toISOString();
+  const id = `duel-${Date.now()}-${randomBytes(3).toString('hex')}`;
+  const duel: DuelRecord = {
+    id,
+    code: makeCode(),
+    level: me.level,
+    seed: `${id}-${randomBytes(4).toString('hex')}`,
+    status: 'waiting',
+    challenger_handle: me.handle,
+    opponent_handle: opponent?.handle ?? null,
+    challenger_json: me,
+    opponent_json: opponent,
+    challenger_score: null,
+    opponent_score: null,
+    challenger_rounds: null,
+    opponent_rounds: null,
+    winner_handle: null,
+    created_at: now,
+    updated_at: now,
+  };
+  await saveDuel(duel);
+  return { ok: true, data: duel };
+}
+
+export async function joinDuelByCode(input: {
+  handle?: unknown;
+  pin?: unknown;
+  code?: unknown;
+}): Promise<DuelStoreResult<DuelRecord>> {
+  const auth = await verifyAccountCredentials(input.handle, input.pin);
+  if (!auth.ok) return auth;
+  const me = auth.data;
+
+  const duel = await findDuelByCode(String(input.code ?? ''));
+  if (!duel) {
+    return { ok: false, status: 404, code: 'duel_not_found', error: 'Código de duelo no encontrado.' };
+  }
+  if (duel.challenger_handle.toLowerCase() === me.handle.toLowerCase()) {
+    return { ok: true, data: duel };
+  }
+  if (duel.level !== me.level) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'level_mismatch',
+      error: `Este duelo es para nivel ${duel.level}. Solo puedes retar a compañeros de tu nivel (${me.level}).`,
+    };
+  }
+  if (duel.opponent_handle && duel.opponent_handle.toLowerCase() !== me.handle.toLowerCase()) {
+    return { ok: false, status: 409, code: 'duel_full', error: 'Este duelo ya tiene retador.' };
+  }
+
+  const updated: DuelRecord = {
+    ...duel,
+    opponent_handle: me.handle,
+    opponent_json: me,
+    updated_at: new Date().toISOString(),
+  };
+  await saveDuel(updated);
+  return { ok: true, data: updated };
+}
+
+export async function submitDuelResult(input: {
+  handle?: unknown;
+  pin?: unknown;
+  duelId?: unknown;
+  rounds?: unknown;
+}): Promise<DuelStoreResult<DuelRecord>> {
+  const auth = await verifyAccountCredentials(input.handle, input.pin);
+  if (!auth.ok) return auth;
+  const me = auth.data;
+
+  const duel = await findDuelById(String(input.duelId ?? '').trim());
+  if (!duel) {
+    return { ok: false, status: 404, code: 'duel_not_found', error: 'Duelo no encontrado.' };
+  }
+
+  const rounds = sanitizeRounds(input.rounds);
+  if (!rounds) {
+    return { ok: false, status: 400, code: 'invalid_rounds', error: 'Resultados de rondas inválidos.' };
+  }
+  const totalScore = rounds.reduce((s, r) => s + r.score, 0);
+
+  const isChallenger = duel.challenger_handle.toLowerCase() === me.handle.toLowerCase();
+  const isOpponent = duel.opponent_handle?.toLowerCase() === me.handle.toLowerCase();
+  if (!isChallenger && !isOpponent) {
+    return { ok: false, status: 403, code: 'not_participant', error: 'No eres parte de este duelo.' };
+  }
+
+  // Impide sobrescribir un resultado ya enviado (anti-trampa)
+  if ((isChallenger && duel.challenger_score !== null) || (isOpponent && duel.opponent_score !== null)) {
+    return { ok: true, data: duel };
+  }
+
+  const next: DuelRecord = {
+    ...duel,
+    challenger_json: isChallenger ? me : duel.challenger_json,
+    opponent_json: isOpponent ? me : duel.opponent_json,
+    challenger_score: isChallenger ? totalScore : duel.challenger_score,
+    opponent_score: isOpponent ? totalScore : duel.opponent_score,
+    challenger_rounds: isChallenger ? rounds : duel.challenger_rounds,
+    opponent_rounds: isOpponent ? rounds : duel.opponent_rounds,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (next.challenger_score !== null && next.opponent_score !== null) {
+    next.status = 'completed';
+    if (next.challenger_score > next.opponent_score) next.winner_handle = next.challenger_handle;
+    else if (next.opponent_score > next.challenger_score) next.winner_handle = next.opponent_handle;
+    else next.winner_handle = null; // empate
+  }
+
+  await saveDuel(next);
+  return { ok: true, data: next };
+}

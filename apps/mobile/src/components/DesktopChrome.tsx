@@ -107,6 +107,11 @@ export function DesktopSidebar() {
 
         <View style={styles.divider} />
 
+        <PressableScale onPress={() => openScreen({ name: 'duel' })} style={styles.utilItem} hapticKind="select">
+          <FlatIcon name="bolt" size={18} color="#EE428A" />
+          <Text style={[styles.utilLabel, { color: '#EE428A' }]}>Duelo 1v1</Text>
+        </PressableScale>
+
         <PressableScale onPress={() => openScreen({ name: 'settings' })} style={styles.utilItem} hapticKind="select">
           <FlatIcon name="settings" size={18} color={THEME.ink2} />
           <Text style={styles.utilLabel}>Ajustes</Text>

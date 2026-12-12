@@ -3,6 +3,15 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+export interface PublicPlayerCard {
+  handle: string;
+  playerName: string;
+  level: string;
+  xp: number;
+  bakiShape: string;
+  bodyColor: string;
+}
+
 export interface CloudAccountBundle {
   account: Record<string, unknown>;
   progress: Record<string, unknown>;
@@ -345,4 +354,78 @@ export async function syncCloudAccount(input: {
   };
   await saveRow(updated);
   return { ok: true, data: { updatedAt: Date.parse(updatedAtIso) }, backend: cloudAccountBackend() };
+}
+
+function rowToPublicCard(row: StoredCloudRow): PublicPlayerCard {
+  const prog = isPlainObject(row.progress_json) ? row.progress_json : {};
+  const pet = isPlainObject(row.pet_json) ? row.pet_json : {};
+  const level = typeof prog.level === 'string' ? prog.level : 'A1';
+  const xp = typeof prog.xp === 'number' && Number.isFinite(prog.xp) ? Math.max(0, Math.round(prog.xp)) : 0;
+  const bakiShape = typeof pet.bakiShape === 'string' && pet.bakiShape ? pet.bakiShape : 'chocoramo';
+  const bodyColor = typeof pet.bodyColor === 'string' && pet.bodyColor ? pet.bodyColor : '#6D4AFF';
+  return {
+    handle: row.handle,
+    playerName: row.player_name,
+    level,
+    xp,
+    bakiShape,
+    bodyColor,
+  };
+}
+
+/** Verifica credenciales de un estudiante para acciones autenticadas (ej. Duelos 1v1). */
+export async function verifyAccountCredentials(
+  identifier: unknown,
+  pinRaw: unknown
+): Promise<AccountStoreResult<PublicPlayerCard>> {
+  const idStr = String(identifier ?? '').trim();
+  const pin = normalizePin(pinRaw);
+  if (!idStr || pin.length < 4) {
+    return { ok: false, status: 401, code: 'invalid_credentials', error: 'Inicia sesión con tu @usuario y PIN.' };
+  }
+  const row = await findRowByIdentifier(idStr);
+  if (!row) {
+    return { ok: false, status: 404, code: 'not_found', error: 'Sincroniza tu cuenta primero para jugar duelos.' };
+  }
+  if (!verifyPin(pin, row.pin_salt, row.pin_hash)) {
+    return { ok: false, status: 401, code: 'wrong_pin', error: 'PIN incorrecto.' };
+  }
+  return { ok: true, data: rowToPublicCard(row), backend: cloudAccountBackend() };
+}
+
+/** Busca el perfil público de un compañero por @usuario (nunca devuelve PIN ni progreso privado). */
+export async function findPublicPlayer(identifier: unknown): Promise<PublicPlayerCard | null> {
+  const row = await findRowByIdentifier(String(identifier ?? '').trim());
+  return row ? rowToPublicCard(row) : null;
+}
+
+/** Lista estudiantes públicos del MISMO nivel CEFR (para retar en Duelos 1v1). */
+export async function listPeersByLevel(level: string, excludeHandle: string, limit = 24): Promise<PublicPlayerCard[]> {
+  const cleanExclude = normalizeHandle(excludeHandle);
+  const sb = supabaseConfig();
+  if (sb) {
+    const res = await fetch(
+      `${sb.url}/rest/v1/baki_accounts?select=handle,player_name,progress_json,pet_json,updated_at&order=updated_at.desc&limit=120`,
+      {
+        headers: {
+          apikey: sb.key,
+          Authorization: `Bearer ${sb.key}`,
+          Accept: 'application/json',
+        },
+      }
+    );
+    if (!res.ok) throw new Error(`Supabase peers lookup failed (${res.status})`);
+    const rows = (await res.json()) as StoredCloudRow[];
+    return rows
+      .map(rowToPublicCard)
+      .filter((c) => c.level === level && c.handle.toLowerCase() !== cleanExclude.toLowerCase())
+      .slice(0, limit);
+  }
+
+  const map = await readLocalMap();
+  return Object.values(map)
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    .map(rowToPublicCard)
+    .filter((c) => c.level === level && c.handle.toLowerCase() !== cleanExclude.toLowerCase())
+    .slice(0, limit);
 }

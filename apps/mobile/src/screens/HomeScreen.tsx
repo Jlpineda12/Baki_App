@@ -521,9 +521,20 @@ export function HomeScreen() {
         </Reveal>
       ) : null}
 
-      {/* Extras rápidos: 4 columnas en escritorio, 2x2 limpio en móvil */}
+      {/* Extras rápidos: cuadrícula limpia con Duelo 1v1, Evento, Liga, Minijuegos y Spanglish */}
       <Reveal index={2}>
-        <Text style={[TYPE.title2, { paddingHorizontal: 2 }]}>Retos extra</Text>
+        <View style={ui.rowBetween}>
+          <Text style={[TYPE.title2, { paddingHorizontal: 2 }]}>Retos extra</Text>
+          <PressableScale
+            onPress={() => openScreen({ name: 'duel' })}
+            scaleTo={0.96}
+            hapticKind="select"
+            style={styles.duelQuickPill}
+          >
+            <FlatIcon name="bolt" size={14} color="#FFFFFF" />
+            <Text style={styles.duelQuickText}>Duelo 1v1 · {progress.level}</Text>
+          </PressableScale>
+        </View>
       </Reveal>
       <Reveal index={3}>
         <View style={[styles.moreGrid, isDesktopGrid && styles.moreGridDesktop]}>
@@ -1047,4 +1058,14 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   questClaimText: { fontFamily: FONTS.extraBold, fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' },
+  duelQuickPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#EE428A',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+  },
+  duelQuickText: { fontFamily: FONTS.extraBold, fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' },
 });

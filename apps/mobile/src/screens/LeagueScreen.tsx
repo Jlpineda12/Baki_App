@@ -33,7 +33,7 @@ const RIVAL_COLORS = ['#6D4AFF', '#22B07D', '#FF7A3D', '#EE428A', '#1B6EF3', '#F
  * - Iconografía flat + siluetas BakiMiniShape (cero Glyph heredado, cero gradientes pesados).
  */
 export function LeagueScreen() {
-  const { goBack, league, progress, pet, dismissLeagueResult } = useGame();
+  const { goBack, league, progress, pet, openScreen, dismissLeagueResult } = useGame();
   const tier = LEAGUE_TIERS[league.tier] ?? LEAGUE_TIERS[0]!;
   const left = eventTimeLeft();
   const result = progress.leagueResult;
@@ -107,6 +107,25 @@ export function LeagueScreen() {
           </View>
           <ShareButton data={{ kind: 'league', rank: league.myRank, leagueName: tier.nameEs }} />
         </View>
+      </Reveal>
+
+      {/* Acceso directo a Duelos 1v1 contra compañeros del mismo nivel */}
+      <Reveal index={1}>
+        <PressableScale
+          onPress={() => openScreen({ name: 'duel' })}
+          scaleTo={0.98}
+          hapticKind="select"
+          style={styles.duelBanner}
+        >
+          <View style={styles.duelBannerIcon}>
+            <FlatIcon name="bolt" size={18} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.duelBannerTitle}>Duelo 1v1 · Nivel {progress.level}</Text>
+            <Text style={styles.duelBannerSub}>Reta a un compañero a 4 preguntas + reto de voz</Text>
+          </View>
+          <FlatIcon name="chevron-right" size={16} color="#EE428A" />
+        </PressableScale>
       </Reveal>
 
       {/* Progresión de divisiones */}
@@ -280,4 +299,24 @@ const styles = StyleSheet.create({
   zone: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 6 },
   zoneLine: { flex: 1, height: 2, borderRadius: 1, opacity: 0.45 },
   zoneText: { fontFamily: FONTS.extraBold, fontSize: 11, fontWeight: '800', letterSpacing: 0.4 },
+  duelBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: PASTEL.blush,
+    borderRadius: 22,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#FAD0E2',
+  },
+  duelBannerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: '#EE428A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  duelBannerTitle: { fontFamily: FONTS.displayBold, fontSize: 15.5, fontWeight: '700', color: THEME.ink },
+  duelBannerSub: { fontFamily: FONTS.semi, fontSize: 12.5, color: '#9C2558' },
 });

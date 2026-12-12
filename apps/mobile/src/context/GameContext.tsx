@@ -190,6 +190,7 @@ export type Screen =
   | { name: 'league' }
   | { name: 'unit'; unitId: string }
   | { name: 'mistakes' }
+  | { name: 'duel' }
   | { name: 'settings' }
   | { name: 'privacy' };
 

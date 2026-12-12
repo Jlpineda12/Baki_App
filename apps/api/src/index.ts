@@ -59,6 +59,12 @@ import {
   registerCloudAccount,
   syncCloudAccount,
 } from './services/accountStore.js';
+import {
+  createDuel,
+  getDuelLobby,
+  joinDuelByCode,
+  submitDuelResult,
+} from './services/duelStore.js';
 
 const PORT = Number(process.env.PORT ?? 4000);
 
@@ -390,6 +396,71 @@ const server = createServer(async (req, res) => {
         return;
       }
       sendJson(res, 200, { ok: true, backend: out.backend, ...out.data });
+      return;
+    }
+
+    // 1D. Duelos 1v1 estilo Preguntados (solo entre compañeros del mismo nivel CEFR)
+    if (req.method === 'POST' && url.pathname === '/api/duels/lobby') {
+      if (!accountLimiter.allow(`duel:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await getDuelLobby(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, ...out.data });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/duels/create') {
+      if (!accountLimiter.allow(`duel:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await createDuel(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, duel: out.data });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/duels/join') {
+      if (!accountLimiter.allow(`duel:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await joinDuelByCode(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, duel: out.data });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/duels/submit') {
+      if (!accountLimiter.allow(`duel:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await submitDuelResult(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, duel: out.data });
       return;
     }
 
