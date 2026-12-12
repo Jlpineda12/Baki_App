@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { registerCloudAccount } from '../services/accountStore.js';
 import {
   createDuel,
+  getDuelLeaderboard,
   getDuelLobby,
   getDuelStatus,
   getPendingDuelInvites,
@@ -197,6 +198,15 @@ test('same-level 1v1 duels enforce CEFR level matching and complete end-to-end',
       assert.equal(m2.data.id, m1.data.id);
       assert.equal(m2.data.status, 'active');
     }
+
+    // Duel leaderboard awards +30 pts per win and sorts #1 cleanly
+    const board = await getDuelLeaderboard('B1');
+    assert.equal(board.winPoints, 30);
+    assert.ok(board.entries.length >= 2);
+    assert.equal(board.entries[0]?.handle, '@ana');
+    assert.equal(board.entries[0]?.wins, 2);
+    assert.equal(board.entries[0]?.rankPoints, 60);
+    assert.equal(board.entries[0]?.tier, 'challenger');
   } finally {
     if (prevAcc === undefined) delete process.env.ACCOUNT_STORE_FILE;
     else process.env.ACCOUNT_STORE_FILE = prevAcc;

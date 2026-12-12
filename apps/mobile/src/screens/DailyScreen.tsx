@@ -388,6 +388,7 @@ function DailyItemCard({
     stopAllAudio();
   }, [step]);
 
+  const quizInEnglish = !['A1', 'A2'].includes(item.level ?? 'B1');
   const effectiveSpeakTries = Math.min(MAX_DAILY_SPEAK_ATTEMPTS, Math.max(speakTries, persistedSpeakTries));
   const effectiveBuilderTries = Math.min(MAX_BUILDER_ATTEMPTS, Math.max(builderTries, persistedBuilderTries));
   const speakLockedToday =
@@ -673,8 +674,10 @@ function DailyItemCard({
           ) : quizPart === 1 ? (
             <Card style={{ gap: 12 }}>
               <View style={ui.rowBetween}>
-                <Eyebrow icon="help-circle">Reto 1 de 2 · Significado en contexto</Eyebrow>
-                <Badge label={getUiLanguage() === 'es' ? meta.labelEs : meta.labelEn} color={st.solid} bg={`${st.solid}16`} />
+                <Eyebrow icon="help-circle">
+                  {quizInEnglish ? 'Challenge 1 of 2 · Meaning in context' : 'Reto 1 de 2 · Significado en contexto'}
+                </Eyebrow>
+                <Badge label={quizInEnglish ? meta.labelEn : meta.labelEs} color={st.solid} bg={`${st.solid}16`} />
               </View>
               <View style={styles.contextQuoteBox}>
                 <Text style={styles.contextQuoteText}>“{meaning.contextSentence}”</Text>
@@ -714,10 +717,14 @@ function DailyItemCard({
               {pickedIdx !== null ? (
                 <View style={{ gap: 10 }}>
                   <Text style={[TYPE.footnote, { color: part1Correct ? THEME.green : THEME.ink2, fontWeight: '700' }]}>
-                    {part1Correct ? `¡Exacto! ${meaning.explanation}` : meaning.explanation}
+                    {part1Correct
+                      ? quizInEnglish
+                        ? `Spot-on! ${meaning.explanation}`
+                        : `¡Exacto! ${meaning.explanation}`
+                      : meaning.explanation}
                   </Text>
                   <Button
-                    label="Reto 2: construir oración →"
+                    label={quizInEnglish ? 'Challenge 2: build the sentence →' : 'Reto 2: construir oración →'}
                     icon="arrow-forward"
                     onPress={() => {
                       stopAllAudio();
@@ -731,7 +738,9 @@ function DailyItemCard({
             <Card style={{ gap: 12 }}>
               <View style={ui.rowBetween}>
                 <Eyebrow icon="construct">
-                  Reto 2 de 2 · Intento {Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/{MAX_BUILDER_ATTEMPTS}
+                  {quizInEnglish
+                    ? `Challenge 2 of 2 · Attempt ${Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/${MAX_BUILDER_ATTEMPTS}`
+                    : `Reto 2 de 2 · Intento ${Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/${MAX_BUILDER_ATTEMPTS}`}
                 </Eyebrow>
                 <PressableScale onPress={() => say(practiceSentence)} style={styles.examplePlay} hapticKind="light">
                   <FlatIcon name="volume" size={15} color="#6D4AFF" />
@@ -739,8 +748,12 @@ function DailyItemCard({
               </View>
               <Text style={TYPE.footnote}>
                 {builder.trapText
-                  ? `Arma la frase en inglés usando «${item.term}» y deja por fuera 1 ficha trampa que no pertenece.`
-                  : `Toca las fichas en orden para formar la oración correcta con «${item.term}».`}
+                  ? quizInEnglish
+                    ? `Build the sentence with «${item.term}» and leave out the 1 trap tile that does not belong.`
+                    : `Arma la frase en inglés usando «${item.term}» y deja por fuera 1 ficha trampa que no pertenece.`
+                  : quizInEnglish
+                    ? `Tap the tiles in order to build the natural sentence with «${item.term}».`
+                    : `Toca las fichas en orden para formar la oración correcta con «${item.term}».`}
               </Text>
 
               {/* Bandeja de respuesta armada */}

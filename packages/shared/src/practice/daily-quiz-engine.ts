@@ -1,6 +1,5 @@
 import { seededShuffle } from '../units/engine.js';
 import { dailyItemLevel } from './daily-drops.js';
-import { uiLanguageFor } from './language.js';
 import type { DailyItem } from './types.js';
 
 export interface DailyMeaningChallenge {
@@ -64,7 +63,8 @@ export function buildDailyChestQuiz(
   seedSalt: string = item.id
 ): DailyChestQuiz {
   const level = dailyItemLevel(item);
-  const isEs = uiLanguageFor(level) === 'es';
+  // A1–A2 explican en español; de B1 en adelante el quiz y sus explicaciones van en inglés.
+  const isEs = level === 'A1' || level === 'A2';
 
   const contextSentence = item.examples[0] ?? item.quiz.sentence.replace('___', item.quiz.answer);
   const correctMeaning = cleanMeaningText(isEs ? item.spanish : item.definitionEn);

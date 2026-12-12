@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import {
   cloudAccountBackend,
   findPublicPlayer,
+  listLeagueStandings,
   listPeersByLevel,
   normalizeHandle,
   supabaseHeaders,
@@ -529,6 +530,191 @@ export async function getDuelStatus(input: {
     return { ok: false, status: 403, code: 'not_participant', error: 'No eres parte de este duelo.' };
   }
   return { ok: true, data: duel };
+}
+
+export const DUEL_WIN_POINTS = 30;
+export const DUEL_TIE_POINTS = 15;
+
+export type DuelRankTier = 'rookie' | 'challenger' | 'champion' | 'legend';
+
+export interface DuelLeaderboardEntry {
+  handle: string;
+  playerName: string;
+  level: string;
+  bakiShape: string;
+  bodyColor: string;
+  rankPoints: number;
+  wins: number;
+  ties: number;
+  losses: number;
+  played: number;
+  avgScore: number;
+  tier: DuelRankTier;
+}
+
+export interface DuelLeaderboardPayload {
+  winPoints: number;
+  tiePoints: number;
+  levelFilter: string;
+  entries: DuelLeaderboardEntry[];
+  backend: 'supabase' | 'file';
+}
+
+function tierForDuelPoints(pts: number): DuelRankTier {
+  if (pts >= 300) return 'legend';
+  if (pts >= 150) return 'champion';
+  if (pts >= 60) return 'challenger';
+  return 'rookie';
+}
+
+async function listAllCompletedDuels(): Promise<DuelRecord[]> {
+  const sb = supabaseConfig();
+  if (sb) {
+    const q = 'status=eq.completed&order=updated_at.desc&limit=1000';
+    const res = await fetch(`${sb.url}/rest/v1/baki_duels?${q}`, {
+      headers: supabaseHeaders(sb.key, { Accept: 'application/json' }),
+    });
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase completed duels fetch failed (${res.status}): ${detail}`);
+    }
+    return (await res.json()) as DuelRecord[];
+  }
+  const map = await readLocalDuels();
+  return Object.values(map).filter((d) => d.status === 'completed');
+}
+
+/**
+ * Tabla de clasificación real de Duelos 1v1 (conectada a Supabase baki_duels + baki_accounts):
+ * - Victoria = +30 pts · Empate = +15 pts
+ * - Ordenada por puntos de ranking, victorias, puntaje promedio (0-750) y duelos jugados.
+ */
+export async function getDuelLeaderboard(levelFilter?: string): Promise<DuelLeaderboardPayload> {
+  const cleanLevel = String(levelFilter ?? 'ALL').trim().toUpperCase();
+  const filterByLevel = DUEL_ALLOWED_LEVELS.has(cleanLevel) ? cleanLevel : 'ALL';
+
+  const [completed, standings] = await Promise.all([
+    listAllCompletedDuels(),
+    listLeagueStandings().catch(() => ({ bands: { 'A1-A2': [], 'B1-B2': [], 'C1-C2': [] } })),
+  ]);
+
+  type Acc = {
+    handle: string;
+    playerName: string;
+    level: string;
+    bakiShape: string;
+    bodyColor: string;
+    wins: number;
+    ties: number;
+    losses: number;
+    played: number;
+    scoreSum: number;
+  };
+
+  const byHandle = new Map<string, Acc>();
+
+  const ensurePlayer = (card: PublicPlayerCard | null | undefined, fallbackHandle: string, fallbackLevel: string): Acc => {
+    const key = normalizeHandle(card?.handle || fallbackHandle);
+    const existing = byHandle.get(key);
+    if (existing) {
+      if (card?.playerName) existing.playerName = card.playerName;
+      if (card?.level) existing.level = card.level;
+      if (card?.bakiShape) existing.bakiShape = card.bakiShape;
+      if (card?.bodyColor) existing.bodyColor = card.bodyColor;
+      return existing;
+    }
+    const created: Acc = {
+      handle: key,
+      playerName: card?.playerName || key.replace(/^@/, ''),
+      level: (card?.level || fallbackLevel || 'B1').toUpperCase(),
+      bakiShape: card?.bakiShape || 'chocoramo',
+      bodyColor: card?.bodyColor || '#6D4AFF',
+      wins: 0,
+      ties: 0,
+      losses: 0,
+      played: 0,
+      scoreSum: 0,
+    };
+    byHandle.set(key, created);
+    return created;
+  };
+
+  // Incluimos cuentas reales B1+ existentes (con 0 pts) para que la tabla nunca aparezca vacía al iniciar.
+  const b1PlusAccounts = [...(standings.bands['B1-B2'] ?? []), ...(standings.bands['C1-C2'] ?? [])];
+  for (const acc of b1PlusAccounts) {
+    if (!DUEL_ALLOWED_LEVELS.has(acc.level.toUpperCase())) continue;
+    ensurePlayer(
+      {
+        handle: acc.handle,
+        playerName: acc.playerName,
+        level: acc.level,
+        xp: acc.totalXp,
+        bakiShape: acc.bakiShape,
+        bodyColor: acc.bodyColor,
+      },
+      acc.handle,
+      acc.level
+    );
+  }
+
+  // Sumamos cada duelo completado real (+30 victoria, +15 empate)
+  for (const duel of completed) {
+    const ch = ensurePlayer(duel.challenger_json, duel.challenger_handle, duel.level);
+    const op = duel.opponent_handle ? ensurePlayer(duel.opponent_json, duel.opponent_handle, duel.level) : null;
+    const winner = duel.winner_handle ? normalizeHandle(duel.winner_handle) : null;
+
+    ch.played += 1;
+    ch.scoreSum += duel.challenger_score ?? 0;
+    if (winner === null) ch.ties += 1;
+    else if (winner === ch.handle) ch.wins += 1;
+    else ch.losses += 1;
+
+    if (op) {
+      op.played += 1;
+      op.scoreSum += duel.opponent_score ?? 0;
+      if (winner === null) op.ties += 1;
+      else if (winner === op.handle) op.wins += 1;
+      else op.losses += 1;
+    }
+  }
+
+  const entries: DuelLeaderboardEntry[] = Array.from(byHandle.values())
+    .filter((p) => filterByLevel === 'ALL' || p.level.toUpperCase() === filterByLevel)
+    .map((p) => {
+      const rankPoints = p.wins * DUEL_WIN_POINTS + p.ties * DUEL_TIE_POINTS;
+      const avgScore = p.played > 0 ? Math.round(p.scoreSum / p.played) : 0;
+      return {
+        handle: p.handle,
+        playerName: p.playerName,
+        level: p.level,
+        bakiShape: p.bakiShape,
+        bodyColor: p.bodyColor,
+        rankPoints,
+        wins: p.wins,
+        ties: p.ties,
+        losses: p.losses,
+        played: p.played,
+        avgScore,
+        tier: tierForDuelPoints(rankPoints),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.rankPoints - a.rankPoints ||
+        b.wins - a.wins ||
+        b.avgScore - a.avgScore ||
+        b.played - a.played ||
+        a.playerName.localeCompare(b.playerName)
+    )
+    .slice(0, 60);
+
+  return {
+    winPoints: DUEL_WIN_POINTS,
+    tiePoints: DUEL_TIE_POINTS,
+    levelFilter: filterByLevel,
+    entries,
+    backend: cloudAccountBackend(),
+  };
 }
 
 export async function submitDuelResult(input: {

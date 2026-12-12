@@ -12,11 +12,26 @@ export function ScorecardScreen() {
     speakWithPip,
     totalVoicedMsToday,
   } = useAppState();
-  const { goBack, markDoneToday } = useGame();
+  const { goBack, markDoneToday, isDoneToday, completeActivity } = useGame();
 
   useEffect(() => {
-    if (lastScorecard) markDoneToday('arena:daily');
-  }, [lastScorecard, markDoneToday]);
+    if (!lastScorecard) return;
+    if (!isDoneToday('arena:daily')) {
+      const dims: number[] = [
+        lastScorecard.communicativeScore,
+        lastScorecard.targetScore,
+        lastScorecard.grammarScore,
+      ].filter((v): v is 0 | 1 | 2 | 3 | 4 => typeof v === 'number');
+      const pct = dims.length > 0 ? Math.round((dims.reduce((a, b) => a + b, 0) / (dims.length * 4)) * 100) : 80;
+      completeActivity({
+        kind: 'lesson',
+        title: 'Voice Arena',
+        score: pct,
+        speakingSec: Math.max(5, Math.round(lastScorecard.fuelAwardedSeconds)),
+      });
+      markDoneToday('arena:daily');
+    }
+  }, [lastScorecard, isDoneToday, completeActivity, markDoneToday]);
 
   if (!lastScorecard) {
     return (

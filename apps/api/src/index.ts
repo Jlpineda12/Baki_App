@@ -62,6 +62,7 @@ import {
 } from './services/accountStore.js';
 import {
   createDuel,
+  getDuelLeaderboard,
   getDuelLobby,
   getDuelStatus,
   getPendingDuelInvites,
@@ -498,6 +499,13 @@ const server = createServer(async (req, res) => {
         return;
       }
       sendJson(res, 200, { ok: true, duel: out.data });
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/duels/leaderboard') {
+      const level = (url.searchParams.get('level') ?? 'ALL').trim();
+      const data = await getDuelLeaderboard(level);
+      sendJson(res, 200, { ok: true, ...data });
       return;
     }
 

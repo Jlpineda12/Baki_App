@@ -139,7 +139,8 @@ export function blankTerm(example: string, term: string): string | null {
   return found ? example.replace(found, '___') : null;
 }
 
-const SPANISH_SUPPORT: PracticeLevel[] = ['A1', 'A2', 'B1'];
+// En quizzes de islas: A1–A2 explican en español; de B1 en adelante las explicaciones y preguntas van en inglés.
+const SPANISH_SUPPORT: PracticeLevel[] = ['A1', 'A2'];
 
 /** Divide una oración en 4–6 fichas únicas y las desordena garantizando que nunca salga ya ordenada. */
 function makeBlockQuestion(

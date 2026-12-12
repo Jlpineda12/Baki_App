@@ -26,12 +26,15 @@ import { AnimatedBar, haptic, PressableScale, Reveal } from '../components/motio
 import { Badge, Button, Card, ScreenHeader, ui } from '../components/ui';
 import {
   createNewDuel,
+  fetchDuelLeaderboard,
   fetchDuelLobby,
   fetchDuelStatus,
   joinDuelCode,
   respondDuelInvite,
   submitDuelScores,
+  type DuelLeaderboardEntryDTO,
   type DuelPlayerCard,
+  type DuelRankTier,
   type DuelRecordDTO,
 } from '../services/duels';
 import { sayEnglish, stopAllAudio } from '../services/neuralTts';
@@ -40,6 +43,15 @@ import { FONTS, PASTEL, RADIUS, THEME, TYPE } from '../theme/colors';
 
 const ROUND_SECONDS = 20;
 const MAX_DUELS_PER_DAY = 3;
+const DUEL_WIN_PTS = 30;
+const DUEL_TIE_PTS = 15;
+
+const RANK_TIER_META: Record<DuelRankTier, { label: string; color: string; bg: string }> = {
+  rookie: { label: 'Aspirante', color: '#6D4AFF', bg: '#F2EEFF' },
+  challenger: { label: 'Retador', color: '#1B6EF3', bg: '#EAF2FF' },
+  champion: { label: 'Campeón', color: '#147A52', bg: '#E6F8F0' },
+  legend: { label: 'Leyenda 1v1', color: '#B87400', bg: '#FFF4DC' },
+};
 
 /**
  * Duelo 1v1 estilo Preguntados (100% flat marca Baki):
@@ -56,7 +68,10 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
 
   const [view, setView] = useState<'lobby' | 'waiting' | 'countdown' | 'play' | 'result'>('lobby');
   const [countdown, setCountdown] = useState(3);
-  const [lobbyTab, setLobbyTab] = useState<'peers' | 'duels'>('peers');
+  const [lobbyTab, setLobbyTab] = useState<'peers' | 'duels' | 'ranking'>('peers');
+  const [rankScope, setRankScope] = useState<'level' | 'all'>('level');
+  const [ranking, setRanking] = useState<DuelLeaderboardEntryDTO[]>([]);
+  const [rankingLoading, setRankingLoading] = useState(false);
   const [peers, setPeers] = useState<DuelPlayerCard[]>([]);
   const [duels, setDuels] = useState<DuelRecordDTO[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,9 +118,22 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
     if (!silent) setLoading(false);
   }, [handle, pin, hasCloudAuth, duelUnlocked]);
 
+  const loadRanking = useCallback(async (scope: 'level' | 'all' = rankScope, silent = false) => {
+    if (!silent) setRankingLoading(true);
+    const res = await fetchDuelLeaderboard(scope === 'level' ? progress.level : 'ALL');
+    if (res.ok) {
+      setRanking(res.data.entries);
+    }
+    if (!silent) setRankingLoading(false);
+  }, [rankScope, progress.level]);
+
   useEffect(() => {
     void loadLobby();
   }, [loadLobby]);
+
+  useEffect(() => {
+    void loadRanking(rankScope);
+  }, [loadRanking, rankScope]);
 
   // Refresco silencioso en el lobby cada 4 s para ver invitaciones entrantes en vivo
   useEffect(() => {
@@ -362,6 +390,11 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
   const duelLimitReached = duelsPlayedToday >= MAX_DUELS_PER_DAY;
   const completedDuels = duels.filter((d) => d.status === 'completed');
   const totalWins = completedDuels.filter((d) => d.winner_handle?.toLowerCase() === handle.toLowerCase()).length;
+  const totalTies = completedDuels.filter((d) => d.winner_handle === null).length;
+  const myLocalRankPoints = totalWins * DUEL_WIN_PTS + totalTies * DUEL_TIE_PTS;
+  const myRankingIdx = ranking.findIndex((r) => r.handle.toLowerCase() === handle.toLowerCase());
+  const myRankingEntry = myRankingIdx >= 0 ? ranking[myRankingIdx] : null;
+  const myRankPoints = myRankingEntry ? myRankingEntry.rankPoints : myLocalRankPoints;
 
   const incomingInvites = duels.filter(
     (d) => d.status === 'invited' && d.opponent_handle?.toLowerCase() === handle.toLowerCase()
@@ -775,6 +808,15 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                     : '¡Buen duelo!'}
             </Text>
 
+            {completed && (iWon || tie) ? (
+              <Badge
+                label={iWon ? `+${DUEL_WIN_PTS} pts en Ranking de Duelos` : `+${DUEL_TIE_PTS} pts en Ranking de Duelos`}
+                bg="#FFFFFF"
+                color={iWon ? '#147A52' : '#6D4AFF'}
+                icon="trophy"
+              />
+            ) : null}
+
             <View style={styles.vsBigRow}>
               <View style={styles.vsPlayerCol}>
                 {iWon ? <FlatIcon name="crown" size={22} color="#F2A318" /> : <View style={{ height: 22 }} />}
@@ -1011,6 +1053,10 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
             <View style={styles.heroStatsRow}>
               <View style={styles.heroStatPill}>
                 <FlatIcon name="trophy" size={13} color="#FFCA3A" />
+                <Text style={styles.heroStatText}>{myRankPoints} pts</Text>
+              </View>
+              <View style={styles.heroStatPill}>
+                <FlatIcon name="star" size={13} color="#FFCA3A" />
                 <Text style={styles.heroStatText}>{totalWins} {totalWins === 1 ? 'victoria' : 'victorias'}</Text>
               </View>
               <View style={styles.heroStatPill}>
@@ -1070,15 +1116,15 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
             </Card>
           </Reveal>
 
-          {/* Pestañas: Compañeros de tu nivel | Mis duelos */}
+          {/* Pestañas: Compañeros | Mis duelos | Ranking (+30 pts) */}
           <View style={styles.segment}>
             <PressableScale
               onPress={() => setLobbyTab('peers')}
               hapticKind="select"
               style={[styles.segBtn, lobbyTab === 'peers' && styles.segBtnActive]}
             >
-              <Text style={[styles.segText, lobbyTab === 'peers' && { color: THEME.ink }]}>
-                Compañeros {progress.level} ({peers.length})
+              <Text style={[styles.segText, lobbyTab === 'peers' && { color: THEME.ink }]} numberOfLines={1}>
+                Retar ({peers.length})
               </Text>
             </PressableScale>
             <PressableScale
@@ -1086,10 +1132,23 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
               hapticKind="select"
               style={[styles.segBtn, lobbyTab === 'duels' && styles.segBtnActive]}
             >
-              <Text style={[styles.segText, lobbyTab === 'duels' && { color: THEME.ink }]}>
-                Mis duelos ({duels.length})
+              <Text style={[styles.segText, lobbyTab === 'duels' && { color: THEME.ink }]} numberOfLines={1}>
+                Duelos ({duels.length})
               </Text>
               {pendingMyTurn.length > 0 ? <View style={styles.notifDot} /> : null}
+            </PressableScale>
+            <PressableScale
+              onPress={() => {
+                setLobbyTab('ranking');
+                void loadRanking(rankScope);
+              }}
+              hapticKind="select"
+              style={[styles.segBtn, lobbyTab === 'ranking' && styles.segBtnActive]}
+            >
+              <FlatIcon name="trophy" size={13} color={lobbyTab === 'ranking' ? '#F2A318' : THEME.ink3} />
+              <Text style={[styles.segText, lobbyTab === 'ranking' && { color: THEME.ink }]} numberOfLines={1}>
+                Ranking
+              </Text>
             </PressableScale>
           </View>
 
@@ -1132,7 +1191,7 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                 ))
               )}
             </Reveal>
-          ) : (
+          ) : lobbyTab === 'duels' ? (
             <Reveal key="duels-list" index={0} style={{ gap: 8 }}>
               {duels.length === 0 ? (
                 <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 20 }}>
@@ -1201,6 +1260,115 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                         color={isIncoming || myTurn ? '#FFFFFF' : won ? THEME.green : '#6D4AFF'}
                       />
                     </PressableScale>
+                  );
+                })
+              )}
+            </Reveal>
+          ) : (
+            /* TABLA DE CLASIFICACIÓN DE DUELOS (+30 pts por victoria · +15 pts por empate) */
+            <Reveal key="ranking-list" index={0} style={{ gap: 10 }}>
+              <Card style={{ gap: 10, padding: 14 }}>
+                <View style={ui.rowBetween}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.peerName}>Clasificación de Duelos 1v1</Text>
+                    <Text style={styles.peerMeta}>Victoria +{DUEL_WIN_PTS} pts · Empate +{DUEL_TIE_PTS} pts</Text>
+                  </View>
+                  <PressableScale
+                    onPress={() => void loadRanking(rankScope)}
+                    hapticKind="light"
+                    style={styles.refreshRankBtn}
+                  >
+                    <FlatIcon name="sparkle" size={13} color="#6D4AFF" />
+                    <Text style={styles.refreshRankText}>Actualizar</Text>
+                  </PressableScale>
+                </View>
+
+                <View style={ui.row}>
+                  <PressableScale
+                    onPress={() => setRankScope('level')}
+                    hapticKind="select"
+                    style={[styles.scopeChip, rankScope === 'level' && styles.scopeChipActive]}
+                  >
+                    <Text style={[styles.scopeChipText, rankScope === 'level' && styles.scopeChipTextActive]}>
+                      Nivel {progress.level}
+                    </Text>
+                  </PressableScale>
+                  <PressableScale
+                    onPress={() => setRankScope('all')}
+                    hapticKind="select"
+                    style={[styles.scopeChip, rankScope === 'all' && styles.scopeChipActive]}
+                  >
+                    <Text style={[styles.scopeChipText, rankScope === 'all' && styles.scopeChipTextActive]}>
+                      Global B1+
+                    </Text>
+                  </PressableScale>
+                  {myRankingIdx >= 0 ? (
+                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                      <Badge label={`Tu puesto: #${myRankingIdx + 1}`} bg={PASTEL.violet} color="#6D4AFF" />
+                    </View>
+                  ) : null}
+                </View>
+              </Card>
+
+              {rankingLoading ? (
+                <Card>
+                  <Text style={TYPE.subhead}>Cargando clasificación real de duelos…</Text>
+                </Card>
+              ) : ranking.length === 0 ? (
+                <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 20 }}>
+                  <FlatIcon name="trophy" size={28} color="#F2A318" />
+                  <Text style={TYPE.headline}>Aún no hay puntos en el ranking</Text>
+                  <Text style={[TYPE.subhead, { textAlign: 'center' }]}>
+                    Gana tu primer Duelo 1v1 para sumar +{DUEL_WIN_PTS} pts y tomar el #1.
+                  </Text>
+                </Card>
+              ) : (
+                ranking.map((entry, idx) => {
+                  const isMe = entry.handle.toLowerCase() === handle.toLowerCase();
+                  const pos = idx + 1;
+                  const tier = RANK_TIER_META[entry.tier] ?? RANK_TIER_META.rookie;
+                  const medalColor = pos === 1 ? '#F2A318' : pos === 2 ? '#8E96A8' : pos === 3 ? '#D97736' : THEME.ink3;
+                  return (
+                    <View
+                      key={entry.handle}
+                      style={[
+                        styles.peerRow,
+                        isMe && { borderColor: '#6D4AFF', backgroundColor: '#F6F3FF' },
+                      ]}
+                    >
+                      <View style={styles.rankPosCol}>
+                        {pos <= 3 ? (
+                          <FlatIcon name={pos === 1 ? 'crown' : 'trophy'} size={18} color={medalColor} />
+                        ) : (
+                          <Text style={styles.rankPosNum}>{pos}</Text>
+                        )}
+                      </View>
+                      <View style={styles.peerAvatar}>
+                        <BakiMiniShape
+                          shapeId={(entry.bakiShape as BakiShapeId) ?? 'chocoramo'}
+                          color={entry.bodyColor ?? '#6D4AFF'}
+                          size={30}
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <View style={ui.row}>
+                          <Text style={styles.peerName} numberOfLines={1}>
+                            {entry.playerName}{isMe ? ' (tú)' : ''}
+                          </Text>
+                          <View style={[styles.tierMiniPill, { backgroundColor: tier.bg }]}>
+                            <Text style={[styles.tierMiniText, { color: tier.color }]}>{tier.label}</Text>
+                          </View>
+                        </View>
+                        <Text style={styles.peerMeta}>
+                          {entry.level} · {entry.wins}V · {entry.ties}E · {entry.losses}D
+                          {entry.avgScore > 0 ? ` · Prom. ${entry.avgScore}` : ''}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={styles.rankPtsVal}>{entry.rankPoints}</Text>
+                        <Text style={styles.rankPtsSub}>pts</Text>
+                      </View>
+                    </View>
                   );
                 })
               )}
@@ -1465,4 +1633,29 @@ const styles = StyleSheet.create({
   breakdownCenter: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   breakdownDot: { width: 8, height: 8, borderRadius: 4 },
   breakdownLabel: { fontFamily: FONTS.bold, fontSize: 13, fontWeight: '700', color: THEME.ink2 },
+  refreshRankBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: PASTEL.violet,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  refreshRankText: { fontFamily: FONTS.extraBold, fontSize: 11.5, fontWeight: '800', color: '#6D4AFF' },
+  scopeChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    backgroundColor: '#F1EFF6',
+  },
+  scopeChipActive: { backgroundColor: '#181920' },
+  scopeChipText: { fontFamily: FONTS.bold, fontSize: 12, fontWeight: '700', color: THEME.ink2 },
+  scopeChipTextActive: { color: '#FFFFFF' },
+  rankPosCol: { width: 26, alignItems: 'center', justifyContent: 'center' },
+  rankPosNum: { fontFamily: FONTS.extraBold, fontSize: 14, fontWeight: '800', color: THEME.ink3 },
+  tierMiniPill: { borderRadius: RADIUS.pill, paddingHorizontal: 7, paddingVertical: 2 },
+  tierMiniText: { fontFamily: FONTS.extraBold, fontSize: 10, fontWeight: '800' },
+  rankPtsVal: { fontFamily: FONTS.displayBold, fontSize: 18, fontWeight: '700', color: '#6D4AFF', lineHeight: 20 },
+  rankPtsSub: { fontFamily: FONTS.bold, fontSize: 10.5, color: THEME.ink3 },
 });

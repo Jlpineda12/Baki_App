@@ -95,3 +95,57 @@ export function respondDuelInvite(handle: string, pin: string, duelId: string, a
 export function fetchDuelStatus(handle: string, pin: string, duelId: string) {
   return postDuel<{ duel: DuelRecordDTO }>('/api/duels/status', { handle, pin, duelId });
 }
+
+export type DuelRankTier = 'rookie' | 'challenger' | 'champion' | 'legend';
+
+export interface DuelLeaderboardEntryDTO {
+  handle: string;
+  playerName: string;
+  level: PracticeLevel;
+  bakiShape: BakiShapeId;
+  bodyColor: string;
+  rankPoints: number;
+  wins: number;
+  ties: number;
+  losses: number;
+  played: number;
+  avgScore: number;
+  tier: DuelRankTier;
+}
+
+export interface DuelLeaderboardResponse {
+  winPoints: number;
+  tiePoints: number;
+  levelFilter: string;
+  entries: DuelLeaderboardEntryDTO[];
+}
+
+export async function fetchDuelLeaderboard(level: string = 'ALL'): Promise<DuelApiResponse<DuelLeaderboardResponse>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(
+      `${getApiBaseUrl()}/api/duels/leaderboard?level=${encodeURIComponent(level)}`,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          ...apiHeaders(),
+        },
+        signal: controller.signal,
+      }
+    );
+    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok || json.ok === false) {
+      return {
+        ok: false,
+        error: typeof json.error === 'string' ? json.error : 'No pudimos cargar el ranking de duelos.',
+      };
+    }
+    return { ok: true, data: json as unknown as DuelLeaderboardResponse };
+  } catch {
+    return { ok: false, error: 'Sin conexión para cargar el ranking de duelos.' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
