@@ -115,6 +115,7 @@ export function sanitizeProgress(raw: unknown, fallback: Progress): Progress {
         Object.entries(p.dailyCompleted as Record<string, unknown>).map(([day, ids]) => [day, strArr(ids)])
       )
     ),
+    unlockedBakiItems: optional(p.unlockedBakiItems, Array.isArray(p.unlockedBakiItems), () => strArr(p.unlockedBakiItems)),
     reminders: optional(p.reminders, isObj(p.reminders), () => {
       const r = p.reminders as Record<string, unknown>;
       return { enabled: r.enabled === true, hour: Math.max(0, Math.min(23, Math.round(num(r.hour, 19)))) };
@@ -131,6 +132,8 @@ export function sanitizeStats(raw: unknown): PetStats {
     fullness: stat(s.fullness, DEFAULT_STATS.fullness),
     energy: stat(s.energy, DEFAULT_STATS.energy),
     happiness: stat(s.happiness, DEFAULT_STATS.happiness),
+    cleanliness: stat(s.cleanliness, DEFAULT_STATS.cleanliness ?? 92),
+    sleeping: s.sleeping === true,
     // Un reloj del futuro congelaría la mascota: se usa "ahora".
     lastUpdated: last > now ? now : last,
   };

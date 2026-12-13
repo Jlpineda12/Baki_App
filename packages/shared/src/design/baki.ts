@@ -23,13 +23,72 @@ export type BakiShapeId =
 export type BakiEyeId = 'pill' | 'round' | 'happy' | 'wink' | 'visor' | 'zen';
 
 export type BakiAccessoryId =
+  | 'none'
   | 'candle'
   | 'cherry'
   | 'glasses'
   | 'headphones'
   | 'halo'
   | 'crown'
-  | 'none';
+  | 'sprout'
+  | 'vr'
+  | 'pixel_shades'
+  | 'cat_headphones'
+  | 'wizard'
+  | 'antenna'
+  | 'lightning'
+  | 'cap'
+  | 'beanie'
+  | 'beret'
+  | 'bow'
+  | 'flower'
+  | 'tiara'
+  | 'shades'
+  | 'vueltiao'
+  | 'grad'
+  | 'chef';
+
+export type BakiSkinPattern = 'none' | 'cyber' | 'sakura' | 'galaxy' | 'rainbow' | 'pixel' | 'gold' | 'ice';
+export type BakiStyleCategory = 'classic' | 'geek' | 'style' | 'cute';
+
+export interface BakiAccessoryDef {
+  id: BakiAccessoryId;
+  label: string;
+  labelEn: string;
+  category: BakiStyleCategory;
+  cost: number;
+  swatch: string;
+}
+
+export const BAKI_ACCESSORIES: readonly BakiAccessoryDef[] = [
+  { id: 'none', label: 'Libre', labelEn: 'None', category: 'classic', cost: 0, swatch: '#94A3B8' },
+  { id: 'candle', label: 'Velita', labelEn: 'Candle', category: 'classic', cost: 0, swatch: '#FFCA3A' },
+  { id: 'cherry', label: 'Cereza', labelEn: 'Cherry', category: 'cute', cost: 0, swatch: '#E0434E' },
+  { id: 'sprout', label: 'Brote Eco', labelEn: 'Eco Sprout', category: 'cute', cost: 0, swatch: '#22C55E' },
+  { id: 'glasses', label: 'Gafas', labelEn: 'Glasses', category: 'classic', cost: 0, swatch: '#181920' },
+  { id: 'headphones', label: 'Audífonos', labelEn: 'Headset', category: 'style', cost: 0, swatch: '#6D4AFF' },
+  { id: 'halo', label: 'Halo', labelEn: 'Halo', category: 'classic', cost: 0, swatch: '#A78BFA' },
+  { id: 'crown', label: 'Corona', labelEn: 'Crown', category: 'classic', cost: 0, swatch: '#F59E0B' },
+  // Style / Youth / Adults / Culture
+  { id: 'cap', label: 'Gorra Street', labelEn: 'Street Cap', category: 'style', cost: 20, swatch: '#2563EB' },
+  { id: 'beanie', label: 'Gorro Lo-Fi', labelEn: 'Lo-Fi Beanie', category: 'style', cost: 20, swatch: '#C85A32' },
+  { id: 'shades', label: 'Gafas Sol', labelEn: 'Shades', category: 'style', cost: 25, swatch: '#111827' },
+  { id: 'beret', label: 'Boina Arte', labelEn: 'Artist Beret', category: 'style', cost: 25, swatch: '#BE123C' },
+  { id: 'chef', label: 'Gorro Chef', labelEn: 'Chef Hat', category: 'style', cost: 30, swatch: '#F8FAFC' },
+  { id: 'vueltiao', label: 'Vueltiao', labelEn: 'Vueltiao Hat', category: 'style', cost: 35, swatch: '#D9B98B' },
+  { id: 'grad', label: 'Birrete', labelEn: 'Grad Cap', category: 'style', cost: 35, swatch: '#1E293B' },
+  // Cute / Aesthetic / Coquette
+  { id: 'bow', label: 'Moño', labelEn: 'Ribbon Bow', category: 'cute', cost: 20, swatch: '#F472B6' },
+  { id: 'flower', label: 'Flor Sakura', labelEn: 'Sakura', category: 'cute', cost: 25, swatch: '#FB7185' },
+  { id: 'tiara', label: 'Tiara', labelEn: 'Tiara', category: 'cute', cost: 45, swatch: '#FBBF24' },
+  // Geek / Gamer / Sci-Fi
+  { id: 'antenna', label: 'Astro Bot', labelEn: 'Astro Bot', category: 'geek', cost: 30, swatch: '#38BDF8' },
+  { id: 'lightning', label: 'Rayo Geek', labelEn: 'Geek Bolt', category: 'geek', cost: 30, swatch: '#FACC15' },
+  { id: 'pixel_shades', label: 'Gafas 8-Bit', labelEn: '8-Bit Shades', category: 'geek', cost: 35, swatch: '#0F172A' },
+  { id: 'wizard', label: 'Mago', labelEn: 'Wizard Hat', category: 'geek', cost: 40, swatch: '#5B21B6' },
+  { id: 'cat_headphones', label: 'Gamer Cat', labelEn: 'Cat Headset', category: 'geek', cost: 45, swatch: '#EC4899' },
+  { id: 'vr', label: 'Visor VR', labelEn: 'VR Visor', category: 'geek', cost: 50, swatch: '#00D9FF' },
+] as const;
 
 export interface BakiAccentPiece {
   /** Path SVG en viewBox 0 0 120 120. */
@@ -80,6 +139,7 @@ export interface BakiShapeDef {
 export interface BakiColorDef {
   id: string;
   label: string;
+  labelEn?: string;
   /** Color flat puro del cuerpo. */
   fill: string;
   /** Variación tonal monocromática limpia para cobertura y detalles de pastelería. */
@@ -90,19 +150,36 @@ export interface BakiColorDef {
   visorGlow: string;
   /** true si el color es muy claro (como Tiza). */
   light?: boolean;
+  /** Acabado vectorial sutil opcional para skins especiales. */
+  pattern?: BakiSkinPattern;
+  /** Categoría para filtrar en la tienda de estilo. */
+  category?: BakiStyleCategory;
+  /** Precio en monedas de estudio (0 = gratis desde el inicio). */
+  cost?: number;
 }
 
 export const BAKI_COLORS: readonly BakiColorDef[] = [
-  { id: 'obsidian', label: 'Obsidian', fill: '#181920', tone: '#2E3142', eye: '#FFFFFF', visorGlow: '#7CEBFF' },
-  { id: 'cocoa', label: 'Cocoa', fill: '#523222', tone: '#3B2216', eye: '#FFF8EE', visorGlow: '#FFD479' },
-  { id: 'orange', label: 'Mandarina', fill: '#F25C19', tone: '#CF460A', eye: '#FFFFFF', visorGlow: '#FFF1B8' },
-  { id: 'amber', label: 'Ámbar', fill: '#F2A318', tone: '#D18106', eye: '#FFFFFF', visorGlow: '#FFF7CC' },
-  { id: 'mint', label: 'Menta', fill: '#0DB39E', tone: '#088F7D', eye: '#FFFFFF', visorGlow: '#C2FFF5' },
-  { id: 'violet', label: 'Violeta', fill: '#6D4AFF', tone: '#5232DB', eye: '#FFFFFF', visorGlow: '#E2DAFF' },
-  { id: 'pink', label: 'Rosa', fill: '#EE428A', tone: '#C9276C', eye: '#FFFFFF', visorGlow: '#FFD6EA' },
-  { id: 'cobalt', label: 'Cobalto', fill: '#1B6EF3', tone: '#1051C2', eye: '#FFFFFF', visorGlow: '#C7E8FF' },
-  { id: 'sage', label: 'Salvia', fill: '#22A366', tone: '#17804D', eye: '#FFFFFF', visorGlow: '#C8FFE5' },
-  { id: 'chalk', label: 'Tiza', fill: '#ECE8DF', tone: '#D4CEC0', eye: '#181920', visorGlow: '#6D4AFF', light: true },
+  { id: 'obsidian', label: 'Obsidian', labelEn: 'Obsidian', fill: '#181920', tone: '#2E3142', eye: '#FFFFFF', visorGlow: '#7CEBFF', category: 'classic', cost: 0 },
+  { id: 'cocoa', label: 'Cocoa', labelEn: 'Cocoa', fill: '#523222', tone: '#3B2216', eye: '#FFF8EE', visorGlow: '#FFD479', category: 'classic', cost: 0 },
+  { id: 'orange', label: 'Mandarina', labelEn: 'Tangerine', fill: '#F25C19', tone: '#CF460A', eye: '#FFFFFF', visorGlow: '#FFF1B8', category: 'classic', cost: 0 },
+  { id: 'amber', label: 'Ámbar', labelEn: 'Amber', fill: '#F2A318', tone: '#D18106', eye: '#FFFFFF', visorGlow: '#FFF7CC', category: 'classic', cost: 0 },
+  { id: 'mint', label: 'Menta', labelEn: 'Mint', fill: '#0DB39E', tone: '#088F7D', eye: '#FFFFFF', visorGlow: '#C2FFF5', category: 'classic', cost: 0 },
+  { id: 'violet', label: 'Violeta', labelEn: 'Violet', fill: '#6D4AFF', tone: '#5232DB', eye: '#FFFFFF', visorGlow: '#E2DAFF', category: 'classic', cost: 0 },
+  { id: 'pink', label: 'Rosa', labelEn: 'Rose', fill: '#EE428A', tone: '#C9276C', eye: '#FFFFFF', visorGlow: '#FFD6EA', category: 'cute', cost: 0 },
+  { id: 'cobalt', label: 'Cobalto', labelEn: 'Cobalt', fill: '#1B6EF3', tone: '#1051C2', eye: '#FFFFFF', visorGlow: '#C7E8FF', category: 'classic', cost: 0 },
+  { id: 'sage', label: 'Salvia', labelEn: 'Sage', fill: '#22A366', tone: '#17804D', eye: '#FFFFFF', visorGlow: '#C8FFE5', category: 'classic', cost: 0 },
+  { id: 'chalk', label: 'Tiza', labelEn: 'Chalk', fill: '#ECE8DF', tone: '#D4CEC0', eye: '#181920', visorGlow: '#6D4AFF', light: true, category: 'classic', cost: 0 },
+  // Nuevas skins cautivadoras para chicos, chicas, jóvenes, adultos y geeks
+  { id: 'lavender', label: 'Lavanda', labelEn: 'Lavender', fill: '#9B87F5', tone: '#7C65E6', eye: '#FFFFFF', visorGlow: '#F5E8FF', category: 'cute', cost: 20 },
+  { id: 'sakura', label: 'Sakura', labelEn: 'Sakura', fill: '#F9A8D4', tone: '#EC6EA8', eye: '#3B1932', visorGlow: '#FFF0F7', light: true, pattern: 'sakura', category: 'cute', cost: 25 },
+  { id: 'matcha', label: 'Matcha', labelEn: 'Matcha', fill: '#6DB378', tone: '#4C8E57', eye: '#FFFFFF', visorGlow: '#E9FFE8', category: 'style', cost: 25 },
+  { id: 'terracotta', label: 'Terracota', labelEn: 'Terracotta', fill: '#C85A32', tone: '#9C3E1C', eye: '#FFF8F1', visorGlow: '#FFE3B8', category: 'style', cost: 25 },
+  { id: 'ice', label: 'Hielo Polar', labelEn: 'Polar Ice', fill: '#38BDF8', tone: '#0EA5E9', eye: '#FFFFFF', visorGlow: '#E0F7FF', pattern: 'ice', category: 'cute', cost: 25 },
+  { id: 'pride', label: 'Arcoíris', labelEn: 'Pride Glow', fill: '#FFF4E6', tone: '#F4DFC8', eye: '#181920', visorGlow: '#FF66A6', light: true, pattern: 'rainbow', category: 'style', cost: 35 },
+  { id: 'retro8bit', label: 'Retro 8-Bit', labelEn: 'Retro 8-Bit', fill: '#5B21B6', tone: '#3B0F87', eye: '#5EFCE8', visorGlow: '#FFE66D', pattern: 'pixel', category: 'geek', cost: 40 },
+  { id: 'cyber', label: 'Cyber Neon', labelEn: 'Cyber Neon', fill: '#12172E', tone: '#1E2749', eye: '#00F0FF', visorGlow: '#FF3DF0', pattern: 'cyber', category: 'geek', cost: 45 },
+  { id: 'galaxy', label: 'Galaxia', labelEn: 'Galaxy', fill: '#231454', tone: '#3A1E85', eye: '#FFF6D6', visorGlow: '#9EF0FF', pattern: 'galaxy', category: 'geek', cost: 55 },
+  { id: 'gold', label: 'Oro Leyenda', labelEn: 'Legend Gold', fill: '#EAB308', tone: '#CA8A04', eye: '#291B00', visorGlow: '#FFFDF0', pattern: 'gold', category: 'style', cost: 75 },
 ] as const;
 
 export const BAKI_SHAPES: readonly BakiShapeDef[] = [

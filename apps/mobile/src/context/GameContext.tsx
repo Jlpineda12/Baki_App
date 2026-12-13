@@ -14,8 +14,10 @@ import {
   isoWeekKey,
   localDateKey,
   QUIZ_PASS,
+  resolveBakiColor,
   unitStars,
   visibleStreak,
+  type BakiAccessoryId,
   type DailyQuestItem,
   type FlameTier,
   type PracticeLevel,
@@ -50,6 +52,7 @@ import {
   type HouseState,
   type OutfitId,
   type HabitatPropId,
+  type BakiRoomId,
   type PetConfig,
   type PetMood,
   type PetSpecies,
@@ -135,6 +138,8 @@ export interface Progress {
   mistakesClearedLog?: Record<string, number>;
   /** Claves de prácticas ya completadas hoy (YYYY-MM-DD -> string[]) para no repetir en el mismo día. */
   dailyCompleted?: Record<string, string[]>;
+  /** Skins, accesorios y cuartos de Baki desbloqueados con monedas de estudio ("skin:cyber", "accessory:vr", "room:gamer"). */
+  unlockedBakiItems?: string[];
 }
 
 export interface PlayerAccount {
@@ -291,6 +296,13 @@ interface GameContextValue {
   feedPet: (foodId: string) => { ok: boolean; reason?: string };
   playWithPet: () => { ok: boolean; reason?: string };
   petThePet: () => void;
+  cleanPet: () => { ok: boolean; alreadyClean?: boolean };
+  toggleSleepPet: () => { sleeping: boolean };
+  buyOrEquipBakiItem: (
+    kind: 'skin' | 'accessory' | 'room',
+    id: string,
+    cost: number,
+  ) => { ok: boolean; reason?: string; unlockedNow?: boolean };
   buyOrEquipProp: (propId: HabitatPropId) => { ok: boolean; reason?: string; unlockedNow?: boolean };
   streakView: StreakView;
   dismissStreakCelebration: () => void;
@@ -774,10 +786,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const bumpStats = useCallback((delta: Partial<Omit<PetStats, 'lastUpdated'>>) => {
     setStats((s) => {
       const d = applyDecay(s);
+      const baseClean = typeof d.cleanliness === 'number' ? d.cleanliness : 92;
       return {
         fullness: clampStat(d.fullness + (delta.fullness ?? 0)),
         energy: clampStat(d.energy + (delta.energy ?? 0)),
         happiness: clampStat(d.happiness + (delta.happiness ?? 0)),
+        cleanliness: clampStat(baseClean + (delta.cleanliness ?? 0)),
+        sleeping: delta.sleeping !== undefined ? delta.sleeping : Boolean(d.sleeping),
         lastUpdated: Date.now(),
       };
     });
@@ -1233,9 +1248,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         const food = FOODS.find((f) => f.id === foodId);
         if (!food) return { ok: false, reason: 'Comida desconocida' };
         if (progress.coins < food.cost) return { ok: false, reason: 'No tienes suficientes monedas. ¡Practica para ganar más!' };
-        if (stats.fullness >= 98) return { ok: false, reason: `${pet.name} está lleno. ¡Mejor juega con él!` };
+        if (stats.fullness >= 98) return { ok: false, reason: `${pet.name} está lleno. ¡Mejor acarícialo o practica inglés!` };
         setProgress((p) => ({ ...p, coins: p.coins - food.cost }));
-        bumpStats({ fullness: food.fullness, energy: food.energy, happiness: food.happiness });
+        bumpStats({ fullness: food.fullness, energy: food.energy, happiness: food.happiness, cleanliness: -5, sleeping: false });
         mistakesRef.current = 0;
         triggerPetEmotion('eating', 4400);
         return { ok: true };
@@ -1243,16 +1258,73 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       playWithPet: () => {
         if (stats.energy < 15) {
           triggerPetEmotion('sleepy', 4500);
-          return { ok: false, reason: `${pet.name} está muy cansado. Habla en inglés para recargar su energía.` };
+          return { ok: false, reason: `${pet.name} está muy cansado. Déjalo dormir un momento o practica inglés.` };
         }
-        bumpStats({ happiness: 12, energy: -6, fullness: -3 });
+        bumpStats({ happiness: 12, energy: -6, fullness: -3, sleeping: false });
         triggerPetEmotion('celebrate', 4000);
         return { ok: true };
       },
       petThePet: () => {
-        bumpStats({ happiness: 2 });
+        bumpStats({ happiness: 4, sleeping: false });
         mistakesRef.current = 0;
-        triggerPetEmotion('love', 4000);
+        triggerPetEmotion('love', 3600);
+      },
+      cleanPet: () => {
+        const curClean = typeof stats.cleanliness === 'number' ? stats.cleanliness : 92;
+        const alreadyClean = curClean >= 98;
+        bumpStats({ cleanliness: 100 - curClean, happiness: alreadyClean ? 2 : 8, sleeping: false });
+        mistakesRef.current = 0;
+        triggerPetEmotion('celebrate', 3400);
+        return { ok: true, alreadyClean };
+      },
+      toggleSleepPet: () => {
+        const nextSleep = !stats.sleeping;
+        bumpStats({
+          sleeping: nextSleep,
+          energy: nextSleep ? 10 : 4,
+          happiness: nextSleep ? 2 : 5,
+        });
+        triggerPetEmotion(nextSleep ? 'sleepy' : 'happy', nextSleep ? 4000 : 2400);
+        return { sleeping: nextSleep };
+      },
+      buyOrEquipBakiItem: (kind, id, cost) => {
+        const key = `${kind}:${id}`;
+        const owned = progress.unlockedBakiItems ?? [];
+        const isOwned = cost <= 0 || owned.includes(key);
+        const equip = () => {
+          if (kind === 'skin') {
+            const c = resolveBakiColor(id);
+            setPet((cur) => ({ ...cur, bodyColor: c.fill }));
+          } else if (kind === 'accessory') {
+            setPet((cur) => ({
+              ...cur,
+              accessory: id as BakiAccessoryId,
+              glasses: id === 'glasses' ? 'round' : 'none',
+            }));
+          } else {
+            setPet((cur) => ({ ...cur, room: id as BakiRoomId }));
+          }
+        };
+        if (isOwned) {
+          equip();
+          triggerPetEmotion('celebrate', 2400);
+          return { ok: true, unlockedNow: false };
+        }
+        if (progress.coins < cost) {
+          const missing = cost - progress.coins;
+          return {
+            ok: false,
+            reason: `Te faltan ${missing} monedas. ¡Practica inglés para desbloquearlo!`,
+          };
+        }
+        setProgress((p) => ({
+          ...p,
+          coins: p.coins - cost,
+          unlockedBakiItems: Array.from(new Set([...(p.unlockedBakiItems ?? []), key])),
+        }));
+        equip();
+        triggerPetEmotion('celebrate', 3600);
+        return { ok: true, unlockedNow: true };
       },
       buyOrEquipProp: (propId) => {
         const propItem = HABITAT_PROPS.find((hp) => hp.id === propId);

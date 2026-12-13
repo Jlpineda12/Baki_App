@@ -7,7 +7,7 @@
  *   eating (al alimentar) y celebrate (al acertar).
  */
 
-import type { BakiShapeId } from '@lingopulse/shared';
+import type { BakiAccessoryId, BakiShapeId, BakiStyleCategory } from '@lingopulse/shared';
 
 export type PetSpecies =
   | 'puff'
@@ -110,34 +110,57 @@ export type BodyScale = 'normal' | 'chibi' | 'chubby' | 'tall';
 export type PetPersonality = 'energetic' | 'sassy' | 'sweet' | 'chill' | 'genius';
 
 export type AccessoryId =
-  | 'none'
-  | 'candle'
-  | 'cherry'
-  | 'beret'
-  | 'cap'
-  | 'bow'
-  | 'glasses'
-  | 'headphones'
-  | 'crown'
-  | 'wizard'
-  | 'halo'
-  | 'flower'
+  | BakiAccessoryId
   | 'strawhat'
   | 'captain'
   | 'bandana'
   | 'eyepatch'
-  | 'beanie'
   | 'tophat'
-  | 'grad'
   | 'cowboy'
   | 'jester'
   | 'chefhat'
   | 'propeller'
   | 'party'
-  | 'sprout'
-  | 'tiara'
   | 'santa'
   | 'mushroom';
+
+export type BakiRoomId =
+  | 'bakery'
+  | 'terrace'
+  | 'cafe'
+  | 'sakura'
+  | 'library'
+  | 'gamer'
+  | 'arcade'
+  | 'space';
+
+export interface BakiRoomDef {
+  id: BakiRoomId;
+  label: string;
+  labelEn: string;
+  category: BakiStyleCategory;
+  cost: number;
+  bg: string;
+  wall: string;
+  floor: string;
+  accent: string;
+  dark?: boolean;
+}
+
+export const BAKI_ROOMS: readonly BakiRoomDef[] = [
+  { id: 'bakery', label: 'Panadería', labelEn: 'Warm Bakery', category: 'classic', cost: 0, bg: '#EFE9FF', wall: '#E5DCFF', floor: '#F9F5FF', accent: '#6D4AFF' },
+  { id: 'terrace', label: 'Terraza Sol', labelEn: 'Sunny Terrace', category: 'style', cost: 20, bg: '#E6F5FF', wall: '#D4EEFF', floor: '#FFF6E8', accent: '#F59E0B' },
+  { id: 'cafe', label: 'Café Londres', labelEn: 'London Café', category: 'style', cost: 30, bg: '#F7EFE6', wall: '#EDE0D1', floor: '#DFCCB7', accent: '#9A5B2C' },
+  { id: 'sakura', label: 'Jardín Sakura', labelEn: 'Sakura Garden', category: 'cute', cost: 35, bg: '#FFEAF3', wall: '#FFD9E9', floor: '#FFF5F9', accent: '#EC4899' },
+  { id: 'library', label: 'Estudio Lo-Fi', labelEn: 'Lo-Fi Study', category: 'style', cost: 35, bg: '#E7F4EE', wall: '#D6EBE1', floor: '#F2EFE9', accent: '#128374' },
+  { id: 'gamer', label: 'Setup Gamer', labelEn: 'Gamer Setup', category: 'geek', cost: 45, bg: '#16192E', wall: '#1F2442', floor: '#101324', accent: '#00F0FF', dark: true },
+  { id: 'arcade', label: 'Arcade 8-Bit', labelEn: '8-Bit Arcade', category: 'geek', cost: 50, bg: '#211240', wall: '#2E1A5C', floor: '#160B2B', accent: '#FF4FD8', dark: true },
+  { id: 'space', label: 'Estación Cosmos', labelEn: 'Cosmos Station', category: 'geek', cost: 60, bg: '#0F172A', wall: '#1B2542', floor: '#0B1120', accent: '#A78BFA', dark: true },
+] as const;
+
+export function resolveBakiRoom(id?: string): BakiRoomDef {
+  return BAKI_ROOMS.find((r) => r.id === id) ?? BAKI_ROOMS[0]!;
+}
 
 /** Lo que lleva al cuello (se ajusta a la silueta de cada especie). */
 export type NeckItemId = 'none' | 'bow' | 'bell' | 'bandana' | 'bowtie' | 'medal' | 'lei' | 'pearls';
@@ -292,12 +315,18 @@ export interface PetConfig {
   paperTheme?: string;
   /** Silueta flat elegida de las 10 formas de la familia Baki (ponqué, empanada, arepa…). */
   bakiShape?: BakiShapeId;
+  /** Cuarto minimalista estilo Pou donde vive Baki. */
+  room?: BakiRoomId;
 }
 
 export interface PetStats {
   fullness: number;
   energy: number;
   happiness: number;
+  /** Limpieza estilo Pou (0–100); si baja aparecen miguitas suaves para lavar con espuma. */
+  cleanliness?: number;
+  /** true cuando la lámpara nocturna está apagada y Baki descansa recargando energía. */
+  sleeping?: boolean;
   lastUpdated: number;
 }
 
@@ -375,6 +404,8 @@ export const DEFAULT_STATS: PetStats = {
   fullness: 78,
   energy: 75,
   happiness: 84,
+  cleanliness: 92,
+  sleeping: false,
   lastUpdated: Date.now(),
 };
 
@@ -463,83 +494,83 @@ export const FAVORITE_COLORS = [
 /* ------------------------------------------------------------------ */
 
 export const PET_STAGES: Array<{ id: PetStage; minXp: number; label: string; descEs: string }> = [
-  { id: 'egg', minXp: 0, label: 'Masa', descEs: 'Pequeñito sobre su papelito de panadería. ¡Completa tu primera actividad para que crezca!' },
-  { id: 'baby', minXp: 20, label: 'Bocado', descEs: 'Recién salido del horno con su hojita fresca. ¡Cada práctica lo hace crecer!' },
-  { id: 'kid', minXp: 400, label: 'Peque', descEs: 'Ya creció y brilla con energía. ¡Falta poco para desbloquear accesorios!' },
-  { id: 'teen', minXp: 1500, label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
-  { id: 'adult', minXp: 4000, label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+  { id: 'egg', minXp: 0, label: 'Origen', descEs: 'Recién llegado en su forma de origen. Practica inglés cada día para verlo crecer.' },
+  { id: 'baby', minXp: 150, label: 'Bebé', descEs: '¡Ya tomó forma pequeñita! Cada lección y conversación lo hace más fuerte.' },
+  { id: 'kid', minXp: 900, label: 'Peque', descEs: 'Crece con energía y destellos propios. ¡Sigue tu racha hacia la etapa Joven!' },
+  { id: 'teen', minXp: 2800, label: 'Joven', descEs: '¡Nivel Joven! Dominas el ritmo diario y tu Baki ya se ve imparable.' },
+  { id: 'adult', minXp: 7500, label: 'Maestro', descEs: 'Forma maestra con aura dorada. ¡Una leyenda del inglés!' },
 ];
 
 const SHAPE_STAGE_COPY: Record<BakiShapeId, Record<PetStage, { label: string; descEs: string }>> = {
   chocoramo: {
-    egg: { label: 'Cacao', descEs: 'Nace como un pequeño cacao. ¡Completa tu primera actividad para que se transforme en Ponqué!' },
-    baby: { label: 'Ponquecito', descEs: '¡Ya tomó forma de ponqué pequeñito! Sigue practicando para hacerlo crecer.' },
-    kid: { label: 'Peque', descEs: 'Cada vez más esponjoso y grande. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
-    adult: { label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    egg: { label: 'Cacao', descEs: 'Nace como un pequeño cacao. ¡Reúne 150 XP practicando para transformarlo en Ponqué!' },
+    baby: { label: 'Ponquecito', descEs: '¡Ya es un ponqué pequeñito! Sigue sumando XP diarios para hacerlo crecer.' },
+    kid: { label: 'Peque', descEs: 'Cada vez más esponjoso y brillante. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Maestro', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
   empanada: {
-    egg: { label: 'Masa', descEs: 'Nace como una bolita de masa. ¡Completa una actividad para transformarla en Empanada!' },
+    egg: { label: 'Masa', descEs: 'Nace como una bolita de masa. ¡Reúne 150 XP para transformarla en Empanada!' },
     baby: { label: 'Mini', descEs: '¡Ya tomó forma de empanadita! Sigue practicando para hacerla crecer.' },
-    kid: { label: 'Peque', descEs: 'Crujiente y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
-    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    kid: { label: 'Peque', descEs: 'Crujiente y cada vez más grande. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
   arepa: {
-    egg: { label: 'Maíz', descEs: 'Nace como un granito de maíz. ¡Completa una actividad para transformarlo en Arepa!' },
+    egg: { label: 'Maíz', descEs: 'Nace como un granito de maíz. ¡Reúne 150 XP para transformarlo en Arepa!' },
     baby: { label: 'Arepita', descEs: '¡Ya tomó forma de arepita! Sigue practicando para hacerla crecer.' },
-    kid: { label: 'Peque', descEs: 'Calientita y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
-    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    kid: { label: 'Peque', descEs: 'Calientita y cada vez más grande. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
   cupcake: {
-    egg: { label: 'Crema', descEs: 'Nace como un copito de crema. ¡Completa una actividad para transformarlo en Cupcake!' },
+    egg: { label: 'Crema', descEs: 'Nace como un copito de crema. ¡Reúne 150 XP para transformarlo en Cupcake!' },
     baby: { label: 'Mini', descEs: '¡Ya tomó forma de mini cupcake! Sigue practicando para hacerlo crecer.' },
-    kid: { label: 'Peque', descEs: 'Esponjoso y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
-    adult: { label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    kid: { label: 'Peque', descEs: 'Esponjoso y cada vez más grande. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Maestro', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
   pandebono: {
-    egg: { label: 'Quesito', descEs: 'Nace como un cubito de queso. ¡Completa una actividad para transformarlo en Pandebono!' },
+    egg: { label: 'Quesito', descEs: 'Nace como un cubito de queso. ¡Reúne 150 XP para transformarlo en Pandebono!' },
     baby: { label: 'Bolita', descEs: '¡Ya tomó forma de pandebono pequeñito! Sigue practicando para hacerlo crecer.' },
-    kid: { label: 'Peque', descEs: 'Tibio y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
-    adult: { label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    kid: { label: 'Peque', descEs: 'Tibio y cada vez más grande. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Maestro', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
   croissant: {
-    egg: { label: 'Trigo', descEs: 'Nace como un granito de trigo. ¡Completa una actividad para transformarlo en Croissant!' },
+    egg: { label: 'Trigo', descEs: 'Nace como un granito de trigo. ¡Reúne 150 XP para transformarlo en Croissant!' },
     baby: { label: 'Hojaldre', descEs: '¡Ya tomó forma de mini croissant! Sigue practicando para hacerlo crecer.' },
-    kid: { label: 'Peque', descEs: 'Doradito y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
-    adult: { label: 'Maestro', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    kid: { label: 'Peque', descEs: 'Doradito y cada vez más grande. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Maestro', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
   torta: {
-    egg: { label: 'Bizcocho', descEs: 'Nace como un bizcochito tierno. ¡Completa una actividad para transformarlo en Torta!' },
+    egg: { label: 'Bizcocho', descEs: 'Nace como un bizcochito tierno. ¡Reúne 150 XP para transformarlo en Torta!' },
     baby: { label: 'Porción', descEs: '¡Ya tomó forma de tortica! Sigue practicando para hacerla crecer.' },
-    kid: { label: 'Peque', descEs: 'Cada vez más grande y festiva. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
-    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    kid: { label: 'Peque', descEs: 'Cada vez más grande y festiva. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
   dona: {
-    egg: { label: 'Bolita', descEs: 'Nace como una bolita de dona. ¡Completa una actividad para transformarla en Dona!' },
+    egg: { label: 'Bolita', descEs: 'Nace como una bolita de dona. ¡Reúne 150 XP para transformarla en Dona!' },
     baby: { label: 'Rosquilla', descEs: '¡Ya tiene su forma de donita! Sigue practicando para hacerla crecer.' },
-    kid: { label: 'Peque', descEs: 'Dulce y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
-    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    kid: { label: 'Peque', descEs: 'Dulce y cada vez más grande. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
   tinto: {
-    egg: { label: 'Grano', descEs: 'Nace como un grano de café. ¡Completa tu primera actividad para que se transforme en Tinto!' },
+    egg: { label: 'Grano', descEs: 'Nace como un grano de café. ¡Reúne 150 XP para transformarlo en Tinto!' },
     baby: { label: 'Pocillito', descEs: '¡Ya es un tinto pequeñito! Sigue practicando para que tome cuerpo.' },
-    kid: { label: 'Pocillo', descEs: 'Cada vez más aromático y grande. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarlo.' },
-    adult: { label: 'Barista', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    kid: { label: 'Pocillo', descEs: 'Cada vez más aromático y grande. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Barista', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
   galleta: {
-    egg: { label: 'Chispita', descEs: 'Nace como una chispita dulce. ¡Completa una actividad para transformarla en Galleta!' },
+    egg: { label: 'Chispita', descEs: 'Nace como una chispita dulce. ¡Reúne 150 XP para transformarla en Galleta!' },
     baby: { label: 'Migaja', descEs: '¡Ya es una galletica! Sigue practicando para hacerla crecer.' },
-    kid: { label: 'Peque', descEs: 'Crujiente y cada vez más grande. ¡Falta poco para desbloquear accesorios!' },
-    teen: { label: 'Joven', descEs: '¡Ya es joven! Desbloqueaste todos los accesorios para personalizarla.' },
-    adult: { label: 'Maestra', descEs: 'Forma maestra con destellos dorados. ¡Eres imparable!' },
+    kid: { label: 'Peque', descEs: 'Crujiente y cada vez más grande. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
+    adult: { label: 'Maestra', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
 };
 
@@ -945,19 +976,28 @@ export function clampStat(n: number): number {
   return Math.max(MIN_STAT, Math.min(100, Math.round(n)));
 }
 
-/** Bajada suave por horas transcurridas (no baja de MIN_STAT). */
+/** Bajada suave por horas transcurridas (no baja de MIN_STAT; si duerme recarga energía). */
 export function applyDecay(stats: PetStats, now = Date.now()): PetStats {
   const hours = Math.max(0, (now - stats.lastUpdated) / 3_600_000);
-  if (hours < 0.02) return stats;
+  const baseClean = typeof stats.cleanliness === 'number' ? stats.cleanliness : 92;
+  const sleeping = Boolean(stats.sleeping);
+  if (hours < 0.02) {
+    return { ...stats, cleanliness: baseClean, sleeping };
+  }
   return {
-    fullness: clampStat(stats.fullness - hours * 3),
-    energy: clampStat(stats.energy - hours * 1.5),
-    happiness: clampStat(stats.happiness - hours * 2),
+    fullness: clampStat(stats.fullness - hours * (sleeping ? 1.2 : 2.6)),
+    energy: sleeping
+      ? clampStat(stats.energy + hours * 14)
+      : clampStat(stats.energy - hours * 1.4),
+    happiness: clampStat(stats.happiness - hours * (sleeping ? 0.6 : 1.8)),
+    cleanliness: clampStat(baseClean - hours * (sleeping ? 0.6 : 1.8)),
+    sleeping,
     lastUpdated: now,
   };
 }
 
 export function getMood(stats: PetStats): PetMood {
+  if (stats.sleeping) return 'sleepy';
   if (stats.fullness < 25) return 'hungry';
   if (stats.energy < 32) return 'sleepy';
   if (stats.happiness < 30) return 'sad';

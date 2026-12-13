@@ -5,6 +5,7 @@ import { PASTEL } from '../theme/colors';
 import { BakiBuddy, type BakiState } from './BakiBuddy';
 
 export type BakiReactionKind = 'perfect' | 'passed' | 'combo' | 'mistake' | 'retry';
+export type RiveCareKind = 'feed' | 'clean' | 'pet' | 'sleep';
 
 const RIVE_SRC: Record<BakiReactionKind, string> = {
   perfect: '/rive/baki-perfect.riv',
@@ -12,6 +13,13 @@ const RIVE_SRC: Record<BakiReactionKind, string> = {
   combo: '/rive/baki-combo.riv',
   mistake: '/rive/baki-mistake.riv',
   retry: '/rive/baki-mistake.riv',
+};
+
+const RIVE_CARE_SRC: Record<RiveCareKind, string> = {
+  feed: '/rive/baki-feed.riv',
+  clean: '/rive/baki-clean.riv',
+  pet: '/rive/baki-pet.riv',
+  sleep: '/rive/baki-sleep.riv',
 };
 
 const FALLBACK_HALO: Record<BakiReactionKind, { bg: string; ring: string }> = {
@@ -324,6 +332,87 @@ export function BakiReactionStage({
           showVoiceDots={false}
         />
       </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Overlay Rive 60fps transparente para cuidados estilo Pou en el cuarto de Baki:
+ * alimentar (miguitas + estrellas), limpiar (burbujas de jabón), acariciar (corazones) y dormir (luna + Zzz).
+ */
+export function RiveCareOverlay({
+  kind,
+  size = 228,
+}: {
+  kind: RiveCareKind | null;
+  size?: number;
+}) {
+  const hostRef = useRef<View | null>(null);
+
+  useEffect(() => {
+    if (!kind || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    let alive = true;
+    let riveInstance: { cleanup?: () => void } | null = null;
+    let canvasEl: HTMLCanvasElement | null = null;
+
+    const mount = async () => {
+      try {
+        const host = hostRef.current as unknown as HTMLElement | null;
+        if (!host || typeof host.appendChild !== 'function') return;
+
+        const mod = await import('@rive-app/canvas');
+        if (!alive) return;
+
+        if (!wasmConfigured && mod.RuntimeLoader?.setWasmUrl) {
+          mod.RuntimeLoader.setWasmUrl('/rive/rive.wasm');
+          wasmConfigured = true;
+        }
+
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        canvasEl = document.createElement('canvas');
+        canvasEl.width = Math.round(size * dpr);
+        canvasEl.height = Math.round(size * dpr);
+        canvasEl.style.width = `${size}px`;
+        canvasEl.style.height = `${size}px`;
+        canvasEl.style.display = 'block';
+        canvasEl.style.pointerEvents = 'none';
+        host.innerHTML = '';
+        host.appendChild(canvasEl);
+
+        riveInstance = new mod.Rive({
+          src: RIVE_CARE_SRC[kind],
+          canvas: canvasEl,
+          stateMachines: 'SM',
+          autoplay: true,
+        });
+      } catch {
+        // Silencioso en entornos sin WebAssembly
+      }
+    };
+
+    void mount();
+
+    return () => {
+      alive = false;
+      try {
+        riveInstance?.cleanup?.();
+      } catch {
+        // ignore cleanup errors
+      }
+      if (canvasEl && canvasEl.parentNode) {
+        canvasEl.parentNode.removeChild(canvasEl);
+      }
+    };
+  }, [kind, size]);
+
+  if (!kind || Platform.OS !== 'web') return null;
+
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.backdropWrap, { width: size, height: size }]}
+    >
+      <View ref={hostRef} style={[StyleSheet.absoluteFill, styles.canvasHost]} />
     </View>
   );
 }
