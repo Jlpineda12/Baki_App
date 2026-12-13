@@ -595,7 +595,7 @@ export async function getDuelLeaderboard(levelFilter?: string): Promise<DuelLead
 
   const [completed, standings] = await Promise.all([
     listAllCompletedDuels(),
-    listLeagueStandings().catch(() => ({ bands: { 'A1-A2': [], 'B1-B2': [], 'C1-C2': [] } })),
+    listLeagueStandings('current').catch(() => ({ bands: { 'A1-A2': [], 'B1-B2': [], 'C1-C2': [] } })),
   ]);
 
   type Acc = {
