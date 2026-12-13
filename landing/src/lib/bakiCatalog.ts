@@ -1,4 +1,4 @@
-export const APP_URL = 'https://baki-s1a4.onrender.com';
+export const APP_URL = 'https://app.playbaki.com';
 
 export interface BakiPiece {
   d: string;

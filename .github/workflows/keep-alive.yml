@@ -21,7 +21,7 @@ jobs:
       - name: Ping Baki /api/health
         run: |
           set -euo pipefail
-          URL="https://baki-s1a4.onrender.com/api/health"
+          URL="https://app.playbaki.com/api/health"
           echo "Pinging ${URL} at $(date -u '+%Y-%m-%dT%H:%M:%SZ')..."
           RESPONSE=$(curl -sS -w "\n%{http_code}" \
             --connect-timeout 15 \
