@@ -116,6 +116,9 @@ export function LeagueScreen({ embedded = false }: { embedded?: boolean } = {}) 
         streak: progress.streak,
         bakiShape: (pet.bakiShape as BakiShapeId) ?? 'chocoramo',
         bodyColor: pet.bodyColor,
+        accessory: pet.accessory,
+        eyeStyle: pet.eyeStyle,
+        eyeColor: pet.eyeColor,
       });
     }
     const sortFn = (a: LiveLeagueEntry, b: LiveLeagueEntry) =>
@@ -124,7 +127,20 @@ export function LeagueScreen({ embedded = false }: { embedded?: boolean } = {}) 
     out['B1-B2'].sort(sortFn);
     out['C1-C2'].sort(sortFn);
     return out;
-  }, [bands, currentAccount, myBand, myLocalWeekXp, progress.level, progress.xp, progress.streak, pet.bakiShape, pet.bodyColor]);
+  }, [
+    bands,
+    currentAccount,
+    myBand,
+    myLocalWeekXp,
+    progress.level,
+    progress.xp,
+    progress.streak,
+    pet.bakiShape,
+    pet.bodyColor,
+    pet.accessory,
+    pet.eyeStyle,
+    pet.eyeColor,
+  ]);
 
   const activeMeta = BAND_META[selectedBand];
   const entries = mergedBands[selectedBand];
@@ -309,7 +325,7 @@ export function LeagueScreen({ embedded = false }: { embedded?: boolean } = {}) 
                     accessory={e.accessory as any}
                     eyeStyle={e.eyeStyle as any}
                     eyeColor={e.eyeColor}
-                    size={32}
+                    size={40}
                   />
                 </View>
 
@@ -407,9 +423,9 @@ const styles = StyleSheet.create({
   posBox: { width: 26, alignItems: 'center', justifyContent: 'center' },
   pos: { fontFamily: FONTS.extraBold, fontSize: 14, fontWeight: '800', color: THEME.ink3 },
   avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
+    width: 44,
+    height: 44,
+    borderRadius: 15,
     backgroundColor: '#F5F4F8',
     alignItems: 'center',
     justifyContent: 'center',

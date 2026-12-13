@@ -71,6 +71,8 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
   const [view, setView] = useState<'lobby' | 'waiting' | 'countdown' | 'play' | 'result'>('lobby');
   const [countdown, setCountdown] = useState(3);
   const [lobbyTab, setLobbyTab] = useState<'peers' | 'duels' | 'ranking'>('peers');
+  const [previewVs, setPreviewVs] = useState(false);
+  const [previewCount, setPreviewCount] = useState(3);
   const [rankScope, setRankScope] = useState<'level' | 'all'>('level');
   const [ranking, setRanking] = useState<DuelLeaderboardEntryDTO[]>([]);
   const [rankingLoading, setRankingLoading] = useState(false);
@@ -252,6 +254,13 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
     }, 850);
     return () => clearTimeout(t);
   }, [view, countdown]);
+
+  useEffect(() => {
+    if (!previewVs) return;
+    if (previewCount <= 0) return;
+    const t = setTimeout(() => setPreviewCount((c) => c - 1), 850);
+    return () => clearTimeout(t);
+  }, [previewVs, previewCount]);
 
   // En pantalla de resultado: sincroniza automáticamente cada 2.5 s hasta que ambos terminen
   useEffect(() => {
@@ -1083,15 +1092,86 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                 <FlatIcon name="star" size={13} color="#FFCA3A" />
                 <Text style={styles.heroStatText}>{totalWins} {totalWins === 1 ? 'victoria' : 'victorias'}</Text>
               </View>
-              <View style={styles.heroStatPill}>
-                <FlatIcon name="bolt" size={13} color="#FFFFFF" />
-                <Text style={styles.heroStatText}>{completedDuels.length} jugados</Text>
-              </View>
+              <PressableScale
+                onPress={() => {
+                  haptic('select');
+                  setPreviewCount(3);
+                  setPreviewVs((v) => !v);
+                }}
+                scaleTo={0.95}
+                style={[styles.heroStatPill, { backgroundColor: '#FFFFFF' }]}
+              >
+                <FlatIcon name="eye" size={13} color="#6D4AFF" />
+                <Text style={[styles.heroStatText, { color: '#6D4AFF' }]}>
+                  {previewVs ? 'Ocultar VS' : 'Ver intro VS'}
+                </Text>
+              </PressableScale>
             </View>
           </View>
           <BakiBuddy config={pet} stage={petStage.stage} mood="celebrate" size={78} showVoiceDots={false} />
         </View>
       </Reveal>
+
+      {previewVs ? (
+        <Reveal key={`vs-prev-${previewCount === 3 ? 'start' : 'run'}`} index={0}>
+          <View style={{ gap: 8 }}>
+            <DuelVsIntro
+              me={{
+                name: currentAccount?.playerName ?? 'Tú',
+                handle: currentAccount?.handle,
+                level: progress.level,
+                bakiShape: pet.bakiShape,
+                bodyColor: pet.bodyColor,
+                accessory: pet.accessory,
+                eyeStyle: pet.eyeStyle,
+                eyeColor: pet.eyeColor,
+              }}
+              myPet={pet}
+              myStage={petStage.stage}
+              opponent={
+                peers[0]
+                  ? {
+                      name: peers[0].playerName,
+                      handle: peers[0].handle,
+                      level: peers[0].level,
+                      bakiShape: peers[0].bakiShape,
+                      bodyColor: peers[0].bodyColor,
+                      accessory: peers[0].accessory,
+                      eyeStyle: peers[0].eyeStyle,
+                      eyeColor: peers[0].eyeColor,
+                    }
+                  : {
+                      name: 'Rival Baki',
+                      level: progress.level,
+                      bakiShape: 'tamalito',
+                      bodyColor: '#12172E',
+                      accessory: 'scouter',
+                      eyeStyle: 'visor',
+                      eyeColor: '#00F0FF',
+                    }
+              }
+              level={progress.level}
+              countdown={previewCount}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+              <Button
+                label="Repetir animación"
+                icon="bolt"
+                small
+                variant="secondary"
+                onPress={() => setPreviewCount(3)}
+              />
+              <Button
+                label="Cerrar"
+                icon="close"
+                small
+                variant="secondary"
+                onPress={() => setPreviewVs(false)}
+              />
+            </View>
+          </View>
+        </Reveal>
+      ) : null}
 
       {!hasCloudAuth ? (
         <Card tone="amber" style={{ gap: 8 }}>
@@ -1379,12 +1459,12 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                       </View>
                       <View style={styles.peerAvatar}>
                         <BakiMiniShape
-                          shapeId={(entry.bakiShape as BakiShapeId) ?? 'chocoramo'}
-                          color={entry.bodyColor ?? '#6D4AFF'}
-                          accessory={entry.accessory as any}
-                          eyeStyle={entry.eyeStyle as any}
-                          eyeColor={entry.eyeColor}
-                          size={34}
+                          shapeId={isMe ? (pet.bakiShape ?? 'chocoramo') : ((entry.bakiShape as BakiShapeId) ?? 'chocoramo')}
+                          color={isMe ? pet.bodyColor : (entry.bodyColor ?? '#6D4AFF')}
+                          accessory={(isMe ? pet.accessory : entry.accessory) as any}
+                          eyeStyle={(isMe ? pet.eyeStyle : entry.eyeStyle) as any}
+                          eyeColor={isMe ? pet.eyeColor : entry.eyeColor}
+                          size={40}
                         />
                       </View>
                       <View style={{ flex: 1, gap: 2 }}>
