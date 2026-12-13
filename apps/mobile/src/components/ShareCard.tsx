@@ -51,8 +51,8 @@ function CardBody({ data }: { data: ShareKind }) {
   return (
     <LinearGradient colors={theme.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
       <View style={styles.cardTop}>
-        <BrandMark size={24} variant="light" />
-        <Text style={styles.brand}>LingoPulse</Text>
+        <BrandMark size={26} variant="light" />
+        <Text style={styles.brand}>Baki</Text>
       </View>
       <View style={styles.hero}>
         <Glyph name={`species-${pet.species}`} size={110} />
