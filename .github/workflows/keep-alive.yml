@@ -2,9 +2,9 @@ name: Baki Keep-Alive
 
 on:
   schedule:
-    # Cada 8 minutos (0, 8, 16, 24, 32, 40, 48, 56): deja ~7 min de margen
-    # frente al posible retraso de cola de GitHub Actions antes del límite de 15 min de Render.
-    - cron: '*/8 * * * *'
+    # Horario de estudiante: 7:00 AM a 8:00 PM hora Colombia (UTC-5) = 12:00 a 00:56 UTC.
+    # Cada 8 minutos para absorber retrasos de cola de GitHub Actions antes del límite de 15 min de Render.
+    - cron: '*/8 12-23,0 * * *'
   workflow_dispatch:
 
 permissions: {}
