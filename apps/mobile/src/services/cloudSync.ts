@@ -52,6 +52,16 @@ async function postCloud<T>(path: string, body: Record<string, unknown>): Promis
   }
 }
 
+export function cloudCheckAvailability(
+  handle: string,
+  playerName: string
+): Promise<CloudSyncResponse<{ available: boolean; code?: string; error?: string }>> {
+  return postCloud<{ available: boolean; code?: string; error?: string }>('/api/accounts/check', {
+    handle,
+    playerName,
+  });
+}
+
 export function cloudRegister(payload: {
   handle: string;
   playerName: string;

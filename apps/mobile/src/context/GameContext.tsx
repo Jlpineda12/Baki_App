@@ -348,7 +348,7 @@ interface GameContextValue {
   markDoneToday: (key: string) => void;
   countDoneToday: (prefix: string) => number;
   completeOnboarding: (config: Partial<PetConfig>, level: PracticeLevel) => void;
-  registerAccount: (input: RegisterAccountInput) => { ok: boolean; error?: string; account?: PlayerAccount };
+  registerAccount: (input: RegisterAccountInput) => Promise<{ ok: boolean; error?: string; account?: PlayerAccount }>;
   loginWithAccount: (accountId: string, pin?: string) => { ok: boolean; error?: string };
   loginWithCredentials: (handleOrName: string, pin?: string) => { ok: boolean; error?: string };
   loginWithCloud: (handleOrName: string, pin?: string) => Promise<{ ok: boolean; error?: string }>;
@@ -736,7 +736,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, [ready, activeAccountId, applyCloudBundle]);
 
-  // Guardado automático en la nube (debounce 2.5 s) para que celular y computador siempre estén al día
+  // Guardado automático en la nube (debounce 1.2 s) para que personalizaciones, ligas y duelos se vean al instante
   useEffect(() => {
     if (!ready || !activeAccountId) return;
     if (skipNextCloudSyncRef.current) {
@@ -757,7 +757,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         pet: petRef.current as unknown as Record<string, unknown>,
         stats: statsRef.current as unknown as Record<string, unknown>,
       });
-    }, 2500);
+    }, 1200);
     return () => clearTimeout(timer);
   }, [progress, pet, stats, ready, activeAccountId]);
 
@@ -818,7 +818,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const registerAccount: GameContextValue['registerAccount'] = useCallback(
-    (input) => {
+    async (input) => {
       const cleanName = input.playerName.trim();
       const rawHandle = input.handle.trim() || cleanName.toLowerCase().replace(/\s+/g, '');
       const cleanHandle = rawHandle.startsWith('@') || rawHandle.includes('@') ? rawHandle : `@${rawHandle}`;
@@ -835,7 +835,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const duplicate = accounts.find(
         (a) =>
           a.handle.toLowerCase() === cleanHandle.toLowerCase() ||
-          a.playerName.toLowerCase() === cleanName.toLowerCase()
+          a.playerName.trim().toLowerCase() === cleanName.toLowerCase()
       );
       if (duplicate) {
         return {
@@ -886,6 +886,23 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         },
       };
 
+      // Validación obligatoria en la nube para impedir nombres/@usuarios repetidos globalmente
+      const cloudRes = await cloudRegister({
+        handle: account.handle,
+        playerName: account.playerName,
+        pin: cleanPin,
+        account: account as unknown as Record<string, unknown>,
+        progress: newProgress as unknown as Record<string, unknown>,
+        pet: newPet as unknown as Record<string, unknown>,
+        stats: newStats as unknown as Record<string, unknown>,
+      });
+      if (!cloudRes.ok && !cloudRes.offline) {
+        return {
+          ok: false,
+          error: cloudRes.error || 'Ese nombre de usuario ya está en uso. Elige otro nombre.',
+        };
+      }
+
       const nextAccounts = [account, ...accounts];
       setAccounts(nextAccounts);
       setActiveAccountId(id);
@@ -901,19 +918,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       saveJson('accounts_v1', { list: nextAccounts });
       saveJson('active_account_v1', { id });
 
-      void cloudRegister({
-        handle: account.handle,
-        playerName: account.playerName,
-        pin: cleanPin,
-        account: account as unknown as Record<string, unknown>,
-        progress: newProgress as unknown as Record<string, unknown>,
-        pet: newPet as unknown as Record<string, unknown>,
-        stats: newStats as unknown as Record<string, unknown>,
-      });
-
       return { ok: true, account };
     },
-    [accounts]
+    [accounts, resetToTabs]
   );
 
   const loginWithAccount: GameContextValue['loginWithAccount'] = useCallback(

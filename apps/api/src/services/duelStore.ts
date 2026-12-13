@@ -7,6 +7,7 @@ import {
   findPublicPlayer,
   listLeagueStandings,
   listPeersByLevel,
+  listPublicPlayersByHandles,
   normalizeHandle,
   supabaseHeaders,
   verifyAccountCredentials,
@@ -253,6 +254,36 @@ function sanitizeRounds(raw: unknown): DuelRoundScore[] | null {
   return out;
 }
 
+/**
+ * Hidrata `challenger_json` y `opponent_json` con la personalización más reciente en vivo
+ * desde `baki_accounts` (forma, skin, accesorio, ojos, color de ojos) para que todos los
+ * jugadores vean siempre el Baki actualizado de sus compañeros en duelos, invitaciones y resultados.
+ */
+async function hydrateDuelsWithLiveProfiles(duels: DuelRecord[]): Promise<DuelRecord[]> {
+  if (duels.length === 0) return duels;
+  const handles: string[] = [];
+  for (const d of duels) {
+    if (d.challenger_handle) handles.push(d.challenger_handle);
+    if (d.opponent_handle) handles.push(d.opponent_handle);
+  }
+  const liveMap = await listPublicPlayersByHandles(handles).catch(() => new Map<string, PublicPlayerCard>());
+  if (liveMap.size === 0) return duels;
+  return duels.map((d) => {
+    const liveCh = liveMap.get(normalizeHandle(d.challenger_handle).toLowerCase());
+    const liveOp = d.opponent_handle ? liveMap.get(normalizeHandle(d.opponent_handle).toLowerCase()) : undefined;
+    return {
+      ...d,
+      challenger_json: liveCh ?? d.challenger_json,
+      opponent_json: liveOp ?? d.opponent_json,
+    };
+  });
+}
+
+async function hydrateSingleDuel(duel: DuelRecord): Promise<DuelRecord> {
+  const [hydrated] = await hydrateDuelsWithLiveProfiles([duel]);
+  return hydrated ?? duel;
+}
+
 export async function getDuelLobby(input: {
   handle?: unknown;
   pin?: unknown;
@@ -261,10 +292,11 @@ export async function getDuelLobby(input: {
   if (!auth.ok) return auth;
   const me = auth.data;
   if (!isDuelUnlocked(me.level)) return DUEL_LOCKED_ERR;
-  const [peers, duels] = await Promise.all([
+  const [peers, rawDuels] = await Promise.all([
     listPeersByLevel(me.level, me.handle),
     listDuelsForPlayer(me.handle),
   ]);
+  const duels = await hydrateDuelsWithLiveProfiles(rawDuels);
   return { ok: true, data: { me, peers, duels, backend: cloudAccountBackend() } };
 }
 
@@ -404,7 +436,7 @@ export async function joinDuelByCode(input: {
     updated_at: new Date().toISOString(),
   };
   await saveDuel(updated);
-  return { ok: true, data: updated };
+  return { ok: true, data: await hydrateSingleDuel(updated) };
 }
 
 /** Devuelve invitaciones entrantes activas y duelos completados recientemente (para avisar el resultado en vivo). */
@@ -420,18 +452,22 @@ export async function getPendingDuelInvites(input: {
   const me = auth.data;
   if (!isDuelUnlocked(me.level)) return { ok: true, data: { invites: [], recentCompleted: [] } };
 
-  const all = await listDuelsForPlayer(me.handle);
+  const rawAll = await listDuelsForPlayer(me.handle);
   const cutoffMs = Date.now() - 10 * 60 * 1000;
   const myHandleLower = me.handle.toLowerCase();
-  const invites = all.filter(
+  const rawInvites = rawAll.filter(
     (d) =>
       d.status === 'invited' &&
       d.opponent_handle?.toLowerCase() === myHandleLower &&
       Date.parse(d.created_at) >= cutoffMs
   );
-  const recentCompleted = all.filter(
+  const rawCompleted = rawAll.filter(
     (d) => d.status === 'completed' && Date.parse(d.updated_at) >= cutoffMs
   );
+  const [invites, recentCompleted] = await Promise.all([
+    hydrateDuelsWithLiveProfiles(rawInvites),
+    hydrateDuelsWithLiveProfiles(rawCompleted),
+  ]);
   return { ok: true, data: { invites, recentCompleted } };
 }
 
@@ -491,7 +527,7 @@ export async function respondToDuelInvite(input: {
       updated_at: new Date().toISOString(),
     };
     await saveDuel(updated);
-    return { ok: true, data: updated };
+    return { ok: true, data: await hydrateSingleDuel(updated) };
   }
 
   // decline / cancel (nunca cancela un duelo ya aceptado o donde alguien ya envió puntaje)
@@ -532,7 +568,7 @@ export async function getDuelStatus(input: {
   if (!isChallenger && !isOpponent) {
     return { ok: false, status: 403, code: 'not_participant', error: 'No eres parte de este duelo.' };
   }
-  return { ok: true, data: duel };
+  return { ok: true, data: await hydrateSingleDuel(duel) };
 }
 
 export const DUEL_WIN_POINTS = 30;
@@ -664,32 +700,39 @@ export async function getDuelLeaderboard(levelFilter?: string): Promise<DuelLead
     return created;
   };
 
-  // Incluimos cuentas reales B1+ existentes (con su personalización más reciente de baki_accounts).
-  const b1PlusAccounts = [...(standings.bands['B1-B2'] ?? []), ...(standings.bands['C1-C2'] ?? [])];
-  for (const acc of b1PlusAccounts) {
-    if (!DUEL_ALLOWED_LEVELS.has(acc.level.toUpperCase())) continue;
-    ensurePlayer(
-      {
-        handle: acc.handle,
-        playerName: acc.playerName,
-        level: acc.level,
-        xp: acc.totalXp,
-        bakiShape: acc.bakiShape,
-        bodyColor: acc.bodyColor,
-        accessory: acc.accessory,
-        eyeStyle: acc.eyeStyle,
-        eyeColor: acc.eyeColor,
-      },
-      acc.handle,
-      acc.level,
-      true
-    );
+  // Incluimos todas las cuentas reales de baki_accounts con su personalización más reciente en vivo.
+  const allAccounts = [
+    ...(standings.bands['A1-A2'] ?? []),
+    ...(standings.bands['B1-B2'] ?? []),
+    ...(standings.bands['C1-C2'] ?? []),
+  ];
+  const liveByHandle = new Map<string, PublicPlayerCard>();
+  for (const acc of allAccounts) {
+    const card: PublicPlayerCard = {
+      handle: acc.handle,
+      playerName: acc.playerName,
+      level: acc.level,
+      xp: acc.totalXp,
+      bakiShape: acc.bakiShape,
+      bodyColor: acc.bodyColor,
+      accessory: acc.accessory,
+      eyeStyle: acc.eyeStyle,
+      eyeColor: acc.eyeColor,
+    };
+    liveByHandle.set(normalizeHandle(acc.handle).toLowerCase(), card);
+    if (DUEL_ALLOWED_LEVELS.has(acc.level.toUpperCase())) {
+      ensurePlayer(card, acc.handle, acc.level, true);
+    }
   }
 
-  // Sumamos cada duelo completado real (+30 victoria, +15 empate)
+  // Sumamos cada duelo completado real (+30 victoria, +15 empate), priorizando siempre la personalización viva
   for (const duel of completed) {
-    const ch = ensurePlayer(duel.challenger_json, duel.challenger_handle, duel.level);
-    const op = duel.opponent_handle ? ensurePlayer(duel.opponent_json, duel.opponent_handle, duel.level) : null;
+    const liveCh = liveByHandle.get(normalizeHandle(duel.challenger_handle).toLowerCase());
+    const liveOp = duel.opponent_handle ? liveByHandle.get(normalizeHandle(duel.opponent_handle).toLowerCase()) : undefined;
+    const ch = ensurePlayer(liveCh ?? duel.challenger_json, duel.challenger_handle, duel.level, Boolean(liveCh));
+    const op = duel.opponent_handle
+      ? ensurePlayer(liveOp ?? duel.opponent_json, duel.opponent_handle, duel.level, Boolean(liveOp))
+      : null;
     const winner = duel.winner_handle ? normalizeHandle(duel.winner_handle) : null;
 
     ch.played += 1;
@@ -813,8 +856,8 @@ export async function submitDuelResult(input: {
       winner_handle,
       updated_at: new Date().toISOString(),
     });
-    return { ok: true, data: completed ?? { ...patched, status: 'completed', winner_handle } };
+    return { ok: true, data: await hydrateSingleDuel(completed ?? { ...patched, status: 'completed', winner_handle }) };
   }
 
-  return { ok: true, data: patched };
+  return { ok: true, data: await hydrateSingleDuel(patched) };
 }

@@ -9,6 +9,7 @@ import { BakiBuddy, BakiMiniShape } from '../components/BakiBuddy';
 import { BakiWordmarkSvg } from '../components/BrandMark';
 import { haptic, PressableScale } from '../components/motion';
 import { DEFAULT_PET, type PetConfig } from '../game/pet';
+import { cloudCheckAvailability } from '../services/cloudSync';
 import { sayEnglish, speakNeural } from '../services/neuralTts';
 import { FONTS, PASTEL, RADIUS, THEME } from '../theme/colors';
 import { LoginStep } from './auth/LoginStep';
@@ -94,21 +95,56 @@ export function AuthScreen() {
   const [pin, setPin] = useState('');
   const [level, setLevel] = useState<PracticeLevel>('A1');
   const [registerError, setRegisterError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [checkingProfile, setCheckingProfile] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const pet: PetConfig = { ...draft, name: petName.trim() || 'Baki', customNamed: Boolean(petName.trim()) };
 
-  const finish = (lvl: PracticeLevel) => {
+  const deriveHandle = (name: string) => `@${name.toLowerCase().replace(/[^a-z0-9_]/g, '') || 'estudiante'}`;
+
+  const handleProfileNext = async () => {
+    const cleanName = playerName.trim();
+    const cleanHandle = deriveHandle(cleanName);
+    setProfileError(null);
+    const localDup = accounts.find(
+      (a) =>
+        a.handle.toLowerCase() === cleanHandle.toLowerCase() ||
+        a.playerName.trim().toLowerCase() === cleanName.toLowerCase()
+    );
+    if (localDup) {
+      setProfileError(`Ya existe "${localDup.playerName}" (${localDup.handle}). Elige otro nombre o inicia sesión.`);
+      haptic('error');
+      return;
+    }
+    setCheckingProfile(true);
+    const check = await cloudCheckAvailability(cleanHandle, cleanName);
+    setCheckingProfile(false);
+    if (check.ok && !check.data.available) {
+      setProfileError(check.data.error || `El usuario ${cleanHandle} ya está en uso. Elige otro nombre.`);
+      haptic('error');
+      return;
+    }
+    haptic('select');
+    setView('level');
+  };
+
+  const finish = async (lvl: PracticeLevel) => {
+    if (submitting) return;
     setRegisterError(null);
+    setSubmitting(true);
     const name = playerName.trim() || (accounts.length ? `Estudiante ${accounts.length + 1}` : 'Estudiante');
-    const res = registerAccount({
+    const res = await registerAccount({
       playerName: name,
-      handle: `@${name.toLowerCase().replace(/[^a-z0-9_]/g, '') || 'estudiante'}`,
+      handle: deriveHandle(name),
       pin: pin.trim(),
       level: lvl,
       pet,
     });
+    setSubmitting(false);
     if (!res.ok) {
       setRegisterError(res.error ?? 'No se pudo crear tu perfil.');
+      haptic('error');
       return;
     }
     haptic('success');
@@ -125,17 +161,19 @@ export function AuthScreen() {
         petName={petName}
         onChangePetName={setPetName}
         playerName={playerName}
-        onChangePlayerName={setPlayerName}
+        onChangePlayerName={(n) => {
+          setPlayerName(n);
+          if (profileError) setProfileError(null);
+        }}
         pin={pin}
         onChangePin={setPin}
         onSpeak={(text, _pitch, rate) =>
           void speakNeural(text, locale, { style: 'cheerful', pitch: 1, rate, character: draft.bakiShape })
         }
         onBack={() => setView('landing')}
-        onNext={() => {
-          haptic('select');
-          setView('level');
-        }}
+        onNext={() => void handleProfileNext()}
+        profileError={profileError}
+        checkingProfile={checkingProfile}
       />
     );
   }
@@ -146,7 +184,7 @@ export function AuthScreen() {
         level={level}
         onChangeLevel={setLevel}
         onBack={() => setView('pet')}
-        onFinish={finish}
+        onFinish={(lvl) => void finish(lvl)}
         error={registerError}
         speak={(text) => sayEnglish(text, locale)}
       />

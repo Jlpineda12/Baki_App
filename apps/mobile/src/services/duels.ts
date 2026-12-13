@@ -44,6 +44,7 @@ async function postDuel<T>(path: string, body: Record<string, unknown>): Promise
   try {
     const res = await fetch(`${getApiBaseUrl()}${path}`, {
       method: 'POST',
+      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         ...apiHeaders(),
@@ -134,6 +135,7 @@ export async function fetchDuelLeaderboard(level: string = 'ALL'): Promise<DuelA
       `${getApiBaseUrl()}/api/duels/leaderboard?level=${encodeURIComponent(level)}`,
       {
         method: 'GET',
+        cache: 'no-store',
         headers: {
           Accept: 'application/json',
           ...apiHeaders(),

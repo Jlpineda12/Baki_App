@@ -71,6 +71,8 @@ export function PetQuickPicker({
   onSpeak,
   onBack,
   onNext,
+  profileError,
+  checkingProfile,
 }: {
   draft: PetConfig;
   onChangeDraft: (next: PetConfig) => void;
@@ -83,6 +85,8 @@ export function PetQuickPicker({
   onSpeak: (text: string, pitch: number, rate: number) => void;
   onBack: () => void;
   onNext: () => void;
+  profileError?: string | null;
+  checkingProfile?: boolean;
 }) {
   const { height } = useWindowDimensions();
   const compact = height < 720;
@@ -99,7 +103,10 @@ export function PetQuickPicker({
   const cleanPin = pin.replace(/\D/g, '');
   const pinValid = cleanPin.length >= 4;
   const nameValid = playerName.trim().length >= 2;
-  const canContinue = step !== 'profile' || (pinValid && nameValid);
+  const derivedHandle = playerName.trim()
+    ? `@${playerName.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') || 'estudiante'}`
+    : '';
+  const canContinue = (step !== 'profile' || (pinValid && nameValid)) && !checkingProfile;
 
   const triggerCelebration = () => {
     setPreviewState('celebrate');
@@ -349,6 +356,9 @@ export function PetQuickPicker({
                   style={local.input}
                   autoCapitalize="words"
                 />
+                {derivedHandle ? (
+                  <Text style={local.pinHint}>Tu @usuario único será {derivedHandle}</Text>
+                ) : null}
               </View>
 
               <View style={{ gap: 6 }}>
@@ -382,6 +392,11 @@ export function PetQuickPicker({
                     : 'Mínimo 4 números para poder iniciar sesión luego.'}
                 </Text>
               </View>
+              {profileError ? (
+                <Text style={{ fontFamily: FONTS.bold, fontSize: 13, fontWeight: '700', color: THEME.red }}>
+                  {profileError}
+                </Text>
+              ) : null}
             </View>
           ) : null}
         </Reveal>
@@ -397,7 +412,13 @@ export function PetQuickPicker({
           style={[local.cta, !canContinue && local.ctaDisabled]}
         >
           <Text style={local.ctaText}>
-            {step === 'profile' ? `Elegir mi nivel` : step === 'name' ? `Continuar con ${shownName}` : 'Continuar'}
+            {step === 'profile'
+              ? checkingProfile
+                ? 'Verificando nombre…'
+                : 'Elegir mi nivel'
+              : step === 'name'
+                ? `Continuar con ${shownName}`
+                : 'Continuar'}
           </Text>
           <FlatIcon name="arrow-right" size={18} color="#FFFFFF" />
         </PressableScale>

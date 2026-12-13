@@ -40,6 +40,7 @@ export async function fetchLeagueStandings(
   try {
     const res = await fetch(`${getApiBaseUrl()}/api/league/standings?week=${encodeURIComponent(weekKey)}`, {
       method: 'GET',
+      cache: 'no-store',
       headers: {
         Accept: 'application/json',
         ...apiHeaders(),

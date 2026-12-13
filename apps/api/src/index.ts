@@ -54,6 +54,7 @@ import { phraseArenaTurnWithAi } from './services/arenaAgent.js';
 import { attachSpeechStream, speechStreamEnabled } from './speechStream.js';
 import { findMission, parseHistory, roleplayTurn } from './services/roleplay.js';
 import {
+  checkAccountAvailability,
   cloudAccountBackend,
   listLeagueStandings,
   loginCloudAccount,
@@ -356,6 +357,23 @@ const server = createServer(async (req, res) => {
     }
 
     // 1C. Sincronización de cuentas entre dispositivos (celular <-> computador)
+    if (req.method === 'POST' && url.pathname === '/api/accounts/check') {
+      if (!accountLimiter.allow(`acc:${clientIp(req)}`)) {
+        res.setHeader('Retry-After', '60');
+        sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Espera un minuto.' });
+        return;
+      }
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      const out = await checkAccountAvailability(body);
+      if (!out.ok) {
+        sendJson(res, out.status, { ok: false, code: out.code, error: out.error });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      sendJson(res, 200, out);
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/accounts/register') {
       if (!accountLimiter.allow(`acc:${clientIp(req)}`)) {
         res.setHeader('Retry-After', '60');
@@ -505,6 +523,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/duels/leaderboard') {
       const level = (url.searchParams.get('level') ?? 'ALL').trim();
       const data = await getDuelLeaderboard(level);
+      res.setHeader('Cache-Control', 'no-store');
       sendJson(res, 200, { ok: true, ...data });
       return;
     }
@@ -513,6 +532,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/league/standings') {
       const week = (url.searchParams.get('week') ?? '').trim();
       const data = await listLeagueStandings(week);
+      res.setHeader('Cache-Control', 'no-store');
       sendJson(res, 200, { ok: true, ...data });
       return;
     }

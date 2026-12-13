@@ -4,7 +4,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  checkAccountAvailability,
   listLeagueStandings,
+  listPublicPlayersByHandles,
   loginCloudAccount,
   normalizeHandle,
   registerCloudAccount,
@@ -39,6 +41,46 @@ test('cloud account register, login across devices, PIN protection, and sync', a
       assert.equal(reg.data.progress.xp, 40);
     }
 
+    // Duplicate handle is rejected EVEN WITH THE SAME PIN (usernames are strictly unique)
+    const dupSamePin = await registerCloudAccount({
+      handle: '@sofia',
+      playerName: 'Otra Sofia',
+      pin: '4829',
+      account: { id: 'player-dup', playerName: 'Otra Sofia', handle: '@sofia' },
+      progress: { xp: 0 },
+      pet: { name: 'Dup' },
+      stats: {},
+    });
+    assert.equal(dupSamePin.ok, false);
+    if (!dupSamePin.ok) {
+      assert.equal(dupSamePin.status, 409);
+      assert.equal(dupSamePin.code, 'handle_taken');
+    }
+
+    // Duplicate display playerName (case-insensitive) is rejected even with a different handle
+    const dupName = await registerCloudAccount({
+      handle: '@sofi2',
+      playerName: 'sofía',
+      pin: '9999',
+      account: { id: 'player-dup2', playerName: 'sofía', handle: '@sofi2' },
+      progress: { xp: 0 },
+      pet: { name: 'Dup2' },
+      stats: {},
+    });
+    assert.equal(dupName.ok, false);
+    if (!dupName.ok) {
+      assert.equal(dupName.status, 409);
+      assert.equal(dupName.code, 'name_taken');
+    }
+
+    // Availability check endpoint helper
+    const takenCheck = await checkAccountAvailability({ handle: '@sofia', playerName: 'Sofia' });
+    assert.equal(takenCheck.ok, true);
+    if (takenCheck.ok) assert.equal(takenCheck.available, false);
+    const freeCheck = await checkAccountAvailability({ handle: '@mateo', playerName: 'Mateo' });
+    assert.equal(freeCheck.ok, true);
+    if (freeCheck.ok) assert.equal(freeCheck.available, true);
+
     // Wrong PIN cannot overwrite or register duplicate handle
     const dupWrongPin = await registerCloudAccount({
       handle: '@sofia',
@@ -65,17 +107,34 @@ test('cloud account register, login across devices, PIN protection, and sync', a
       assert.equal(goodLogin.data.pet.name, 'Arepita');
     }
 
-    // Sync new progress from phone
+    // Sync new progress + full pet customization from phone
     const synced = await syncCloudAccount({
       handle: '@sofia',
       playerName: 'Sofía',
       pin: '4829',
       account: { id: 'player-1', playerName: 'Sofía', handle: '@sofia' },
       progress: { xp: 185, coins: 120, level: 'B1', onboarded: true },
-      pet: { name: 'Arepita', species: 'arepa', bodyColor: '#FFBA49' },
+      pet: {
+        name: 'Arepita',
+        species: 'arepa',
+        bakiShape: 'platano',
+        bodyColor: '#EAB308',
+        accessory: 'straw_hat',
+        eyeStyle: 'wink',
+        eyeColor: '#00F0FF',
+      },
       stats: { fullness: 100, energy: 92, happiness: 100, lastUpdated: 2000 },
     });
     assert.equal(synced.ok, true);
+
+    // Live public profile hydration returns latest pet customization for leagues & duels
+    const liveProfiles = await listPublicPlayersByHandles(['@sofia']);
+    const sofiaCard = liveProfiles.get('@sofia');
+    assert.equal(sofiaCard?.bakiShape, 'platano');
+    assert.equal(sofiaCard?.bodyColor, '#EAB308');
+    assert.equal(sofiaCard?.accessory, 'straw_hat');
+    assert.equal(sofiaCard?.eyeStyle, 'wink');
+    assert.equal(sofiaCard?.eyeColor, '#00F0FF');
 
     // Laptop pulls latest progress
     const laptopLogin = await loginCloudAccount({ identifier: '@sofia', pin: '4829' });

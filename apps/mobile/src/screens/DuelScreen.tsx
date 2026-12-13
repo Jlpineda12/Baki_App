@@ -846,8 +846,7 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
               <View style={styles.vsPlayerCol}>
                 {iWon ? <FlatIcon name="crown" size={22} color="#F2A318" /> : <View style={{ height: 22 }} />}
                 <BakiBuddy
-                  shapeId={(meCard?.bakiShape as BakiShapeId) ?? pet.bakiShape ?? 'chocoramo'}
-                  colorOverride={meCard?.bodyColor ?? pet.bodyColor}
+                  config={pet}
                   stage={petStage.stage}
                   mood={iWon || !completed ? 'celebrate' : 'happy'}
                   state={iWon ? 'celebrate' : 'idle'}

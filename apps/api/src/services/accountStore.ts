@@ -173,6 +173,95 @@ async function findRowByIdentifier(identifier: string): Promise<StoredCloudRow |
   return null;
 }
 
+async function findConflictRow(
+  handle: string,
+  playerName: string
+): Promise<{ row: StoredCloudRow; reason: 'handle_taken' | 'name_taken' } | null> {
+  const cleanHandle = normalizeHandle(handle);
+  const cleanName = playerName.trim();
+  const cleanNameLower = cleanName.toLowerCase();
+  const nameAsHandle = normalizeHandle(cleanName);
+
+  const sb = supabaseConfig();
+  if (sb) {
+    const clauses: string[] = [];
+    if (cleanHandle) clauses.push(`handle.eq.${encodeURIComponent(cleanHandle)}`);
+    if (nameAsHandle && nameAsHandle !== cleanHandle) {
+      clauses.push(`handle.eq.${encodeURIComponent(nameAsHandle)}`);
+    }
+    if (cleanName) clauses.push(`player_name.ilike.${encodeURIComponent(cleanName)}`);
+    if (clauses.length === 0) return null;
+    const query = `or=(${clauses.join(',')})&limit=5`;
+    const res = await fetch(`${sb.url}/rest/v1/baki_accounts?${query}`, {
+      headers: supabaseHeaders(sb.key, { Accept: 'application/json' }),
+    });
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      throw new Error(`Supabase conflict check failed (${res.status}): ${detail}`);
+    }
+    const rows = (await res.json()) as StoredCloudRow[];
+    for (const r of rows) {
+      if (r.handle.toLowerCase() === cleanHandle) return { row: r, reason: 'handle_taken' };
+    }
+    for (const r of rows) {
+      if (r.player_name.trim().toLowerCase() === cleanNameLower || r.handle.toLowerCase() === nameAsHandle) {
+        return { row: r, reason: 'name_taken' };
+      }
+    }
+    return null;
+  }
+
+  const map = await readLocalMap();
+  if (cleanHandle && map[cleanHandle]) {
+    return { row: map[cleanHandle]!, reason: 'handle_taken' };
+  }
+  for (const row of Object.values(map)) {
+    if (cleanHandle && row.handle.toLowerCase() === cleanHandle) {
+      return { row, reason: 'handle_taken' };
+    }
+    if (
+      cleanNameLower &&
+      (row.player_name.trim().toLowerCase() === cleanNameLower || (nameAsHandle && row.handle.toLowerCase() === nameAsHandle))
+    ) {
+      return { row, reason: 'name_taken' };
+    }
+  }
+  return null;
+}
+
+export async function checkAccountAvailability(input: {
+  handle?: unknown;
+  playerName?: unknown;
+}): Promise<
+  | { ok: true; available: true }
+  | { ok: true; available: false; code: 'handle_taken' | 'name_taken'; error: string }
+  | { ok: false; status: number; code: string; error: string }
+> {
+  const playerName = String(input.playerName ?? '').trim().slice(0, 60);
+  const handle = normalizeHandle(String(input.handle ?? playerName));
+  if (!playerName || !handle) {
+    return { ok: false, status: 400, code: 'invalid_handle', error: 'Escribe un nombre de usuario válido.' };
+  }
+  const conflict = await findConflictRow(handle, playerName);
+  if (!conflict) {
+    return { ok: true, available: true };
+  }
+  if (conflict.reason === 'handle_taken') {
+    return {
+      ok: true,
+      available: false,
+      code: 'handle_taken',
+      error: `El usuario ${handle} ya está en uso. Elige otro nombre o inicia sesión con tu PIN.`,
+    };
+  }
+  return {
+    ok: true,
+    available: false,
+    code: 'name_taken',
+    error: `El nombre "${playerName}" ya está registrado. Elige un nombre único o inicia sesión.`,
+  };
+}
+
 async function saveRow(row: StoredCloudRow): Promise<void> {
   const sb = supabaseConfig();
   if (sb) {
@@ -239,27 +328,22 @@ export async function registerCloudAccount(input: {
     return { ok: false, status: 413, code: 'payload_too_large', error: 'Datos de cuenta demasiado grandes.' };
   }
 
-  const existing = await findRowByIdentifier(handle);
-  if (existing) {
-    if (!verifyPin(pin, existing.pin_salt, existing.pin_hash)) {
+  const conflict = await findConflictRow(handle, playerName);
+  if (conflict) {
+    if (conflict.reason === 'handle_taken') {
       return {
         ok: false,
         status: 409,
         code: 'handle_taken',
-        error: `El usuario ${handle} ya existe. Inicia sesión con tu PIN o elige otro @usuario.`,
+        error: `El usuario ${handle} ya existe. Elige otro nombre de usuario o inicia sesión con tu PIN.`,
       };
     }
-    // Si ya existe con el mismo PIN, sincronizamos sin sobrescribir con un estado vacío.
-    const mergedRow: StoredCloudRow = {
-      ...existing,
-      account_json: stripPinFromAccount(input.account),
-      progress_json: input.progress,
-      pet_json: input.pet,
-      stats_json: input.stats,
-      updated_at: new Date().toISOString(),
+    return {
+      ok: false,
+      status: 409,
+      code: 'name_taken',
+      error: `El nombre "${playerName}" ya está en uso. Elige otro nombre de usuario o inicia sesión.`,
     };
-    await saveRow(mergedRow);
-    return { ok: true, data: rowToBundle(mergedRow), backend: cloudAccountBackend() };
   }
 
   const salt = randomBytes(16).toString('hex');
@@ -354,10 +438,19 @@ export async function syncCloudAccount(input: {
     return { ok: false, status: 401, code: 'wrong_pin', error: 'PIN incorrecto para sincronizar.' };
   }
 
+  const requestedName = String(input.playerName ?? existing.player_name).trim().slice(0, 60) || existing.player_name;
+  let nextPlayerName = existing.player_name;
+  if (requestedName.toLowerCase() !== existing.player_name.trim().toLowerCase()) {
+    const nameConflict = await findConflictRow('', requestedName);
+    if (!nameConflict || nameConflict.row.handle.toLowerCase() === existing.handle.toLowerCase()) {
+      nextPlayerName = requestedName;
+    }
+  }
+
   const updatedAtIso = new Date().toISOString();
   const updated: StoredCloudRow = {
     ...existing,
-    player_name: String(input.playerName ?? existing.player_name).trim().slice(0, 60) || existing.player_name,
+    player_name: nextPlayerName,
     account_json: stripPinFromAccount(input.account),
     progress_json: input.progress,
     pet_json: input.pet,
@@ -415,6 +508,52 @@ export async function verifyAccountCredentials(
 export async function findPublicPlayer(identifier: unknown): Promise<PublicPlayerCard | null> {
   const row = await findRowByIdentifier(String(identifier ?? '').trim());
   return row ? rowToPublicCard(row) : null;
+}
+
+/**
+ * Carga en lote los perfiles públicos más recientes (forma, color, accesorio, ojos y color de ojos)
+ * para un conjunto de @handles. Permite que en Duelos, Invitaciones y Rankings todos vean siempre
+ * la personalización actual de cada compañero.
+ */
+export async function listPublicPlayersByHandles(handles: string[]): Promise<Map<string, PublicPlayerCard>> {
+  const cleanSet = new Set<string>();
+  for (const h of handles) {
+    const norm = normalizeHandle(h);
+    if (norm) cleanSet.add(norm);
+  }
+  const out = new Map<string, PublicPlayerCard>();
+  if (cleanSet.size === 0) return out;
+
+  const sb = supabaseConfig();
+  if (sb) {
+    const list = Array.from(cleanSet)
+      .slice(0, 100)
+      .map((h) => `"${h.replace(/"/g, '')}"`)
+      .join(',');
+    const res = await fetch(
+      `${sb.url}/rest/v1/baki_accounts?select=handle,player_name,progress_json,pet_json,updated_at&handle=in.(${encodeURIComponent(list)})`,
+      {
+        headers: supabaseHeaders(sb.key, { Accept: 'application/json' }),
+      }
+    );
+    if (res.ok) {
+      const rows = (await res.json()) as StoredCloudRow[];
+      for (const r of rows) {
+        const card = rowToPublicCard(r);
+        out.set(card.handle.toLowerCase(), card);
+      }
+      return out;
+    }
+  }
+
+  const map = await readLocalMap();
+  for (const row of Object.values(map)) {
+    const key = row.handle.toLowerCase();
+    if (cleanSet.has(key)) {
+      out.set(key, rowToPublicCard(row));
+    }
+  }
+  return out;
 }
 
 export type LeagueBandId = 'A1-A2' | 'B1-B2' | 'C1-C2';
