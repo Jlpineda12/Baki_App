@@ -23,6 +23,7 @@ import { useGame } from '../context/GameContext';
 import { AlignmentView } from '../components/FeedbackView';
 import { BakiReactionStage } from '../components/BakiReactionStage';
 import { FocusBakiPrompt, FocusBottomBar, FocusModal, KahootChoiceGrid } from '../components/FocusStage';
+import { InteractiveSentence } from '../components/InteractiveSentence';
 import { PronunciationReportView } from '../components/PronunciationReportView';
 import { RecorderPanel } from '../components/RecorderPanel';
 import { SegmentTabs } from '../components/SegmentTabs';
@@ -547,16 +548,20 @@ function DailyItemCard({
                 </Block>
               ) : null}
 
-              <Block label="Ejemplos en contexto">
+              <Block label="Ejemplos en contexto (toca cualquier palabra para escucharla)">
                 {item.examples.map((ex) => (
-                  <PressableScale key={ex} onPress={() => say(ex)} scaleTo={0.98} style={styles.example}>
-                    <View style={styles.exampleRow}>
-                      <Text style={styles.exampleText}>“{ex}”</Text>
-                      <View style={styles.examplePlay}>
-                        <FlatIcon name="volume" size={15} color="#6D4AFF" />
-                      </View>
-                    </View>
-                  </PressableScale>
+                  <InteractiveSentence
+                    key={ex}
+                    sentence={ex}
+                    targetTerm={item.term}
+                    meaningHint={
+                      quizInEnglish
+                        ? `${item.term} — ${item.definitionEn}`
+                        : `${item.term} = ${item.spanish}`
+                    }
+                    usageHint={item.usageEn}
+                    locale={locale}
+                  />
                 ))}
               </Block>
 

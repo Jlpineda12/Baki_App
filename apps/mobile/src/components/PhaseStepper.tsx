@@ -1,22 +1,23 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
 import type { LessonPhase } from '@lingopulse/shared';
 import { useAppState, type ActiveStep } from '../context/AppStateContext';
-import { COLORS } from '../theme/colors';
+import { FONTS, THEME } from '../theme/colors';
+import { FlatIcon } from './FlatIcons';
+import { PressableScale } from './motion';
 
 const STEPS: Array<{
   key: ActiveStep;
   phase?: LessonPhase;
   number: string;
   label: string;
-  duration: string;
 }> = [
-  { key: 'anatomy', phase: 'anatomy', number: '1', label: 'Anatomía', duration: '2m' },
-  { key: 'input', phase: 'input', number: '2', label: 'Input', duration: '2m' },
-  { key: 'writing', phase: 'writing', number: '3', label: 'Writing', duration: '3m' },
-  { key: 'voice', phase: 'voice', number: '4', label: 'Voice Arena', duration: '3m' },
-  { key: 'scorecard', number: '★', label: 'Scorecard', duration: 'Evidencia' },
+  { key: 'anatomy', phase: 'anatomy', number: '1', label: 'Anatomía' },
+  { key: 'input', phase: 'input', number: '2', label: 'Escucha' },
+  { key: 'writing', phase: 'writing', number: '3', label: 'Escritura' },
+  { key: 'voice', phase: 'voice', number: '4', label: 'Voice Arena' },
+  { key: 'scorecard', number: '5', label: 'Scorecard' },
 ];
 
 export function PhaseStepper() {
@@ -31,13 +32,14 @@ export function PhaseStepper() {
       >
         {STEPS.map((step) => {
           const isActive = activeStep === step.key;
-          const isCompleted =
-            step.phase ? completedPhases.includes(step.phase) : false;
+          const isCompleted = step.phase ? completedPhases.includes(step.phase) : false;
 
           return (
-            <Pressable
+            <PressableScale
               key={step.key}
               onPress={() => setActiveStep(step.key)}
+              hapticKind="select"
+              scaleTo={0.96}
               style={[
                 styles.stepPill,
                 isActive && styles.stepPillActive,
@@ -51,27 +53,29 @@ export function PhaseStepper() {
                   !isActive && isCompleted && styles.stepBadgeCompleted,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.stepBadgeText,
-                    (isActive || isCompleted) && { color: '#FFFFFF' },
-                  ]}
-                >
-                  {isCompleted ? '✓' : step.number}
-                </Text>
+                {isCompleted ? (
+                  <FlatIcon name="check" size={12} color="#FFFFFF" />
+                ) : (
+                  <Text
+                    style={[
+                      styles.stepBadgeText,
+                      (isActive || isCompleted) && { color: '#FFFFFF' },
+                    ]}
+                  >
+                    {step.number}
+                  </Text>
+                )}
               </View>
-              <View>
-                <Text
-                  style={[
-                    styles.stepLabel,
-                    isActive && styles.stepLabelActive,
-                  ]}
-                >
-                  {step.label}
-                </Text>
-                <Text style={styles.stepDuration}>{step.duration}</Text>
-              </View>
-            </Pressable>
+              <Text
+                style={[
+                  styles.stepLabel,
+                  isActive && styles.stepLabelActive,
+                  !isActive && isCompleted && { color: '#147A52' },
+                ]}
+              >
+                {step.label}
+              </Text>
+            </PressableScale>
           );
         })}
       </ScrollView>
@@ -81,61 +85,64 @@ export function PhaseStepper() {
 
 const styles = StyleSheet.create({
   wrapper: {
-    paddingVertical: 8,
+    width: '100%',
+    alignItems: 'center',
+    paddingVertical: 4,
   },
   scrollContent: {
     paddingHorizontal: 16,
     gap: 8,
+    alignItems: 'center',
   },
   stepPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: COLORS.cardSurface,
+    gap: 7,
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#E7E4F0',
+    borderBottomWidth: 3,
+    borderBottomColor: '#DAD6E8',
   },
   stepPillActive: {
-    backgroundColor: COLORS.accentSoftBg,
-    borderColor: COLORS.accentBlue,
+    backgroundColor: '#F3EFFF',
+    borderColor: '#6D4AFF',
+    borderBottomColor: '#5433D6',
   },
   stepPillCompleted: {
-    backgroundColor: COLORS.emeraldSoftBg,
-    borderColor: '#A7F3D0',
+    backgroundColor: '#EAFBF2',
+    borderColor: '#8EE0B7',
+    borderBottomColor: '#58C992',
   },
   stepBadge: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#ECEAF3',
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepBadgeActive: {
-    backgroundColor: COLORS.accentBlue,
+    backgroundColor: '#6D4AFF',
   },
   stepBadgeCompleted: {
-    backgroundColor: COLORS.emerald,
+    backgroundColor: '#17A366',
   },
   stepBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.inkSecondary,
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: THEME.ink2,
   },
   stepLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    fontWeight: '800',
+    color: THEME.ink2,
   },
   stepLabelActive: {
-    color: COLORS.accentBlue,
-    fontWeight: '800',
-  },
-  stepDuration: {
-    fontSize: 10,
-    color: COLORS.inkMuted,
+    color: '#502CC8',
   },
 });

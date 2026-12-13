@@ -332,11 +332,9 @@ export function ScreenHeader({
 }) {
   return (
     <View style={{ gap: 14 }}>
-      <PressableScale onPress={onBack} accessibilityLabel="Volver" style={styles.backBtn}>
-        <View style={ui.row}>
-          <FlatIcon name="chevron-left" size={18} color={THEME.blue} />
-          <Text style={styles.backText}>Atrás</Text>
-        </View>
+      <PressableScale onPress={onBack} accessibilityLabel="Volver" hapticKind="light" scaleTo={0.95} style={styles.backBtn}>
+        <FlatIcon name="arrow-left" size={16} color={THEME.ink} />
+        <Text style={styles.backText}>Volver</Text>
       </PressableScale>
       <View style={[ui.row, { gap: 12 }]}>
         {icon && gradient ? <IconTile name={icon} gradient={gradient} size={46} /> : null}
@@ -418,8 +416,21 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 13, fontWeight: '500', color: THEME.ink2 },
   statValue: { fontSize: 13, fontWeight: '600', color: THEME.ink, fontVariant: ['tabular-nums'] },
   sectionAction: { fontSize: 15, fontWeight: '500', color: THEME.blue },
-  backBtn: { alignSelf: 'flex-start', paddingVertical: 4, paddingRight: 8 },
-  backText: { fontSize: 16, color: THEME.blue, fontWeight: '500', marginLeft: -2 },
+  backBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E5E2EE',
+    borderBottomWidth: 3,
+    borderBottomColor: '#D5D1E3',
+  },
+  backText: { fontSize: 14, color: THEME.ink, fontWeight: '800', letterSpacing: -0.1 },
 });
 
 export { COLORS };

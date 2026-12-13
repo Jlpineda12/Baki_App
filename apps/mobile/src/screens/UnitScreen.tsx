@@ -39,6 +39,7 @@ import { getCoachFeedback } from '../services/coach';
 import { applyReview } from '../services/transcribe';
 import { playSfx } from '../services/sfx';
 import { BakiBuddy } from '../components/BakiBuddy';
+import { InteractiveSentence } from '../components/InteractiveSentence';
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { SCENE_META, unitSceneTheme } from '../game/unitScenes';
 import { speakSequence } from '../services/speech';
@@ -209,6 +210,7 @@ function Question({
 /* ------------------------------ 1. Vocabulario (1 tarjeta por pantalla -> Repaso) ------------------------------ */
 
 function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
+  const { locale } = useAppState();
   const showEs = spanishSupport(unit);
   const { height } = useWindowDimensions();
   const compact = height < 720;
@@ -326,13 +328,13 @@ function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; don
             )}
           </View>
 
-          <View style={styles.exampleBubble}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.exampleLabel}>En una frase</Text>
-              <Text style={styles.exampleText}>“{v.ex}”</Text>
-            </View>
-            <Speaker text={v.ex} />
-          </View>
+          <InteractiveSentence
+            sentence={v.ex}
+            targetTerm={v.term}
+            meaningHint={showEs ? `${v.term} (${v.pos}) = ${v.es}` : `${v.term} (${v.pos}) — ${v.def}`}
+            usageHint={showEs ? v.def : undefined}
+            locale={locale}
+          />
         </View>
       </ScrollView>
 
@@ -1200,10 +1202,14 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   circleBtn: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: 14,
-    backgroundColor: '#F5F4F8',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E5E2EE',
+    borderBottomWidth: 3,
+    borderBottomColor: '#D5D1E3',
     alignItems: 'center',
     justifyContent: 'center',
   },

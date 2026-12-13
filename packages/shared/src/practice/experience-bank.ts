@@ -355,10 +355,46 @@ const RAW_SPANGLISH = ENTRIES.flatMap(({ lv, island }) =>
   (island.spanglish_error_lab ?? []).map((e) => ({ level: lv.level_code, ...e }))
 );
 
+const SPANGLISH_EXTRA_DISTRACTORS: Record<string, [string, string]> = {
+  'A1-SPA-01': ['I have', 'am having'],
+  'A1-SPA-02': ['Can you pass me the ticket', 'May I receive the bill paper'],
+  'A2-SPA-01': [
+    'would like to change this shirt because it does not stay',
+    'want to exchange this shirt because it does not match',
+  ],
+  'A2-SPA-02': ['very much small for my feet', 'too much small for my feets'],
+  'B1-SPA-01': ['to buy a new laptop on sales', 'on buying a new laptop at sale'],
+  'B1-SPA-02': [
+    'out his debts because he spends too much money in',
+    'down his debts because he spends too much money for',
+  ],
+  'B2-SPA-01': ['cost of living is actually', 'living cost is currently'],
+  'B2-SPA-02': ['committed herself to protect', 'compromised herself to protecting'],
+  'C1-SPA-01': [
+    'disposed of their capital without ruling out future financial bankruptcies',
+    'deployed all their capital without discarding future financial insolvency',
+  ],
+  'C1-SPA-02': [
+    'took decisions that triggered an unprecedented inflationary',
+    'made decisions that provoked an unprecedented inflationist',
+  ],
+  'C2-SPA-01': [
+    'pretends to demonstrate that human consciousness cannot transcend',
+    'purports to demonstrate that human consciousness cannot evict the',
+  ],
+  'C2-SPA-02': [
+    'Under my perspective, these epistemological arguments are utterly untenable',
+    'From my point of view, these epistemological arguments are completely out of place',
+  ],
+};
+
 export const EXPERIENCE_SPANGLISH_TRAPS: SpanglishTrap[] = RAW_SPANGLISH.map((e) => {
   const { wrongSpan, rightSpan } = diffSpans(e.incorrect_sentence, e.native_correction);
-  // Dos opciones: lo natural frente al calco del español (un distractor de otra frase sería demasiado obvio).
-  const options = stableShuffle([rightSpan, wrongSpan], e.error_id);
+  const extras = SPANGLISH_EXTRA_DISTRACTORS[e.error_id] ?? [];
+  const uniqueOpts = [rightSpan, wrongSpan, ...extras].filter(
+    (opt, idx, arr) => opt && arr.findIndex((x) => x.toLowerCase() === opt.toLowerCase()) === idx
+  );
+  const options = stableShuffle(uniqueOpts, e.error_id);
   return {
     id: `exp-${e.error_id}`,
     level: e.level,

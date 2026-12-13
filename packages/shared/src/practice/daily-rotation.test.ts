@@ -80,8 +80,8 @@ test('buildDailyChestQuiz never uses the card term as an obvious multiple-choice
     const drop = getDailyDrop('2026-12-11', level);
     for (const item of drop.items) {
       const quiz = buildDailyChestQuiz(item, pool, '2026-12-11');
-      assert.equal(quiz.meaning.options.length, 3);
-      assert.ok(quiz.meaning.answerIndex >= 0 && quiz.meaning.answerIndex < 3);
+      assert.equal(quiz.meaning.options.length, 4);
+      assert.ok(quiz.meaning.answerIndex >= 0 && quiz.meaning.answerIndex < 4);
       for (const opt of quiz.meaning.options) {
         assert.notEqual(opt.toLowerCase(), item.term.toLowerCase(), `Option should not trivially equal term "${item.term}"`);
       }

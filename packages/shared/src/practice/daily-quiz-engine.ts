@@ -96,6 +96,13 @@ export function buildDailyChestQuiz(
   const diffCat = others.filter((o) => !isSameBand(o) && o.category !== item.category);
 
   const pickDistractors = (candidates: DailyItem[], tag: string): string[] => {
+    const ctxWords = new Set(
+      contextSentence
+        .toLowerCase()
+        .replace(/[^a-z0-9 ]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 6)
+    );
     return seededShuffle(candidates, `dcq-${item.id}-${seedSalt}-${tag}`)
       .map((cand) => {
         const raw = isEs ? cand.spanish : cand.definitionEn;
@@ -103,10 +110,13 @@ export function buildDailyChestQuiz(
         if (raw.trim().toLowerCase() === cand.term.trim().toLowerCase()) return null;
         const text = cleanMeaningText(raw);
         const lenDiff = Math.abs(text.length - correctMeaning.length);
-        return { text, lenDiff };
+        // Bonus sutil si comparte dominio semántico sin copiar el término objetivo
+        const words = text.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/);
+        const domainBonus = words.some((w) => w.length >= 6 && ctxWords.has(w)) ? -4 : 0;
+        return { text, score: lenDiff + domainBonus };
       })
-      .filter((x): x is { text: string; lenDiff: number } => x !== null)
-      .sort((a, b) => a.lenDiff - b.lenDiff)
+      .filter((x): x is { text: string; score: number } => x !== null)
+      .sort((a, b) => a.score - b.score)
       .map((x) => x.text);
   };
 
@@ -124,22 +134,30 @@ export function buildDailyChestQuiz(
     if (!cand || seen.has(low) || containsTerm(cand, item.term)) continue;
     seen.add(low);
     wrongs.push(cand);
-    if (wrongs.length >= 2) break;
+    if (wrongs.length >= 3) break;
   }
 
   // Fallback seguro si el pool recibido fuera muy pequeño (ej. en tests unitarios aislados)
   const fallbackWrongs = isEs
-    ? ['cancelar un plan a último minuto', 'explicar una regla con demasiado detalle']
-    : ['To cancel an arrangement at the very last minute.', 'To repeat a simple instruction without changing it.'];
+    ? [
+        'Cancelar un plan a último minuto',
+        'Explicar una regla con demasiado detalle',
+        'Aceptar una propuesta sin pensarlo mucho',
+      ]
+    : [
+        'To cancel an arrangement at the very last minute',
+        'To repeat a simple instruction without changing it',
+        'To accept a suggestion without checking the details',
+      ];
   for (const fb of fallbackWrongs) {
-    if (wrongs.length >= 2) break;
+    if (wrongs.length >= 3) break;
     if (!seen.has(fb.toLowerCase())) {
       seen.add(fb.toLowerCase());
       wrongs.push(fb);
     }
   }
 
-  const rawOptions = [correctMeaning, wrongs[0]!, wrongs[1]!];
+  const rawOptions = [correctMeaning, wrongs[0]!, wrongs[1]!, wrongs[2]!];
   const mixed = seededShuffle(
     rawOptions.map((text, idx) => ({ text, isCorrect: idx === 0 })),
     `dcq-opts-${item.id}-${seedSalt}`

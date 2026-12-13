@@ -286,6 +286,10 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
         allPhrases.filter((o) => o.en !== ph.en && o.es !== ph.es),
         `${unit.id}-ph-${li}-${pi}`
       );
+      const sortByLength = (list: typeof others, targetLen: number) =>
+        [...list].sort((a, b) => Math.abs(a.en.length - targetLen) - Math.abs(b.en.length - targetLen));
+      const sortByEsLength = (list: typeof others, targetLen: number) =>
+        [...list].sort((a, b) => Math.abs(a.es.length - targetLen) - Math.abs(b.es.length - targetLen));
       if (others.length >= 2) {
         if (spanish) {
           const esWhy = ph.note ? `${ph.en} = ${ph.es}. ${ph.note}` : `${ph.en} = ${ph.es}.`;
@@ -293,7 +297,7 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
             mc(
               `Situación · ¿Qué significa "${ph.en}"?`,
               ph.es,
-              others.map((o) => o.es),
+              sortByEsLength(others, ph.es.length).map((o) => o.es),
               `${unit.id}-phq-a-${li}-${pi}`,
               esWhy
             )
@@ -302,7 +306,7 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
             mc(
               `Situación · ¿Cómo dirías "${ph.es}" en inglés?`,
               ph.en,
-              others.map((o) => o.en),
+              sortByLength(others, ph.en.length).map((o) => o.en),
               `${unit.id}-phq-b-${li}-${pi}`,
               esWhy
             )
@@ -310,7 +314,7 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
         } else {
           // B1–C2: 100% en inglés usando el contexto real de la situación (nunca mezcla español)
           const otherLessons = others.filter((o) => o.lessonIdx !== li);
-          const distractorPool = otherLessons.length >= 2 ? otherLessons : others;
+          const distractorPool = sortByLength(otherLessons.length >= 3 ? otherLessons : others, ph.en.length);
           const cleanNote = ph.note && !hasSpanishChars(ph.note) ? ph.note : '';
           const enWhy = cleanNote
             ? `Natural phrasing for "${l.title}": "${ph.en}" — ${cleanNote}`
@@ -494,7 +498,10 @@ export function buildLessonPractice(unit: Unit, lessonIndex: number, attempt = 0
     );
     if (others.length >= 2) {
       const otherLessons = others.filter((o) => o.lessonIdx !== lessonIndex);
-      const distractorPool = !spanish && otherLessons.length >= 2 ? otherLessons : others;
+      const rawPool = !spanish && otherLessons.length >= 3 ? otherLessons : others;
+      const distractorPool = [...rawPool].sort(
+        (a, b) => Math.abs(a.en.length - ph.en.length) - Math.abs(b.en.length - ph.en.length)
+      );
       const cleanNote = ph.note && (spanish || !hasSpanishChars(ph.note)) ? ph.note : '';
       dynamic.push(
         mc(
