@@ -270,14 +270,16 @@ function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; don
             </View>
           ) : null}
         </ScrollView>
-        <View style={styles.stickyFooter}>
-          <Button
-            label={done ? 'Ir a Gramática' : 'Desbloquear Gramática →'}
-            icon="arrow-forward"
-            disabled={!quizDone && !done}
-            onPress={onDone}
-          />
-        </View>
+        {quizDone || done ? (
+          <View style={styles.stickyFooter}>
+            <Button
+              label={done ? 'Ir a Gramática' : 'Desbloquear Gramática →'}
+              icon="arrow-forward"
+              variant="success"
+              onPress={onDone}
+            />
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -455,14 +457,16 @@ function GrammarStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; d
             </View>
           ) : null}
         </ScrollView>
-        <View style={styles.stickyFooter}>
-          <Button
-            label={done ? 'Ir a Situaciones' : 'Desbloquear Situaciones →'}
-            icon="arrow-forward"
-            disabled={!finished && !done}
-            onPress={onDone}
-          />
-        </View>
+        {finished || done ? (
+          <View style={styles.stickyFooter}>
+            <Button
+              label={done ? 'Ir a Situaciones' : 'Desbloquear Situaciones →'}
+              icon="arrow-forward"
+              variant="success"
+              onPress={onDone}
+            />
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -825,6 +829,7 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
         ) : null}
       </ScrollView>
 
+      {sub !== 'quiz' || answered[idx] || done ? (
       <View style={styles.stickyFooter}>
         {sub === 'phrases' ? (
           <Button label="Escuchar diálogo →" icon="arrow-forward" onPress={() => setSub('dialogue')} />
@@ -858,6 +863,7 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
           </View>
         )}
       </View>
+      ) : null}
     </View>
   );
 }
@@ -910,47 +916,13 @@ function SkillStep({
   );
 }
 
-/* -------------------------------- 8. Quiz final (1 pregunta por pantalla) -------------------------------- */
+/* -------------------------------- 8. Quiz final (Modo Enfoque limpio Duolingo × Kahoot) -------------------------------- */
 
 function QuizStep({ unit }: { unit: Unit }) {
-  const { finishUnitQuiz, goBack, recordMistake } = useGame();
+  const { finishUnitQuiz, goBack } = useGame();
   const [attempt, setAttempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
   const quiz = useMemo(() => buildUnitQuiz(unit, attempt), [unit, attempt]);
-  const [idx, setIdx] = useState(0);
-  const [picked, setPicked] = useState<number | undefined>(undefined);
-  const [correct, setCorrect] = useState(0);
   const [result, setResult] = useState<(UnitQuizResult & { score: number }) | null>(null);
-  const q = quiz[Math.min(idx, quiz.length - 1)];
-
-  const next = () => {
-    if (!q) return;
-    const isRight = picked === q.a;
-    if (!isRight) {
-      recordMistake({
-        source: 'quiz',
-        q: q.q,
-        opts: q.opts,
-        a: q.a,
-        why: q.why,
-        kind: q.kind,
-        blocks: q.blocks,
-        pairs: q.pairs,
-        speak: q.speak,
-      });
-    }
-    const nowCorrect = correct + (isRight ? 1 : 0);
-    if (idx + 1 < quiz.length) {
-      setCorrect(nowCorrect);
-      setIdx(idx + 1);
-      setPicked(undefined);
-      return;
-    }
-    const score = Math.round((nowCorrect / quiz.length) * 100);
-    const r = finishUnitQuiz(unit.id, `Isla: ${unit.title}`, score);
-    playSfx(r.passed ? 'fanfare' : 'wrong');
-    setCorrect(nowCorrect);
-    setResult({ ...r, score });
-  };
 
   if (result) {
     const nextUnit = unitsForLevel(unit.level).find((u) => u.n === unit.n + 1);
@@ -996,9 +968,6 @@ function QuizStep({ unit }: { unit: Unit }) {
               variant="secondary"
               onPress={() => {
                 setAttempt((a) => a + 1);
-                setIdx(0);
-                setPicked(undefined);
-                setCorrect(0);
                 setResult(null);
               }}
             />
@@ -1011,30 +980,34 @@ function QuizStep({ unit }: { unit: Unit }) {
     );
   }
 
-  if (!q) return <Muted>Este quiz aún no tiene preguntas.</Muted>;
+  if (!quiz.length) return <Muted>Este quiz aún no tiene preguntas.</Muted>;
 
   return (
     <View style={styles.fullPane}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.centeredScroll} showsVerticalScrollIndicator={false}>
-        <Card style={{ gap: 14 }}>
-          <View style={ui.rowBetween}>
-            <Eyebrow icon="trophy" color={THEME.gold}>
-              Pregunta {idx + 1} de {quiz.length}
-            </Eyebrow>
-            <Text style={styles.meta}>Aprobado con {QUIZ_PASS}%</Text>
-          </View>
-          <ProgressBar value={(idx + 1) / quiz.length} color={THEME.goldBright} />
-          <Question key={`${attempt}-${idx}`} q={q} picked={picked} onPick={setPicked} />
-        </Card>
-      </ScrollView>
-      <View style={styles.stickyFooter}>
-        <Button
-          label={idx + 1 < quiz.length ? 'Siguiente pregunta' : 'Ver resultado'}
-          icon="arrow-forward"
-          disabled={picked === undefined}
-          onPress={next}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.centeredScroll}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <QuizRunner
+          key={`unit-final-${unit.id}-${attempt}`}
+          title={`Quiz final · ${unit.title}`}
+          icon="trophy"
+          color="#D99B26"
+          items={quiz}
+          minPassRatio={QUIZ_PASS / 100}
+          onComplete={(correctCount, totalCount) => {
+            const score = Math.round((correctCount / Math.max(1, totalCount)) * 100);
+            const r = finishUnitQuiz(unit.id, `Isla: ${unit.title}`, score);
+            setResult({ ...r, score });
+          }}
+          onRetryFresh={() => {
+            stopAllAudio();
+            setAttempt((a) => a + 1);
+          }}
         />
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -1213,23 +1186,24 @@ export function UnitScreen({ unitId }: { unitId: string }) {
 const styles = StyleSheet.create({
   viewport: {
     flex: 1,
-    backgroundColor: THEME.bg,
-    paddingHorizontal: 16,
-    paddingTop: 10,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 18,
+    paddingTop: 12,
   },
   topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingBottom: 8,
+    gap: 12,
+    paddingBottom: 10,
   },
   circleBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: THEME.surface,
-    borderWidth: 1,
-    borderColor: THEME.hairline,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: '#F5F4F8',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1259,11 +1233,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   stickyFooter: {
-    paddingTop: 10,
-    paddingBottom: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: THEME.hairline,
-    backgroundColor: THEME.bg,
+    paddingTop: 12,
+    paddingBottom: 16,
+    borderTopWidth: 1.5,
+    borderTopColor: '#ECEAF3',
+    backgroundColor: '#FFFFFF',
   },
   phaseTopRow: {
     flexDirection: 'row',

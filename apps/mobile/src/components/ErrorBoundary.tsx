@@ -69,7 +69,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
     return (
       <View style={[isApp ? styles.appWrap : styles.screenWrap, this.props.style]}>
         <View style={styles.card}>
-          <BrandMark size={64} variant="icon" />
+          <BrandMark size={54} variant="violet" />
           <Text style={styles.title}>{en ? 'Oops! Something got tangled' : '¡Ups! Algo se enredó'}</Text>
           <Text style={styles.body}>
             {en

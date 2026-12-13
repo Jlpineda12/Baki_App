@@ -22,7 +22,7 @@ import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { AlignmentView } from '../components/FeedbackView';
 import { BakiReactionStage } from '../components/BakiReactionStage';
-import { OptionButton } from '../components/MultipleChoice';
+import { FocusBakiPrompt, FocusBottomBar, FocusModal, KahootChoiceGrid } from '../components/FocusStage';
 import { PronunciationReportView } from '../components/PronunciationReportView';
 import { RecorderPanel } from '../components/RecorderPanel';
 import { SegmentTabs } from '../components/SegmentTabs';
@@ -682,189 +682,181 @@ function DailyItemCard({
                 ) : null}
               </View>
             </Card>
-          ) : quizPart === 1 ? (
-            <Card style={{ gap: 12 }}>
-              <View style={ui.rowBetween}>
-                <Eyebrow icon="help-circle">
-                  {quizInEnglish ? 'Challenge 1 of 2 · Meaning in context' : 'Reto 1 de 2 · Significado en contexto'}
-                </Eyebrow>
-                <Badge label={quizInEnglish ? meta.labelEn : meta.labelEs} color={st.solid} bg={`${st.solid}16`} />
-              </View>
-              <View style={styles.contextQuoteBox}>
-                <Text style={styles.contextQuoteText}>“{meaning.contextSentence}”</Text>
-                <PressableScale onPress={() => say(meaning.contextSentence)} hapticKind="light" style={styles.examplePlay}>
-                  <FlatIcon name="volume" size={15} color="#6D4AFF" />
-                </PressableScale>
-              </View>
-              <Text style={[TYPE.headline, { fontSize: 17, lineHeight: 23 }]}>{meaning.prompt}</Text>
-              <View style={{ gap: 8 }}>
-                {meaning.options.map((opt, idx) => {
-                  const isAnswer = idx === meaning.answerIndex;
-                  const state =
-                    pickedIdx === null
-                      ? 'idle'
-                      : pickedIdx === idx
-                        ? isAnswer
-                          ? 'right'
-                          : 'wrong'
-                        : isAnswer
-                          ? 'reveal'
-                          : 'idle';
-                  return (
-                    <OptionButton
-                      key={`${idx}-${opt}`}
-                      index={idx}
-                      label={opt}
-                      state={state}
-                      disabled={pickedIdx !== null}
-                      onPress={() => {
-                        setPickedIdx(idx);
-                        markDoneToday(`daily:quiz:p1:${item.id}`);
-                        if (isAnswer) markDoneToday(`daily:quiz:p1ok:${item.id}`);
+          ) : (
+            <FocusModal
+              visible={step === 'quiz' && !quizLocked}
+              onClose={() => {
+                stopAllAudio();
+                setStep('learn');
+              }}
+              progress={quizPart === 1 ? (pickedIdx !== null ? 0.5 : 0.25) : 0.85}
+              stepLabel={`${quizPart} / 2`}
+              accentColor={st.solid}
+              footer={
+                quizPart === 1 ? (
+                  pickedIdx !== null ? (
+                    <FocusBottomBar
+                      status={part1Correct ? 'right' : 'wrong'}
+                      title={
+                        part1Correct
+                          ? quizInEnglish
+                            ? 'Spot-on!'
+                            : '¡Exacto!'
+                          : quizInEnglish
+                            ? 'Good catch to remember'
+                            : 'Buena pista para recordar'
+                      }
+                      detail={meaning.explanation}
+                      actionLabel={quizInEnglish ? 'Continue' : 'Continuar'}
+                      onAction={() => {
+                        stopAllAudio();
+                        setQuizPart(2);
                       }}
                     />
-                  );
-                })}
-              </View>
-              {pickedIdx !== null ? (
-                <View style={{ gap: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <BakiReactionStage
-                      kind={part1Correct ? 'passed' : 'mistake'}
-                      pet={pet}
-                      stage={petStage.stage}
-                      variant="compact"
-                      replayKey={pickedIdx}
+                  ) : (
+                    <FocusBottomBar
+                      status="idle"
+                      title={quizInEnglish ? 'Pick the closest meaning' : 'Elige la mejor opción'}
+                      actionLabel={quizInEnglish ? 'Check' : 'Comprobar'}
+                      actionDisabled
+                      onAction={() => undefined}
                     />
-                    <Text style={[TYPE.footnote, { flex: 1, color: part1Correct ? THEME.green : THEME.ink2, fontWeight: '700' }]}>
-                      {part1Correct
+                  )
+                ) : (
+                  <FocusBottomBar
+                    status={builderStatus === 'wrong' ? 'wrong' : 'idle'}
+                    title={
+                      builderStatus === 'wrong'
                         ? quizInEnglish
-                          ? `Spot-on! ${meaning.explanation}`
-                          : `¡Exacto! ${meaning.explanation}`
-                        : meaning.explanation}
-                    </Text>
-                  </View>
-                  <Button
-                    label={quizInEnglish ? 'Challenge 2: build the sentence' : 'Reto 2: construir oración'}
-                    icon="arrow-forward"
-                    onPress={() => {
-                      stopAllAudio();
-                      setQuizPart(2);
+                          ? `Close! ${Math.max(0, MAX_BUILDER_ATTEMPTS - effectiveBuilderTries)} try left`
+                          : `Casi — te queda ${Math.max(0, MAX_BUILDER_ATTEMPTS - effectiveBuilderTries)} intento`
+                        : quizInEnglish
+                          ? `Attempt ${Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/${MAX_BUILDER_ATTEMPTS}`
+                          : `Intento ${Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/${MAX_BUILDER_ATTEMPTS}`
+                    }
+                    detail={
+                      builderStatus === 'wrong'
+                        ? quizInEnglish
+                          ? 'Listen to the audio hint above and leave out the 1 trap tile.'
+                          : 'Escucha el audio arriba y deja por fuera la 1 ficha trampa.'
+                        : undefined
+                    }
+                    secondaryLabel={placedIds.length > 0 ? (quizInEnglish ? 'Clear' : 'Limpiar') : undefined}
+                    onSecondary={() => {
+                      setPlacedIds([]);
+                      setBuilderStatus('idle');
+                    }}
+                    actionLabel={quizInEnglish ? 'Check' : 'Comprobar'}
+                    actionDisabled={placedIds.length < builder.target.length}
+                    onAction={checkBuilder}
+                  />
+                )
+              }
+            >
+              {quizPart === 1 ? (
+                <View style={{ gap: 22 }}>
+                  <FocusBakiPrompt
+                    eyebrow={quizInEnglish ? `${meta.labelEn} · Meaning in context` : `${meta.labelEs} · Significado en contexto`}
+                    instruction={meaning.prompt}
+                    prompt={`“${meaning.contextSentence}”`}
+                    reactionKind={pickedIdx === null ? null : part1Correct ? 'passed' : 'mistake'}
+                    reactionKey={pickedIdx ?? 0}
+                    onSpeak={() => say(meaning.contextSentence)}
+                  />
+                  <KahootChoiceGrid
+                    options={meaning.options}
+                    picked={pickedIdx}
+                    answerIndex={meaning.answerIndex}
+                    onPick={(idx) => {
+                      setPickedIdx(idx);
+                      markDoneToday(`daily:quiz:p1:${item.id}`);
+                      if (idx === meaning.answerIndex) markDoneToday(`daily:quiz:p1ok:${item.id}`);
                     }}
                   />
                 </View>
-              ) : null}
-            </Card>
-          ) : (
-            <Card style={{ gap: 12 }}>
-              <View style={ui.rowBetween}>
-                <Eyebrow icon="construct">
-                  {quizInEnglish
-                    ? `Challenge 2 of 2 · Attempt ${Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/${MAX_BUILDER_ATTEMPTS}`
-                    : `Reto 2 de 2 · Intento ${Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/${MAX_BUILDER_ATTEMPTS}`}
-                </Eyebrow>
-                <PressableScale onPress={() => say(practiceSentence)} style={styles.examplePlay} hapticKind="light">
-                  <FlatIcon name="volume" size={15} color="#6D4AFF" />
-                </PressableScale>
-              </View>
-              <Text style={TYPE.footnote}>
-                {builder.trapText
-                  ? quizInEnglish
-                    ? `Build the sentence with «${item.term}» and leave out the 1 trap tile that does not belong.`
-                    : `Arma la frase en inglés usando «${item.term}» y deja por fuera 1 ficha trampa que no pertenece.`
-                  : quizInEnglish
-                    ? `Tap the tiles in order to build the natural sentence with «${item.term}».`
-                    : `Toca las fichas en orden para formar la oración correcta con «${item.term}».`}
-              </Text>
+              ) : (
+                <View style={{ gap: 22 }}>
+                  <FocusBakiPrompt
+                    eyebrow={
+                      quizInEnglish
+                        ? `Challenge 2 of 2 · Attempt ${Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/${MAX_BUILDER_ATTEMPTS}`
+                        : `Reto 2 de 2 · Intento ${Math.min(MAX_BUILDER_ATTEMPTS, effectiveBuilderTries + 1)}/${MAX_BUILDER_ATTEMPTS}`
+                    }
+                    instruction={
+                      quizInEnglish
+                        ? `Build the sentence with «${item.term}»`
+                        : `Construye la oración con «${item.term}»`
+                    }
+                    prompt={
+                      builder.trapText
+                        ? quizInEnglish
+                          ? 'Tap the tiles in order and leave out the 1 trap tile that does not belong.'
+                          : 'Toca las fichas en orden y deja por fuera 1 ficha trampa que no pertenece.'
+                        : quizInEnglish
+                          ? 'Tap the tiles in order to build the natural sentence.'
+                          : 'Toca las fichas en orden para formar la oración natural.'
+                    }
+                    reactionKind={builderStatus === 'wrong' ? 'mistake' : null}
+                    reactionKey={effectiveBuilderTries}
+                    onSpeak={() => say(practiceSentence)}
+                  />
 
-              {/* Bandeja de respuesta armada */}
-              <View style={[styles.builderTray, builderStatus === 'wrong' && { borderColor: THEME.red, backgroundColor: '#FFF5F7' }]}>
-                {placedIds.length === 0 ? (
-                  <Text style={styles.builderPlaceholder}>
-                    {quizInEnglish ? 'Tap the tiles below in order…' : 'Toca las fichas de abajo en orden…'}
-                  </Text>
-                ) : (
-                  <View style={ui.rowWrap}>
-                    {placedIds.map((id) => {
-                      const tile = builder.shuffled.find((t) => t.id === id);
-                      if (!tile) return null;
+                  <View
+                    style={[
+                      styles.builderTray,
+                      { minHeight: 74, borderRadius: 20, padding: 14 },
+                      builderStatus === 'wrong' && { borderColor: THEME.red, backgroundColor: '#FFF5F7' },
+                    ]}
+                  >
+                    {placedIds.length === 0 ? (
+                      <Text style={styles.builderPlaceholder}>
+                        {quizInEnglish ? 'Tap the tiles below in order…' : 'Toca las fichas de abajo en orden…'}
+                      </Text>
+                    ) : (
+                      <View style={ui.rowWrap}>
+                        {placedIds.map((id) => {
+                          const tile = builder.shuffled.find((t) => t.id === id);
+                          if (!tile) return null;
+                          return (
+                            <PressableScale
+                              key={`placed-${id}`}
+                              hapticKind="light"
+                              onPress={() => {
+                                setBuilderStatus('idle');
+                                setPlacedIds((prev) => prev.filter((x) => x !== id));
+                              }}
+                              style={styles.tilePlaced}
+                            >
+                              <Text style={styles.tilePlacedText}>{tile.text}</Text>
+                            </PressableScale>
+                          );
+                        })}
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={[ui.rowWrap, { justifyContent: 'center' }]}>
+                    {builder.shuffled.map((tile) => {
+                      const used = placedIds.includes(tile.id);
                       return (
                         <PressableScale
-                          key={`placed-${id}`}
+                          key={`bank-${tile.id}`}
+                          disabled={used}
                           hapticKind="light"
                           onPress={() => {
                             setBuilderStatus('idle');
-                            setPlacedIds((prev) => prev.filter((x) => x !== id));
+                            setPlacedIds((prev) => [...prev, tile.id]);
                           }}
-                          style={styles.tilePlaced}
+                          style={[styles.tileBank, used && styles.tileUsed]}
                         >
-                          <Text style={styles.tilePlacedText}>{tile.text}</Text>
+                          <Text style={[styles.tileBankText, used && { opacity: 0 }]}>{tile.text}</Text>
                         </PressableScale>
                       );
                     })}
                   </View>
-                )}
-              </View>
-
-              {/* Banco de fichas disponibles */}
-              <View style={ui.rowWrap}>
-                {builder.shuffled.map((tile) => {
-                  const used = placedIds.includes(tile.id);
-                  return (
-                    <PressableScale
-                      key={`bank-${tile.id}`}
-                      disabled={used}
-                      hapticKind="light"
-                      onPress={() => {
-                        setBuilderStatus('idle');
-                        setPlacedIds((prev) => [...prev, tile.id]);
-                      }}
-                      style={[styles.tileBank, used && styles.tileUsed]}
-                    >
-                      <Text style={[styles.tileBankText, used && { opacity: 0 }]}>{tile.text}</Text>
-                    </PressableScale>
-                  );
-                })}
-              </View>
-
-              {builderStatus === 'wrong' ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <BakiReactionStage
-                    kind="mistake"
-                    pet={pet}
-                    stage={petStage.stage}
-                    variant="compact"
-                    replayKey={effectiveBuilderTries}
-                  />
-                  <Text style={[TYPE.footnote, { flex: 1, color: THEME.red, fontWeight: '700' }]}>
-                    {quizInEnglish
-                      ? `Close! Listen to the audio hint above and leave out the trap tile (${Math.max(0, MAX_BUILDER_ATTEMPTS - effectiveBuilderTries)} try left).`
-                      : `Casi. Escucha la pista de audio arriba y recuerda dejar por fuera la ficha trampa (te queda ${Math.max(0, MAX_BUILDER_ATTEMPTS - effectiveBuilderTries)} intento).`}
-                  </Text>
                 </View>
-              ) : null}
-
-              <View style={ui.row}>
-                <Button
-                  label={quizInEnglish ? 'Clear' : 'Limpiar'}
-                  small
-                  variant="secondary"
-                  disabled={placedIds.length === 0}
-                  onPress={() => {
-                    setPlacedIds([]);
-                    setBuilderStatus('idle');
-                  }}
-                />
-                <View style={{ flex: 1 }}>
-                  <Button
-                    label={quizInEnglish ? 'Check sentence' : 'Comprobar oración'}
-                    icon="checkmark-circle"
-                    disabled={placedIds.length < builder.target.length}
-                    onPress={checkBuilder}
-                  />
-                </View>
-              </View>
-            </Card>
+              )}
+            </FocusModal>
           )}
         </Reveal>
       ) : null}

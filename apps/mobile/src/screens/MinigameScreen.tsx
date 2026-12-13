@@ -16,7 +16,7 @@ import { useGame } from '../context/GameContext';
 import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
 import { DailyDoneCard } from '../components/DailyDoneCard';
 import { FlatIcon, type FlatIconName } from '../components/FlatIcons';
-import { OptionButton } from '../components/MultipleChoice';
+import { KahootChoiceGrid } from '../components/FocusStage';
 import { AnimatedBar, haptic, PressableScale, Reveal, usePop, useShake } from '../components/motion';
 import { Button } from '../components/ui';
 import { displayPetName } from '../game/pet';
@@ -628,25 +628,19 @@ function GamePlayer({ gameId, onExit }: { gameId: GameId; onExit: () => void }) 
           )}
         </Animated.View>
       ) : (
-        <View style={{ gap: 10 }}>
-          {round.options.map((opt) => {
+        <KahootChoiceGrid
+          options={round.options}
+          picked={picked === null ? null : round.options.indexOf(picked)}
+          answerIndex={Math.max(0, round.options.indexOf(round.answer))}
+          disabled={picked !== null}
+          onPick={(i) => {
+            const opt = round.options[i]!;
             const isAnswer = opt === round.answer;
-            const state = picked === null ? 'idle' : picked === opt ? (isAnswer ? 'right' : 'wrong') : isAnswer ? 'reveal' : 'idle';
-            return (
-              <OptionButton
-                key={opt}
-                label={opt}
-                state={state}
-                disabled={picked !== null}
-                onPress={() => {
-                  setPicked(opt);
-                  if (isAnswer) pop.pop();
-                  advance(isAnswer);
-                }}
-              />
-            );
-          })}
-        </View>
+            setPicked(opt);
+            if (isAnswer) pop.pop();
+            advance(isAnswer);
+          }}
+        />
       )}
     </View>
   );

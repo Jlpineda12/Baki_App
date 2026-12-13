@@ -131,12 +131,12 @@ function ScreenFrame({ children, fullScreen = false }: { children: React.ReactNo
   const isDesktop = width >= 960;
   const isUltraWide = width >= 1440;
   return (
-    <View style={{ flex: 1, backgroundColor: fullScreen && isDesktop ? '#F3F1F8' : THEME.bg }}>
+    <View style={{ flex: 1, backgroundColor: fullScreen ? '#FFFFFF' : THEME.bg }}>
       <ScrollView
         style={{ flex: 1, backgroundColor: 'transparent' }}
         contentContainerStyle={[
           styles.scrollContent,
-          isDesktop && (isUltraWide ? styles.ultraWideScrollPad : styles.desktopScrollPad),
+          isDesktop && (fullScreen ? styles.focusScrollPad : isUltraWide ? styles.ultraWideScrollPad : styles.desktopScrollPad),
           fullScreen && { paddingBottom: 36 },
         ]}
         keyboardShouldPersistTaps="handled"
@@ -145,7 +145,7 @@ function ScreenFrame({ children, fullScreen = false }: { children: React.ReactNo
         <View
           style={[
             styles.maxWidth,
-            isDesktop && (fullScreen ? styles.detailDesktopCard : styles.desktopMaxWidth),
+            isDesktop && (fullScreen ? styles.detailDesktopStage : styles.desktopMaxWidth),
           ]}
         >
           {children}
@@ -187,13 +187,11 @@ function TabsRoute() {
 
 function DetailRoute({ route }: NativeStackScreenProps<RootStackParamList, 'screen'>) {
   const { goBack } = useGame();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 960;
   const screen = route.params?.screen ?? { name: 'tabs' };
   if (screen.name === 'unit') {
     return (
-      <View style={[styles.unitViewport, isDesktop && styles.unitDesktopBg]}>
-        <View style={[styles.unitInner, isDesktop && styles.unitDesktopCard]}>
+      <View style={styles.unitViewport}>
+        <View style={styles.unitInner}>
           <ErrorBoundary variant="screen" name={`pantalla ${screen.name}`} resetKey={route.key} onExit={goBack}>
             <DetailContent screen={screen} />
           </ErrorBoundary>
@@ -453,27 +451,14 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: THEME.bg },
   scrollContent: { alignItems: 'center', flexGrow: 1 },
   desktopScrollPad: { paddingHorizontal: 28, paddingTop: 22, paddingBottom: 42 },
+  focusScrollPad: { paddingHorizontal: 32, paddingTop: 18, paddingBottom: 40 },
   ultraWideScrollPad: { paddingHorizontal: 40, paddingTop: 26, paddingBottom: 48 },
   maxWidth: { width: '100%', maxWidth: 640 },
   desktopMaxWidth: { maxWidth: 1440 },
-  detailDesktopCard: {
-    maxWidth: 920,
-    backgroundColor: THEME.bg,
-    borderRadius: 30,
-    borderWidth: 1.5,
-    borderColor: '#E8E5F0',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+  detailDesktopStage: {
+    maxWidth: 980,
+    width: '100%',
   },
-  unitViewport: { flex: 1, backgroundColor: THEME.bg, alignItems: 'center' },
-  unitDesktopBg: { backgroundColor: '#F3F1F8', paddingVertical: 20, paddingHorizontal: 24 },
-  unitInner: { flex: 1, width: '100%', maxWidth: 560 },
-  unitDesktopCard: {
-    maxWidth: 880,
-    backgroundColor: THEME.bg,
-    borderRadius: 32,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: '#E8E5F0',
-  },
+  unitViewport: { flex: 1, width: '100%', backgroundColor: '#FFFFFF' },
+  unitInner: { flex: 1, width: '100%' },
 });

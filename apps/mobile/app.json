@@ -75,7 +75,7 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#FFEBB8"
+        "backgroundColor": "#6D4AFF"
       },
       "versionCode": 1,
       "blockedPermissions": [

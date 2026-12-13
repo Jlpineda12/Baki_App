@@ -20,7 +20,7 @@ import { BakiReactionStage } from '../components/BakiReactionStage';
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { AlignmentView } from '../components/FeedbackView';
 import { FlatIcon } from '../components/FlatIcons';
-import { OptionButton } from '../components/MultipleChoice';
+import { FocusBakiPrompt, FocusBottomBar, KahootChoiceGrid } from '../components/FocusStage';
 import { PronunciationReportView } from '../components/PronunciationReportView';
 import { RecorderPanel } from '../components/RecorderPanel';
 import { AnimatedBar, haptic, PressableScale, Reveal } from '../components/motion';
@@ -646,63 +646,44 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
               ) : null}
 
             {currentRound.kind === 'mc' ? (
-              <>
-                <Text style={styles.questionText}>{currentRound.q}</Text>
-                <View style={{ gap: 9 }}>
-                  {currentRound.opts.map((opt, idx) => {
-                    const isAns = idx === currentRound.a;
-                    const state =
-                      picked === null
-                        ? 'idle'
-                        : picked === idx
-                          ? isAns
-                            ? 'right'
-                            : 'wrong'
-                          : isAns
-                            ? 'reveal'
-                            : 'idle';
-                    return (
-                      <OptionButton
-                        key={`${roundIdx}-${opt}`}
-                        index={idx}
-                        label={opt}
-                        state={state}
-                        disabled={picked !== null}
-                        onPress={() => {
-                          setPickedElapsed(Date.now() - roundStartRef.current);
-                          setPicked(idx);
-                        }}
-                      />
-                    );
-                  })}
-                </View>
+              <View style={{ gap: 20 }}>
+                <FocusBakiPrompt
+                  eyebrow={`Ronda ${roundIdx + 1}/5 · ${isEn ? currentRound.categoryLabelEn : currentRound.categoryLabelEs}`}
+                  prompt={currentRound.q}
+                  reactionKind={
+                    picked === null
+                      ? null
+                      : picked === currentRound.a
+                        ? 'combo'
+                        : 'mistake'
+                  }
+                  reactionKey={roundIdx * 10 + (picked === currentRound.a ? 1 : 2)}
+                />
+
+                <KahootChoiceGrid
+                  options={currentRound.opts}
+                  picked={picked}
+                  answerIndex={currentRound.a}
+                  onPick={(idx) => {
+                    setPickedElapsed(Date.now() - roundStartRef.current);
+                    setPicked(idx);
+                  }}
+                />
 
                 {picked !== null ? (
-                  <View style={[styles.roundFeedback, picked === currentRound.a ? styles.fbRight : styles.fbWrong]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <BakiReactionStage
-                        kind={picked === currentRound.a ? 'combo' : 'mistake'}
-                        pet={pet}
-                        stage={petStage.stage}
-                        variant="compact"
-                        replayKey={roundIdx * 10 + (picked === currentRound.a ? 1 : 2)}
-                      />
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={[styles.fbTitle, { color: picked === currentRound.a ? '#147A52' : '#B81F3D' }]}>
-                          {picked === currentRound.a
-                            ? `+${scoreDuelMcRound(true, pickedElapsed, ROUND_SECONDS * 1000)} pts`
-                            : picked === -1
-                              ? 'Se acabó el tiempo · 0 pts'
-                              : '0 pts · Siguiente ronda'}
-                        </Text>
-                        {currentRound.why ? <Text style={styles.fbWhy}>{currentRound.why}</Text> : null}
-                      </View>
-                    </View>
-                    <Button
-                      label={roundIdx === 3 ? 'Ir al reto de voz' : 'Siguiente pregunta'}
-                      icon="arrow-forward"
-                      variant={picked === currentRound.a ? 'success' : 'primary'}
-                      onPress={() => {
+                  <View style={{ marginHorizontal: -18, marginTop: 4 }}>
+                    <FocusBottomBar
+                      status={picked === currentRound.a ? 'right' : 'wrong'}
+                      title={
+                        picked === currentRound.a
+                          ? `+${scoreDuelMcRound(true, pickedElapsed, ROUND_SECONDS * 1000)} pts`
+                          : picked === -1
+                            ? 'Se acabó el tiempo · 0 pts'
+                            : '0 pts · Siguiente ronda'
+                      }
+                      detail={currentRound.why}
+                      actionLabel={roundIdx === 3 ? 'Ir al reto de voz' : 'Continuar'}
+                      onAction={() => {
                         const ok = picked === currentRound.a;
                         advanceRound({
                           index: roundIdx,
@@ -714,7 +695,7 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                     />
                   </View>
                 ) : null}
-              </>
+              </View>
             ) : (
               /* RONDA 5: RETO FINAL DE PRONUNCIACIÓN */
               <View style={{ gap: 12 }}>

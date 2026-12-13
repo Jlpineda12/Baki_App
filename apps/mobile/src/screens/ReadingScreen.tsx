@@ -5,7 +5,7 @@ import { FlatIcon } from '../components/FlatIcons';
 import { READING_PASSAGES, seededShuffle, type ReadingPassage } from '@lingopulse/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
-import { MultipleChoice } from '../components/MultipleChoice';
+import { FocusBakiPrompt, FocusBottomBar, KahootChoiceGrid } from '../components/FocusStage';
 import { BakiReactionStage } from '../components/BakiReactionStage';
 import { DailyDoneCard } from '../components/DailyDoneCard';
 import { AnimatedBar, PressableScale, Reveal } from '../components/motion';
@@ -386,14 +386,22 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
         </Reveal>
       ) : null}
 
-      {/* ETAPA 2: COMPRENSIÓN PASO A PASO (1 pregunta por pantalla + botón "Ver texto") */}
+      {/* ETAPA 2: COMPRENSIÓN EN MODO ENFOQUE LIMPIO (Duolingo × Kahoot) */}
       {stage === 'quiz' && currentQ ? (
         <Reveal key={`quiz-${qIdx}-${retrySeed}`} index={0}>
-          <Card style={{ gap: 14 }}>
+          <View style={{ gap: 20, paddingVertical: 4 }}>
             <View style={ui.rowBetween}>
-              <Eyebrow icon="help-circle">
-                Pregunta {qIdx + 1} de {shuffledQuestions.length}
-              </Eyebrow>
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <AnimatedBar
+                  value={(Object.keys(answers).length || 0.15) / Math.max(1, shuffledQuestions.length)}
+                  colors={['#18A86B', '#18A86B']}
+                  height={12}
+                  track="#EAE7F2"
+                />
+              </View>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#6E6B7B', marginRight: 8 }}>
+                {qIdx + 1} / {shuffledQuestions.length}
+              </Text>
               <PressableScale
                 onPress={() => setShowRefText((v) => !v)}
                 hapticKind="light"
@@ -403,13 +411,6 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
                 <Text style={styles.refToggleText}>{showRefText ? 'Ocultar texto' : 'Ver texto'}</Text>
               </PressableScale>
             </View>
-
-            <AnimatedBar
-              value={(Object.keys(answers).length) / Math.max(1, shuffledQuestions.length)}
-              colors={['#6D4AFF', '#22B07D']}
-              height={6}
-              track="#ECEAF3"
-            />
 
             {showRefText ? (
               <View style={styles.refDrawer}>
@@ -423,81 +424,86 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
               </View>
             ) : null}
 
-            <MultipleChoice
-              key={`${passage.id}-${retrySeed}-${qIdx}`}
-              index={qIdx}
-              question={currentQ}
+            <FocusBakiPrompt
+              eyebrow={`Reading · ${passage.title}`}
+              instruction="Comprensión de lectura"
+              prompt={currentQ.question}
+              reactionKind={
+                answers[qIdx] === undefined
+                  ? null
+                  : answers[qIdx] === currentQ.answerIndex
+                    ? 'passed'
+                    : 'mistake'
+              }
+              reactionKey={qIdx * 10 + (answers[qIdx] ?? 0)}
+            />
+
+            <KahootChoiceGrid
+              options={currentQ.options}
               picked={answers[qIdx]}
+              answerIndex={currentQ.answerIndex}
               onPick={(opt) => setAnswers((a) => ({ ...a, [qIdx]: opt }))}
             />
 
-            {/* Botones de navegación entre preguntas */}
             {answers[qIdx] !== undefined ? (
               qIdx < shuffledQuestions.length - 1 ? (
-                <Button
-                  label={`Siguiente pregunta (${qIdx + 2}/${shuffledQuestions.length}) →`}
-                  icon="arrow-forward"
-                  onPress={() => setQIdx((i) => Math.min(shuffledQuestions.length - 1, i + 1))}
+                <FocusBottomBar
+                  status={answers[qIdx] === currentQ.answerIndex ? 'right' : 'wrong'}
+                  title={answers[qIdx] === currentQ.answerIndex ? '¡Exacto!' : 'Revisa este detalle'}
+                  detail={currentQ.explanationEn}
+                  actionLabel={`Siguiente (${qIdx + 2}/${shuffledQuestions.length})`}
+                  onAction={() => setQIdx((i) => Math.min(shuffledQuestions.length - 1, i + 1))}
                 />
               ) : allAnswered && !finished ? (
                 passedReading ? (
-                  <View style={{ gap: 10 }}>
-                    {wpm ? (
-                      <Badge
-                        icon="timer-outline"
-                        label={`${Math.round(readSeconds ?? 0)} s · ${wpm} palabras/min${wpm >= 200 ? ' — ¡gran ritmo!' : ''}`}
-                        color={COLORS.emerald}
-                        bg={COLORS.emeraldSoftBg}
-                      />
-                    ) : null}
-                    <Button
-                      label={`Guardar resultado (${correct}/${shuffledQuestions.length})`}
-                      variant="success"
-                      icon="flag"
-                      onPress={() => {
-                        completeActivity({
-                          kind: 'reading',
-                          title: passage.title,
-                          refId: passage.id,
-                          score: Math.round((correct / shuffledQuestions.length) * 100),
-                        });
-                        setFinished(true);
-                      }}
-                    />
-                  </View>
+                  <FocusBottomBar
+                    status={answers[qIdx] === currentQ.answerIndex ? 'right' : 'wrong'}
+                    title={
+                      wpm
+                        ? `${correct}/${shuffledQuestions.length} · ${wpm} palabras/min`
+                        : `${correct}/${shuffledQuestions.length} correctas`
+                    }
+                    detail={currentQ.explanationEn}
+                    actionLabel="Guardar resultado"
+                    onAction={() => {
+                      completeActivity({
+                        kind: 'reading',
+                        title: passage.title,
+                        refId: passage.id,
+                        score: Math.round((correct / shuffledQuestions.length) * 100),
+                      });
+                      setFinished(true);
+                    }}
+                  />
                 ) : (
-                  <View style={{ gap: 10 }}>
-                    <Muted>
-                      Respondiste {correct}/{shuffledQuestions.length}. Revisa el texto e inténtalo de nuevo (mínimo 50% para aprobar).
-                    </Muted>
-                    <View style={ui.row}>
-                      <Button
-                        label="Releer bloques"
-                        icon="book"
-                        small
-                        variant="secondary"
-                        onPress={() => {
-                          setStage('read');
-                          setBlockIdx(0);
-                        }}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <Button
-                          label="Reintentar preguntas"
-                          icon="refresh"
-                          onPress={() => {
-                            setAnswers({});
-                            setQIdx(0);
-                            setRetrySeed((s) => s + 1);
-                          }}
-                        />
-                      </View>
-                    </View>
-                  </View>
+                  <FocusBottomBar
+                    status="wrong"
+                    title={`Respondiste ${correct}/${shuffledQuestions.length}`}
+                    detail="Necesitas al menos 50% para aprobar. Puedes releer los bloques o reintentar."
+                    secondaryLabel="Releer texto"
+                    onSecondary={() => {
+                      setStage('read');
+                      setBlockIdx(0);
+                    }}
+                    actionLabel="Reintentar preguntas"
+                    onAction={() => {
+                      setAnswers({});
+                      setQIdx(0);
+                      setRetrySeed((s) => s + 1);
+                    }}
+                  />
                 )
               ) : null
-            ) : null}
-          </Card>
+            ) : (
+              <FocusBottomBar
+                status="idle"
+                title="Elige la respuesta según el texto"
+                actionLabel="Comprobar"
+                actionDisabled
+                onAction={() => undefined}
+              />
+            )}
+          </View>
         </Reveal>
       ) : null}
 

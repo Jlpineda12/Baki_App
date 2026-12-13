@@ -3,108 +3,69 @@ interface Props {
   height?: number;
 }
 const { height = 34 } = Astro.props;
-const markSize = Math.round(height * 1.12);
-const wordHeight = Math.round(height * 0.78);
-const wordWidth = Math.round(wordHeight * (214 / 76));
-const uid = `bw-${height}-${Math.random().toString(36).slice(2, 7)}`;
+const wordHeight = Math.round(height * 0.84);
+const wordWidth = Math.round(wordHeight * (242 / 84));
 ---
 
-<span class="baki-brand group inline-flex items-center gap-2 select-none" aria-label="Baki">
-  <!-- Isotipo natural oficial de Baki (sin caja morada, cálido y expresivo) -->
-  <svg
-    width={markSize}
-    height={markSize}
-    viewBox="0 0 120 120"
-    fill="none"
-    shape-rendering="geometricPrecision"
-    aria-hidden="true"
-    class="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:rotate-[-3deg]"
-  >
+<span class="baki-brand group inline-flex items-center gap-2.5 select-none" aria-label="Baki">
+  <!-- Isotipo oficial Baki (BrandMark.tsx) con ojos vivos -->
+  <svg width={height} height={height} viewBox="0 0 80 80" fill="none" shape-rendering="geometricPrecision" aria-hidden="true" class="transition-transform duration-300 group-hover:-translate-y-0.5">
     <defs>
-      <linearGradient id={`${uid}-body`} x1="28" y1="22" x2="94" y2="108" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#FFF2CC" />
-        <stop offset="46%" stop-color="#FACB66" />
-        <stop offset="100%" stop-color="#E59824" />
-      </linearGradient>
-      <radialGradient id={`${uid}-glow`} cx="44%" cy="54%" r="48%">
-        <stop offset="0%" stop-color="#FFF9E6" stop-opacity="0.72" />
-        <stop offset="100%" stop-color="#FACB66" stop-opacity="0" />
-      </radialGradient>
-      <linearGradient id={`${uid}-glaze`} x1="30" y1="14" x2="88" y2="60" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#76412A" />
-        <stop offset="50%" stop-color="#4D2617" />
-        <stop offset="100%" stop-color="#35180E" />
-      </linearGradient>
-      <clipPath id={`${uid}-clip`}>
-        <path d="M 22 57 C 22 29 37 17 60 17 C 83 17 98 29 98 57 L 100 81 C 101 98 87 107 60 107 C 33 107 19 98 20 81 Z" />
+      <clipPath id={`baki-iso-${height}`}>
+        <path d="M 16 32 C 16 20 24 15 40 15 C 56 15 64 20 64 32 L 66 56 C 66 66 58 72 40 72 C 22 72 14 66 14 56 Z" />
       </clipPath>
     </defs>
-
-    <g transform="translate(60 62) scale(1.06) translate(-60 -62)">
-      <ellipse cx="60" cy="109.5" rx="34" ry="5" fill="#5A2F18" opacity="0.16" />
-      <g transform="rotate(-1.8 60 64)">
-        <g clip-path={`url(#${uid}-clip)`}>
-          <path d="M 22 57 C 22 29 37 17 60 17 C 83 17 98 29 98 57 L 100 81 C 101 98 87 107 60 107 C 33 107 19 98 20 81 Z" fill={`url(#${uid}-body)`} />
-          <ellipse cx="55" cy="68" rx="34" ry="26" fill={`url(#${uid}-glow)`} />
-          <path d="M 14 91 C 30 102 90 102 106 91 L 108 114 H 12 Z" fill="#CD7E18" opacity="0.34" />
-          <path d="M 15 12 H 105 V 46 C 98 53 90 52.5 86 45.8 C 82.5 40 76 40.5 72.5 48 C 68.5 56.5 59.5 56.5 55.5 47.8 C 52 40.5 45.5 41 42 47.2 C 38 54 29.5 53.5 25.5 46 C 22.5 40.5 18.5 42 15 45 Z" fill="#A85E12" opacity="0.25" transform="translate(0 3.2)" />
-          <path d="M 15 12 H 105 V 44 C 98 51 90 50.5 86 43.8 C 82.5 38 76 38.5 72.5 46 C 68.5 54.5 59.5 54.5 55.5 45.8 C 52 38.5 45.5 39 42 45.2 C 38 52 29.5 51.5 25.5 44 C 22.5 38.5 18.5 40 15 43 Z" fill={`url(#${uid}-glaze)`} />
-          <path d="M 35 30.5 C 40.5 24.5 49 22 56.5 22.4" stroke="#B67B5E" stroke-width="4.4" stroke-linecap="round" opacity="0.48" />
-          <circle cx="63.5" cy="23.2" r="2.1" fill="#B67B5E" opacity="0.48" />
-        </g>
-
-        <path d="M 36.5 54.8 C 40 52.4 45.2 52.4 48.5 54.6" stroke="#7A441F" stroke-width="2.5" stroke-linecap="round" opacity="0.45" />
-        <path d="M 71.5 54.6 C 74.8 52.4 80 52.4 83.5 54.8" stroke="#7A441F" stroke-width="2.5" stroke-linecap="round" opacity="0.45" />
-
-        <ellipse cx="29.8" cy="79.8" rx="7.8" ry="4.6" fill="#FF7349" opacity="0.38" />
-        <ellipse cx="90.2" cy="79.8" rx="7.8" ry="4.6" fill="#FF7349" opacity="0.38" />
-
-        <g class="baki-eyes">
-          <ellipse cx="43.5" cy="68.8" rx="10.4" ry="12.2" fill="#FFFFFF" />
-          <ellipse cx="45.0" cy="69.5" rx="7.1" ry="8.8" fill="#211410" />
-          <path d="M 41 75.2 C 43.2 77.2 46.8 77.2 49 75.2" stroke="#6E3E26" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
-          <circle cx="42.1" cy="65.0" r="3.2" fill="#FFFFFF" />
-          <circle cx="48.2" cy="73.6" r="1.45" fill="#FFFFFF" opacity="0.9" />
-
-          <ellipse cx="76.5" cy="68.8" rx="10.4" ry="12.2" fill="#FFFFFF" />
-          <ellipse cx="75.0" cy="69.5" rx="7.1" ry="8.8" fill="#211410" />
-          <path d="M 71 75.2 C 73.2 77.2 76.8 77.2 79 75.2" stroke="#6E3E26" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
-          <circle cx="72.1" cy="65.0" r="3.2" fill="#FFFFFF" />
-          <circle cx="78.2" cy="73.6" r="1.45" fill="#FFFFFF" opacity="0.9" />
-        </g>
-
-        <path d="M 51.2 79.8 C 51.2 79.8 53.8 90.4 60 90.4 C 66.2 90.4 68.8 79.8 68.8 79.8 C 65 81.8 55 81.8 51.2 79.8 Z" fill="#3C1B10" />
-        <path d="M 55.0 87.3 C 57.4 85.0 62.6 85.0 65.0 87.3 C 63.4 89.4 61.8 90.2 60 90.2 C 58.2 90.2 56.6 89.4 55.0 87.3 Z" fill="#FF8474" />
-        <path d="M 50.4 79.5 C 54.4 82.0 65.6 82.0 69.6 79.5" stroke="#3C1B10" stroke-width="2.6" stroke-linecap="round" />
+    <rect x="0" y="0" width="80" height="80" rx="24" fill="#6D4AFF" />
+    <circle cx="11" cy="29" r="2.5" fill="#FFCA3A" />
+    <circle cx="69" cy="47" r="2.5" fill="#FFFFFF" opacity="0.7" />
+    <g transform="rotate(-5 40 46)">
+      <path d="M 40 5.5 C 43 9.5 43.2 13 40 14.8 C 36.8 13 37 9.5 40 5.5 Z" fill="#FFCA3A" />
+      <g clip-path={`url(#baki-iso-${height})`}>
+        <path d="M 16 32 C 16 20 24 15 40 15 C 56 15 64 20 64 32 L 66 56 C 66 66 58 72 40 72 C 22 72 14 66 14 56 Z" fill="#FFFFFF" />
+        <path d="M 10 12 H 70 V 31 C 66 36 60 36 57 31 C 54 27 50 28 48 33 C 45.5 39 39.5 38.5 38 32 C 36.5 27 31 27.5 28 32 C 24.5 37 18.5 36.5 15 31 C 13 28 11 29 10 31 Z" fill="#E6DEFF" />
+      </g>
+      <g class="baki-eyes">
+        <rect x="27.5" y="42" width="7.2" height="14.5" rx="3.6" fill="#181920" />
+        <rect x="45.3" y="42" width="7.2" height="14.5" rx="3.6" fill="#181920" />
       </g>
     </g>
   </svg>
 
-  <!-- Logotipo tipográfico oficial en SVG puro ("baki" con punto dorado cálido) -->
-  <svg width={wordWidth} height={wordHeight} viewBox="0 0 214 76" fill="none" shape-rendering="geometricPrecision" aria-hidden="true">
-    <path
-      fill-rule="evenodd"
-      fill="#231814"
-      d="M 12 12 C 12 7.8 15.2 4.8 19.4 4.8 C 23.6 4.8 26.8 7.8 26.8 12 L 26.8 26.8 C 30.8 23.4 35.8 21.6 41.6 21.6 C 56.4 21.6 66.2 32.4 66.2 47.4 C 66.2 62.4 56.2 72.8 41.2 72.8 C 34.4 72.8 29.0 70.4 25.6 66.4 L 25.6 67.2 C 25.6 70.6 22.8 72.6 19.2 72.6 C 15.2 72.6 12 69.8 12 65.6 Z M 39.8 34.8 C 33.4 34.8 28.6 39.8 28.6 47.2 C 28.6 54.6 33.4 59.6 39.8 59.6 C 46.2 59.6 50.8 54.6 50.8 47.2 C 50.8 39.8 46.2 34.8 39.8 34.8 Z"
-    />
-    <path
-      fill-rule="evenodd"
-      fill="#231814"
-      d="M 97.6 21.6 C 112.4 21.6 122.4 31.4 122.4 46.8 L 122.4 65.2 C 122.4 69.4 119.2 72.6 115.0 72.6 C 111.2 72.6 108.4 70.2 108.0 66.6 C 104.2 70.8 98.4 72.8 91.6 72.8 C 77.4 72.8 68.4 62.4 68.4 47.4 C 68.4 32.2 79.4 21.6 97.6 21.6 Z M 94.8 34.8 C 88.2 34.8 83.6 39.8 83.6 47.2 C 83.6 54.6 88.2 59.6 94.8 59.6 C 101.4 59.6 106.2 54.6 106.2 47.2 C 106.2 39.8 101.4 34.8 94.8 34.8 Z"
-    />
-    <rect x="131.5" y="4.8" width="14.8" height="67.8" rx="7.4" fill="#231814" />
-    <path
-      fill="#231814"
-      d="M 141.5 47.8 L 163.2 25.0 C 166.0 22.0 170.7 21.8 173.8 24.5 C 176.9 27.2 177.1 32.0 174.3 35.1 L 155.8 54.6 L 141.5 54.6 Z"
-    />
-    <path
-      fill="#231814"
-      d="M 142.5 45.2 L 158.2 45.2 L 176.2 61.6 C 179.0 64.5 178.7 69.2 175.6 71.7 C 172.5 74.1 168.0 73.6 165.4 70.6 L 142.5 50.8 Z"
-    />
-    <rect x="187.5" y="23.4" width="14.8" height="49.2" rx="7.4" fill="#231814" />
-    <g class="baki-logo-dot">
-      <circle cx="194.9" cy="11.8" r="8.0" fill="#E88B1E" />
-      <circle cx="192.4" cy="9.4" r="2.3" fill="#FFF0C2" opacity="0.88" />
+  <!-- Logotipo escultórico oficial en SVG puro ("baki" con mini-Baki saltando en la i) -->
+  <svg width={wordWidth} height={wordHeight} viewBox="0 0 242 84" fill="none" shape-rendering="geometricPrecision" aria-hidden="true">
+    <g transform="rotate(-3 38 48)">
+      <path
+        fill-rule="evenodd"
+        fill="#181920"
+        d="M 18 14 C 18 9.6 21.6 6.5 25.8 6.5 C 30 6.5 33.4 9.6 33.4 14 L 33.4 29.5 C 37.2 26.2 42 24.5 47.8 24.5 C 62.6 24.5 72 35.2 72 50.8 C 72 66.4 62.2 76.8 47 76.8 C 39.2 76.8 33.4 74 29.8 69.8 C 28.6 73.2 26.2 75.5 23.2 75.5 C 19.6 75.5 18 72.5 18 68 Z M 46.5 38.5 C 40.5 38.5 36.2 43.2 36.2 50.6 C 36.2 58 40.5 62.8 46.5 62.8 C 52.6 62.8 56.6 58 56.6 50.6 C 56.6 43.2 52.6 38.5 46.5 38.5 Z"
+      />
     </g>
+    <g transform="rotate(2.4 109 52)">
+      <path
+        fill-rule="evenodd"
+        fill="#181920"
+        d="M 109.5 24.5 C 125 24.5 135.5 34.4 135.5 50.2 L 135.5 65.5 C 135.5 70.6 137.8 73.2 140 74.2 C 136.5 77 128.4 77.6 123.5 73.8 C 122 72.6 121 70.6 120.5 68.5 C 116.4 74.4 109.6 77.2 101 77.2 C 86.8 77.2 77.2 66.5 77.2 51 C 77.2 35.2 88.4 24.5 109.5 24.5 Z M 104.2 38.6 C 97.6 38.6 93.2 43.4 93.2 50.8 C 93.2 58.2 97.6 63 104.2 63 C 111 63 115.6 58.2 115.6 50.8 C 115.6 43.4 111 38.6 104.2 38.6 Z"
+      />
+    </g>
+    <g transform="rotate(-1.8 174 44)">
+      <rect x="148" y="7.5" width="15.8" height="69" rx="7.9" fill="#181920" />
+      <path
+        fill="#181920"
+        d="M 161 52 C 169 44 176 34 182.2 28.2 C 185.4 25.2 190.4 25.2 193.5 28.4 C 196.5 31.5 196.2 36.4 192.8 39.8 C 186.6 46 178 52.4 170 57.4 Z"
+      />
+      <path
+        fill="#181920"
+        d="M 165.5 49 C 175 49 186.2 56.2 194.8 66.2 C 197.6 69.5 196.8 74.4 193.2 76.6 C 189.5 78.8 184.8 78 181.8 74.4 C 175.8 66.6 168 60.5 160 58 Z"
+      />
+    </g>
+    <g transform="rotate(2.2 215 50)">
+      <rect x="206.8" y="25" width="15.6" height="51.2" rx="7.8" fill="#181920" />
+    </g>
+    <g class="baki-logo-dot" transform="rotate(-10 215 11)">
+      <rect x="205" y="2" width="19.5" height="16.8" rx="6.5" fill="#6D4AFF" />
+      <rect x="210.5" y="7.6" width="2.5" height="5.4" rx="1.25" fill="#FFFFFF" />
+      <rect x="216.6" y="7.6" width="2.5" height="5.4" rx="1.25" fill="#FFFFFF" />
+    </g>
+    <circle cx="232" cy="7.5" r="3.6" fill="#FF7A3D" />
   </svg>
 </span>

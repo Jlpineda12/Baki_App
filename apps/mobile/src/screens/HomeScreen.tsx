@@ -19,11 +19,11 @@ import { LEVEL_DIFFICULTY_ES } from '../components/GameIslands';
 import { BakiBuddy, BakiSpeechBubble, type BakiState } from '../components/BakiBuddy';
 import { BakiReactionStage } from '../components/BakiReactionStage';
 import { FlatIcon, type FlatIconName } from '../components/FlatIcons';
-import { OptionButton } from '../components/MultipleChoice';
+import { FocusBakiPrompt, FocusBottomBar, FocusModal, KahootChoiceGrid } from '../components/FocusStage';
 import { AnimatedBar, haptic, PressableScale, Reveal } from '../components/motion';
 import { Badge, Button, Card, ui, type IconName } from '../components/ui';
 import { displayPetName, moodMessage } from '../game/pet';
-import { sayEnglish } from '../services/neuralTts';
+import { sayEnglish, stopAllAudio } from '../services/neuralTts';
 import { FONTS, PASTEL, RADIUS, SHADOW, THEME, TYPE, type GradientKey } from '../theme/colors';
 import { eventMissions } from '../game/events';
 import { LEAGUE_TIERS } from '../game/league';
@@ -743,151 +743,125 @@ export function HomeScreen() {
       </Reveal>
 
       {trapOpen ? (
-        <Reveal index={0}>
+        <FocusModal
+          visible={trapOpen}
+          onClose={() => {
+            stopAllAudio();
+            setTrapOpen(false);
+          }}
+          progress={
+            spanglishDoneToday
+              ? 1
+              : (trapIdx + (trapPicked !== null ? 1 : 0.15)) / Math.max(1, levelTraps.length)
+          }
+          stepLabel={
+            spanglishDoneToday
+              ? `${levelTraps.length}/${levelTraps.length}`
+              : `${Math.min(trapIdx + 1, levelTraps.length)} / ${levelTraps.length}`
+          }
+          accentColor="#18A86B"
+          footer={
+            spanglishDoneToday ? (
+              <FocusBottomBar
+                status="right"
+                title="¡Spanglish de hoy dominado!"
+                detail={`Ya completaste tus ${SPANGLISH_DAILY_COUNT} retos hoy. Mañana llegan 5 nuevos.`}
+                actionLabel="Volver al inicio"
+                onAction={() => setTrapOpen(false)}
+              />
+            ) : trapPicked !== null ? (
+              <FocusBottomBar
+                status={trapPicked === currentTrap.answerIndex ? 'right' : 'wrong'}
+                title={
+                  trapPicked === currentTrap.answerIndex
+                    ? '¡Exacto! Así suena natural'
+                    : `Natural: “${currentTrap.naturalSentence}”`
+                }
+                detail={currentTrap.whyEs}
+                actionLabel={trapIdx + 1 >= levelTraps.length ? 'Terminar reto' : 'Continuar'}
+                onAction={() => {
+                  stopAllAudio();
+                  if (trapIdx + 1 >= levelTraps.length) {
+                    const pct = Math.round((trapRight / Math.max(1, levelTraps.length)) * 100);
+                    markDoneToday('spanglish:daily');
+                    completeActivity({
+                      kind: 'daily',
+                      title: `Cazador de Spanglish (${levelTraps.length}/${levelTraps.length})`,
+                      score: pct,
+                    });
+                    setTrapPicked(null);
+                    setTrapIdx(0);
+                    setTrapRight(0);
+                  } else {
+                    setTrapPicked(null);
+                    setTrapIdx((i) => i + 1);
+                  }
+                }}
+              />
+            ) : (
+              <FocusBottomBar
+                status="idle"
+                title="Elige cómo lo diría un hablante nativo"
+                actionLabel="Comprobar"
+                actionDisabled
+                onAction={() => undefined}
+              />
+            )
+          }
+        >
           {spanglishDoneToday ? (
-            <View style={[styles.trapCard, { alignItems: 'center', gap: 10, paddingVertical: 20 }]}>
+            <View style={{ alignItems: 'center', gap: 14, paddingVertical: 20 }}>
               <BakiReactionStage kind="perfect" pet={pet} stage={petStage.stage} variant="hero" />
               <Badge label="Completado hoy · 5/5" color={THEME.green} bg={PASTEL.mint} icon="checkmark-circle" />
-              <Text style={styles.trapTitle}>¡Spanglish de hoy dominado!</Text>
-              <Text style={[TYPE.subhead, { textAlign: 'center' }]}>
+              <Text style={[styles.trapTitle, { fontSize: 26, textAlign: 'center' }]}>¡Spanglish de hoy dominado!</Text>
+              <Text style={[TYPE.subhead, { textAlign: 'center', maxWidth: 420 }]}>
                 Ya completaste tus {SPANGLISH_DAILY_COUNT} retos de Spanglish hoy. Mañana llegan 5 expresiones nuevas.
               </Text>
-              <Button label="Cerrar" small variant="secondary" onPress={() => setTrapOpen(false)} />
             </View>
           ) : (
-          <View style={styles.trapCard}>
-            <View style={styles.trapHead}>
-              <View style={styles.trapHeadIcon}>
-                <FlatIcon name="bolt" size={20} color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.trapTitle}>Cazador de Spanglish</Text>
-                <Text style={styles.trapSub}>
-                  Reto {Math.min(trapIdx + 1, levelTraps.length)} de {levelTraps.length} · Elige cómo lo diría un nativo
-                </Text>
-              </View>
-              <Badge label={currentTrap.level} bg="#FFFFFF" color="#6D4AFF" />
-            </View>
-
-            {/* Barra segmentada estilo Modo Quiz Kahoot×Duolingo */}
-            <View style={{ flexDirection: 'row', gap: 5 }}>
-              {levelTraps.map((lt, sIdx) => (
-                <View
-                  key={lt.id}
-                  style={{
-                    flex: sIdx === trapIdx ? 1.5 : 1,
-                    height: sIdx === trapIdx ? 8 : 6,
-                    borderRadius: 999,
-                    backgroundColor:
-                      sIdx < trapIdx ? THEME.green : sIdx === trapIdx ? '#6D4AFF' : '#E9E6F2',
-                  }}
-                />
-              ))}
-            </View>
-
-            <View style={styles.trapWrongBox}>
-              <View style={styles.trapTagRow}>
-                <FlatIcon name="close-circle" size={16} color={THEME.red} />
-                <Text style={styles.trapWrongLabel}>Evita decir</Text>
-              </View>
-              <Text style={styles.trapWrongText}>“{currentTrap.spanglishSentence}”</Text>
-            </View>
-
-            <View style={{ gap: 9 }}>
-              {currentTrap.options.map((opt, idx) => {
-                const isAnswer = idx === currentTrap.answerIndex;
-                const state =
+            <View style={{ gap: 22 }}>
+              <FocusBakiPrompt
+                eyebrow={`Cazador de Spanglish · Nivel ${currentTrap.level}`}
+                instruction="¿Cómo lo diría un nativo?"
+                prompt={`Evita decir: “${currentTrap.spanglishSentence}”`}
+                reactionKind={
                   trapPicked === null
-                    ? 'idle'
-                    : trapPicked === idx
-                      ? isAnswer
-                        ? 'right'
-                        : 'wrong'
-                      : isAnswer
-                        ? 'reveal'
-                        : 'idle';
-                return (
-                  <OptionButton
-                    key={opt}
-                    index={idx}
-                    label={opt}
-                    state={state}
-                    disabled={trapPicked !== null}
-                    onPress={() => {
-                      setTrapPicked(idx);
-                      if (idx === currentTrap.answerIndex) {
-                        setTrapRight((c) => c + 1);
-                      } else {
-                        recordMistake({
-                          source: 'spanglish',
-                          q: `Spanglish · Evita “${currentTrap.spanglishSentence}”. ¿Cómo lo diría un nativo?`,
-                          opts: currentTrap.options,
-                          a: currentTrap.answerIndex,
-                          why: `${currentTrap.naturalSentence} — ${currentTrap.whyEs}`,
-                          speak: currentTrap.naturalSentence,
-                        });
-                      }
-                    }}
-                  />
-                );
-              })}
-            </View>
+                    ? null
+                    : trapPicked === currentTrap.answerIndex
+                      ? 'passed'
+                      : 'mistake'
+                }
+                reactionKey={trapIdx * 10 + (trapPicked ?? 0)}
+                onSpeak={
+                  trapPicked !== null
+                    ? () => sayEnglish(currentTrap.naturalSentence, locale)
+                    : undefined
+                }
+              />
 
-            {trapPicked !== null ? (
-              <View style={styles.trapExplainBox}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <BakiReactionStage
-                    kind={trapPicked === currentTrap.answerIndex ? 'passed' : 'mistake'}
-                    pet={pet}
-                    stage={petStage.stage}
-                    variant="compact"
-                    replayKey={trapIdx * 10 + trapPicked}
-                  />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <View style={ui.rowBetween}>
-                      <View style={[ui.row, { flex: 1 }]}>
-                        <FlatIcon name="check-circle" size={18} color={THEME.green} />
-                        <Text style={styles.trapNaturalText}>{currentTrap.naturalSentence}</Text>
-                      </View>
-                      <PressableScale
-                        onPress={() => sayEnglish(currentTrap.naturalSentence, locale)}
-                        hapticKind="light"
-                        style={styles.listenMiniBtn}
-                      >
-                        <FlatIcon name="volume" size={15} color={THEME.green} />
-                        <Text style={styles.listenMiniText}>Escuchar</Text>
-                      </PressableScale>
-                    </View>
-                    <Text style={TYPE.footnote}>{currentTrap.whyEs}</Text>
-                  </View>
-                </View>
-                <Button
-                  label={trapIdx + 1 >= levelTraps.length ? 'Terminar reto de hoy' : 'Siguiente reto'}
-                  icon={trapIdx + 1 >= levelTraps.length ? 'checkmark-circle' : 'arrow-right'}
-                  small
-                  onPress={() => {
-                    if (trapIdx + 1 >= levelTraps.length) {
-                      const pct = Math.round((trapRight / Math.max(1, levelTraps.length)) * 100);
-                      markDoneToday('spanglish:daily');
-                      completeActivity({
-                        kind: 'daily',
-                        title: `Cazador de Spanglish (${levelTraps.length}/${levelTraps.length})`,
-                        score: pct,
-                      });
-                      setTrapPicked(null);
-                      setTrapIdx(0);
-                      setTrapRight(0);
-                    } else {
-                      setTrapPicked(null);
-                      setTrapIdx((i) => i + 1);
-                    }
-                  }}
-                />
-              </View>
-            ) : null}
-          </View>
+              <KahootChoiceGrid
+                options={currentTrap.options}
+                picked={trapPicked}
+                answerIndex={currentTrap.answerIndex}
+                onPick={(idx) => {
+                  setTrapPicked(idx);
+                  if (idx === currentTrap.answerIndex) {
+                    setTrapRight((c) => c + 1);
+                  } else {
+                    recordMistake({
+                      source: 'spanglish',
+                      q: `Spanglish · Evita “${currentTrap.spanglishSentence}”. ¿Cómo lo diría un nativo?`,
+                      opts: currentTrap.options,
+                      a: currentTrap.answerIndex,
+                      why: `${currentTrap.naturalSentence} — ${currentTrap.whyEs}`,
+                      speak: currentTrap.naturalSentence,
+                    });
+                  }
+                }}
+              />
+            </View>
           )}
-        </Reveal>
+        </FocusModal>
       ) : null}
 
       <PressableScale

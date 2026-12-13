@@ -15,7 +15,7 @@ import { AlignmentView } from '../components/FeedbackView';
 import { BakiReactionStage } from '../components/BakiReactionStage';
 import { DailyDoneCard } from '../components/DailyDoneCard';
 import { FlatIcon } from '../components/FlatIcons';
-import { MultipleChoice } from '../components/MultipleChoice';
+import { FocusBakiPrompt, FocusBottomBar, KahootChoiceGrid } from '../components/FocusStage';
 import { AnimatedBar, PressableScale } from '../components/motion';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ScreenHeader, ui } from '../components/ui';
 import { stopAllAudio } from '../services/neuralTts';
@@ -88,6 +88,7 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
   const [plays, setPlays] = useState(0);
   const [showTranscript, setShowTranscript] = useState(false);
   const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [qIdx, setQIdx] = useState(0);
   const [dictIdx, setDictIdx] = useState(0);
   const [dictText, setDictText] = useState('');
   const [dictResults, setDictResults] = useState<AlignmentResult[]>([]);
@@ -149,6 +150,7 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
     setSlow(false);
     setShowTranscript(false);
     setAnswers({});
+    setQIdx(0);
     setDictIdx(0);
     setDictText('');
     setDictResults([]);
@@ -272,31 +274,79 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
         ) : null}
       </Card>
 
-      <Card>
-        <Eyebrow icon="help-circle">Comprensión</Eyebrow>
+      <View style={{ gap: 18 }}>
         {plays === 0 ? (
-          <Muted>Reproduce el audio al menos una vez arriba para desbloquear las preguntas de comprensión.</Muted>
-        ) : (
-          <>
-            {shuffledQuestions.map((q, i) => (
-              <MultipleChoice
-                key={`${track.id}-${attempt}-${i}`}
-                index={i}
-                question={q}
-                picked={answers[i]}
-                onPick={(opt) => setAnswers((a) => ({ ...a, [i]: opt }))}
+          <Card>
+            <Eyebrow icon="help-circle">Comprensión</Eyebrow>
+            <Muted>Reproduce el audio al menos una vez arriba para desbloquear las preguntas de comprensión.</Muted>
+          </Card>
+        ) : shuffledQuestions[qIdx] ? (
+          <View style={{ gap: 18 }}>
+            <View style={ui.rowBetween}>
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <AnimatedBar
+                  value={(Object.keys(answers).length || 0.15) / Math.max(1, shuffledQuestions.length)}
+                  colors={['#6D4AFF', '#18A86B']}
+                  height={12}
+                  track="#EAE7F2"
+                />
+              </View>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#6E6B7B' }}>
+                {qIdx + 1} / {shuffledQuestions.length}
+              </Text>
+            </View>
+
+            <FocusBakiPrompt
+              eyebrow="Listening · Comprensión"
+              instruction="Responde según lo que escuchaste"
+              prompt={shuffledQuestions[qIdx]!.question}
+              reactionKind={
+                answers[qIdx] === undefined
+                  ? null
+                  : answers[qIdx] === shuffledQuestions[qIdx]!.answerIndex
+                    ? 'passed'
+                    : 'mistake'
+              }
+              reactionKey={qIdx * 10 + (answers[qIdx] ?? 0)}
+              onSpeak={playsLeft !== 0 && !playing ? play : undefined}
+            />
+
+            <KahootChoiceGrid
+              options={shuffledQuestions[qIdx]!.options}
+              picked={answers[qIdx]}
+              answerIndex={shuffledQuestions[qIdx]!.answerIndex}
+              onPick={(opt) => setAnswers((a) => ({ ...a, [qIdx]: opt }))}
+            />
+
+            {answers[qIdx] !== undefined ? (
+              <FocusBottomBar
+                status={answers[qIdx] === shuffledQuestions[qIdx]!.answerIndex ? 'right' : 'wrong'}
+                title={
+                  answers[qIdx] === shuffledQuestions[qIdx]!.answerIndex
+                    ? '¡Excelente oído!'
+                    : 'Detalle clave del audio'
+                }
+                detail={shuffledQuestions[qIdx]!.explanationEn}
+                actionLabel={
+                  qIdx < shuffledQuestions.length - 1
+                    ? `Siguiente (${qIdx + 2}/${shuffledQuestions.length})`
+                    : `${correct}/${shuffledQuestions.length} listas ✓`
+                }
+                actionDisabled={qIdx >= shuffledQuestions.length - 1}
+                onAction={() => setQIdx((i) => Math.min(shuffledQuestions.length - 1, i + 1))}
               />
-            ))}
-            {allAnswered ? (
-              <Badge
-                label={`${correct}/${shuffledQuestions.length} correctas`}
-                color={passedListening ? COLORS.emerald : COLORS.accentBlue}
-                bg={passedListening ? COLORS.emeraldSoftBg : COLORS.accentSoftBg}
+            ) : (
+              <FocusBottomBar
+                status="idle"
+                title="Elige la opción correcta"
+                actionLabel="Comprobar"
+                actionDisabled
+                onAction={() => undefined}
               />
-            ) : null}
-          </>
-        )}
-      </Card>
+            )}
+          </View>
+        ) : null}
+      </View>
 
       <Card>
         <Eyebrow icon="keypad">Dictado {Math.min(dictIdx + 1, track.dictation.length)}/{track.dictation.length}</Eyebrow>
@@ -362,6 +412,7 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
               icon="refresh"
               onPress={() => {
                 setAnswers({});
+                setQIdx(0);
                 setAttempt((a) => a + 1);
               }}
             />
