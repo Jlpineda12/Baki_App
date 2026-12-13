@@ -54,7 +54,11 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then((res) => {
-        if (res.ok && url.origin === self.location.origin && url.pathname.startsWith('/_expo/')) {
+        if (
+          res.ok &&
+          url.origin === self.location.origin &&
+          (url.pathname.startsWith('/_expo/') || url.pathname.startsWith('/rive/'))
+        ) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => undefined);
         }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
-import { CEFR_LEVEL_META } from '@lingopulse/shared';
+import { CEFR_LEVEL_META, CEFR_LEVELS } from '@lingopulse/shared';
 import { Text, TextInput } from '../i18n';
 import { useGame } from '../context/GameContext';
 import { useAppState } from '../context/AppStateContext';
@@ -67,7 +67,7 @@ function OptionGroup({ label, children }: { label: string; children: React.React
  * - Privacidad, soporte y eliminación segura con botones cómodos.
  */
 export function SettingsScreen() {
-  const { goBack, currentAccount, pet, petStage, progress, streakView, logout, deleteAccount, replayTutorial, openScreen, setTab } = useGame();
+  const { goBack, currentAccount, pet, petStage, progress, setLevel, streakView, logout, deleteAccount, replayTutorial, openScreen, setTab } = useGame();
   const [consent, setConsent] = useState<boolean | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
@@ -109,6 +109,26 @@ export function SettingsScreen() {
             </View>
           </View>
         </View>
+      </Reveal>
+
+      {/* Selector de nivel CEFR */}
+      <Reveal index={1}>
+        <Card style={{ gap: 10 }}>
+          <Text style={styles.cardHeading}>Nivel de inglés (CEFR)</Text>
+          <View style={styles.optionChips}>
+            {CEFR_LEVELS.map((lvl) => (
+              <Chip
+                key={lvl}
+                label={lvl}
+                active={progress.level === lvl}
+                onPress={() => {
+                  setLevel(lvl);
+                  playSfx('tap');
+                }}
+              />
+            ))}
+          </View>
+        </Card>
       </Reveal>
 
       {/* Voz, audio y meta diaria */}

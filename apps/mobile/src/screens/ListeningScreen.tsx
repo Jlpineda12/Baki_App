@@ -12,6 +12,7 @@ import {
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { AlignmentView } from '../components/FeedbackView';
+import { BakiReactionStage } from '../components/BakiReactionStage';
 import { DailyDoneCard } from '../components/DailyDoneCard';
 import { FlatIcon } from '../components/FlatIcons';
 import { MultipleChoice } from '../components/MultipleChoice';
@@ -71,7 +72,7 @@ function AudioWaveBars({ active }: { active: boolean }) {
 }
 
 export function ListeningScreen({ trackId, embedded = false }: { trackId?: string; embedded?: boolean }) {
-  const { goBack, completeActivity, progress, isDoneToday, countDoneToday } = useGame();
+  const { goBack, completeActivity, progress, isDoneToday, countDoneToday, pet, petStage } = useGame();
   const { locale } = useAppState();
   const [track, setTrack] = useState<ListeningTrack>(
     () =>
@@ -375,11 +376,23 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
           />
         )
       ) : embedded ? (
-        <Card tone="green">
+        <Card tone="green" style={{ alignItems: 'center', gap: 10 }}>
+          <BakiReactionStage
+            kind={correct === shuffledQuestions.length ? 'perfect' : 'passed'}
+            pet={pet}
+            stage={petStage.stage}
+            variant="hero"
+          />
           <Text style={styles.done}>Listening completado</Text>
         </Card>
       ) : (
-        <Card tone="green">
+        <Card tone="green" style={{ alignItems: 'center', gap: 10 }}>
+          <BakiReactionStage
+            kind={correct === shuffledQuestions.length ? 'perfect' : 'passed'}
+            pet={pet}
+            stage={petStage.stage}
+            variant="hero"
+          />
           <Text style={styles.done}>Listening completado</Text>
           {countDoneToday('listening:') < MAX_DAILY_LISTENING ? (
             <>

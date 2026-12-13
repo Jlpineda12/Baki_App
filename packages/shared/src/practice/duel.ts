@@ -119,9 +119,13 @@ export function scoreDuelPronRound(pronScore: number): number {
  * estrictamente calibradas al nivel CEFR (`A1..C2`) para ambos retadores.
  */
 export function buildDuelMatch(level: PracticeLevel, seed: string): DuelRound[] {
-  const spanish = uiLanguageFor(level) === 'es';
+  // Los duelos arrancan en B1: A1–A2 llevan apoyo en español y B1–C2 van 100% en inglés.
+  const spanish = level === 'A1' || level === 'A2';
+  const hasSpanish = (s: string | undefined) => Boolean(s && /[áéíóúñ¿¡]/.test(s));
   const units = unitsForLevel(level);
-  const allBank = units.flatMap((u) => unitQuestionBank(u)).filter((q) => !q.kind || q.kind === 'mc');
+  const allBank = units
+    .flatMap((u) => unitQuestionBank(u))
+    .filter((q) => (!q.kind || q.kind === 'mc') && (spanish || !hasSpanish(q.q)));
 
   const extraForLevel = EXTRA_DUEL_QUESTIONS.filter((q) => q.level === level).map((q, qi) => {
     const indexed = q.opts.map((text, idx) => ({ text, isAnswer: idx === q.a }));
@@ -162,7 +166,9 @@ export function buildDuelMatch(level: PracticeLevel, seed: string): DuelRound[] 
         : `Avoid “${t.spanglishSentence}”. Which option sounds natural?`,
       opts: mixed.map((m) => m.text),
       a: mixed.findIndex((m) => m.isAnswer),
-      why: spanish ? `${t.naturalSentence} — ${t.whyEs}` : t.naturalSentence,
+      why: spanish
+        ? `${t.naturalSentence} — ${t.whyEs}`
+        : `Natural phrasing: "${t.naturalSentence}" (instead of "${t.spanglishSentence}").`,
     };
   });
 
@@ -176,6 +182,12 @@ export function buildDuelMatch(level: PracticeLevel, seed: string): DuelRound[] 
     const candidates = [...seededShuffle(pool, `${seed}-${salt}`), ...seededShuffle(fallback, `${seed}-${salt}-fb`)];
     const hit = candidates.find((q) => !usedQuestions.has(q.q) && q.opts.length >= 2) ?? candidates[0]!;
     usedQuestions.add(hit.q);
+    const safeWhy =
+      hit.why && (spanish || !hasSpanish(hit.why))
+        ? hit.why
+        : spanish
+          ? `Respuesta correcta: «${hit.opts[hit.a] ?? ''}».`
+          : `Correct answer: "${hit.opts[hit.a] ?? ''}".`;
     return {
       kind: 'mc',
       category,
@@ -184,7 +196,7 @@ export function buildDuelMatch(level: PracticeLevel, seed: string): DuelRound[] 
       q: hit.q,
       opts: hit.opts,
       a: hit.a,
-      why: hit.why,
+      why: safeWhy,
     };
   };
 

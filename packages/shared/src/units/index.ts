@@ -53,12 +53,65 @@ export function getUnit(id: string): Unit | undefined {
 /* Cada isla también alimenta los bancos de práctica libre              */
 /* ------------------------------------------------------------------ */
 
-const toMc = (q: UnitQuestion): MultipleChoiceQuestion => ({
-  question: q.q,
-  options: q.opts,
-  answerIndex: q.a,
-  explanationEn: q.why ?? '',
-});
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'that', 'with', 'this', 'from', 'have', 'what', 'when', 'where', 'which', 'about',
+  'does', 'into', 'they', 'them', 'their', 'there', 'were', 'been', 'will', 'would', 'could', 'should',
+  'que', 'los', 'las', 'una', 'unos', 'unas', 'para', 'como', 'porque', 'sobre', 'entre', 'pero', 'más',
+]);
+
+function extractEvidence(sentences: string[], q: UnitQuestion): string | null {
+  const answer = q.opts[q.a] ?? '';
+  const tokens = `${q.q} ${answer}`
+    .toLowerCase()
+    .replace(/[^a-z0-9áéíóúñ'\s]/gi, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+  if (!tokens.length || !sentences.length) return null;
+  let best = '';
+  let bestScore = 0;
+  for (const s of sentences) {
+    const low = s.toLowerCase();
+    let score = 0;
+    for (const t of tokens) {
+      if (low.includes(t)) score += t.length >= 5 ? 2 : 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = s.trim();
+    }
+  }
+  if (!best || bestScore === 0) return null;
+  return best.length > 155 ? `${best.slice(0, 152).trim()}…` : best;
+}
+
+const toMc = (
+  q: UnitQuestion,
+  sourceSentences: string[],
+  level: PracticeLevel,
+  sourceKind: 'text' | 'audio'
+): MultipleChoiceQuestion => {
+  const answer = q.opts[q.a] ?? '';
+  const isEs = level === 'A1' || level === 'A2';
+  let explanation = q.why?.trim() ?? '';
+  if (!explanation) {
+    const evidence = extractEvidence(sourceSentences, q);
+    if (isEs) {
+      explanation = evidence
+        ? `Correcto: «${answer}». ${sourceKind === 'audio' ? 'En el audio' : 'En el texto'}: "${evidence}"`
+        : `Respuesta correcta: «${answer}».`;
+    } else {
+      explanation = evidence
+        ? `Answer: "${answer}" — ${sourceKind === 'audio' ? 'In the audio' : 'In the text'}: "${evidence}"`
+        : `Correct answer: "${answer}".`;
+    }
+  }
+  return {
+    question: q.q,
+    options: q.opts,
+    answerIndex: q.a,
+    explanationEn: explanation,
+  };
+};
 
 /** Id del ejercicio de una isla en los bancos de práctica (lo usa la app para marcar el paso). */
 export const unitActivityId = (unitId: string, step: 'speaking' | 'listening' | 'reading' | 'writing') => `unit:${unitId}:${step}`;
@@ -78,6 +131,7 @@ export const UNIT_SPEAKING_TOPICS: SpeakingTopic[] = ALL_UNITS.map((u) => ({
 
 export const UNIT_LISTENING_TRACKS: ListeningTrack[] = ALL_UNITS.map((u) => {
   const speakers: string[] = [];
+  const sentences = u.listening.lines.map(([, text]) => text);
   return {
     id: unitActivityId(u.id, 'listening'),
     level: u.level,
@@ -89,21 +143,27 @@ export const UNIT_LISTENING_TRACKS: ListeningTrack[] = ALL_UNITS.map((u) => {
       const idx = speakers.indexOf(who);
       return { speaker: idx === 0 ? ('A' as const) : idx === 1 ? ('B' as const) : ('Narrator' as const), text };
     }),
-    questions: u.listening.questions.map(toMc),
+    questions: u.listening.questions.map((q) => toMc(q, sentences, u.level, 'audio')),
     dictation: u.listening.dictation,
   };
 });
 
-export const UNIT_READING_PASSAGES: ReadingPassage[] = ALL_UNITS.map((u) => ({
-  id: unitActivityId(u.id, 'reading'),
-  level: u.level,
-  emoji: u.emoji,
-  title: u.reading.title,
-  paragraphs: u.reading.paragraphs,
-  glossary: Object.fromEntries(u.vocab.map((v) => [v.term.toLowerCase(), `${v.def} (${v.es})`])),
-  questions: u.reading.questions.map(toMc),
-  discussionPrompt: u.speaking.questions[0] ?? u.warmUp,
-}));
+export const UNIT_READING_PASSAGES: ReadingPassage[] = ALL_UNITS.map((u) => {
+  const sentences = u.reading.paragraphs.flatMap((p) => p.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [p]);
+  const englishOnlyGlossary = u.level === 'B2' || u.level === 'C1' || u.level === 'C2';
+  return {
+    id: unitActivityId(u.id, 'reading'),
+    level: u.level,
+    emoji: u.emoji,
+    title: u.reading.title,
+    paragraphs: u.reading.paragraphs,
+    glossary: Object.fromEntries(
+      u.vocab.map((v) => [v.term.toLowerCase(), englishOnlyGlossary ? v.def : `${v.es} — ${v.def}`])
+    ),
+    questions: u.reading.questions.map((q) => toMc(q, sentences, u.level, 'text')),
+    discussionPrompt: u.speaking.questions[0] ?? u.warmUp,
+  };
+});
 
 export const UNIT_WRITING_PROMPTS: WritingPrompt[] = ALL_UNITS.map((u) => ({
   id: unitActivityId(u.id, 'writing'),

@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,9 +13,21 @@ if (!existsSync(htmlPath)) {
   process.exit(1);
 }
 
-// Asegura que manifest.json, sw.js e íconos estén en dist/
+// Asegura que manifest.json, sw.js, rive/*.riv e íconos estén en dist/
 if (existsSync(pubDir)) {
   cpSync(pubDir, distDir, { recursive: true, force: true });
+}
+
+// Autohospeda rive.wasm desde node_modules para que las animaciones Rive carguen al instante sin CDN externo
+const wasmCandidates = [
+  join(root, '../../node_modules/@rive-app/canvas/rive.wasm'),
+  join(root, 'node_modules/@rive-app/canvas/rive.wasm'),
+];
+const wasmSrc = wasmCandidates.find((p) => existsSync(p));
+if (wasmSrc) {
+  const riveDistDir = join(distDir, 'rive');
+  mkdirSync(riveDistDir, { recursive: true });
+  cpSync(wasmSrc, join(riveDistDir, 'rive.wasm'), { force: true });
 }
 
 // Estampa un ID único por compilación en sw.js y version.json para actualización automática en todos los celulares.

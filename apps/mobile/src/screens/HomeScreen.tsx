@@ -17,6 +17,7 @@ import { useAppState } from '../context/AppStateContext';
 import { useGame, type ActivityKind } from '../context/GameContext';
 import { LEVEL_DIFFICULTY_ES } from '../components/GameIslands';
 import { BakiBuddy, BakiSpeechBubble, type BakiState } from '../components/BakiBuddy';
+import { BakiReactionStage } from '../components/BakiReactionStage';
 import { FlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { OptionButton } from '../components/MultipleChoice';
 import { AnimatedBar, haptic, PressableScale, Reveal } from '../components/motion';
@@ -28,7 +29,8 @@ import { eventMissions } from '../game/events';
 import { LEAGUE_TIERS } from '../game/league';
 
 const NATIVE = Platform.OS !== 'web';
-const DAY_LABELS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const DAY_LABELS_ES = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const DAY_LABELS_EN = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const PATH_OFFSETS = [0, -54, -74, -22, 48, 66] as const;
 
 export const KIND_META: Record<ActivityKind, { icon: IconName; label: string; gradient: GradientKey }> = {
@@ -126,7 +128,7 @@ function WindingPathNode({
       ) : null}
 
       <View style={[styles.nodeAnchor, { transform: [{ translateX: offsetX }] }]}>
-        {isActive ? <StartBeacon label="EMPEZAR" color={node.color} /> : null}
+        {isActive ? <StartBeacon label={getUiLanguage() === 'en' ? 'START' : 'EMPEZAR'} color={node.color} /> : null}
 
         <PressableScale
           onPress={node.onPress}
@@ -217,14 +219,22 @@ export function HomeScreen() {
   const petName = displayPetName(pet.name);
   const greeting = moodMessage(petName, mood, pet.catchphrase);
 
+  const isEnUi = getUiLanguage() === 'en';
   const HOME_GREETINGS = useMemo(
-    () => [
-      currentAccount ? `¡Hola, ${currentAccount.playerName}! ¿5 min hoy?` : '¡Hola! ¿Listo para hoy?',
-      greeting.es,
-      `¡Vamos por el paso ${Math.min(5, todayActivities.length + 1)}!`,
-      `Soy ${petName}, toca un círculo para empezar`,
-    ],
-    [currentAccount, greeting.es, todayActivities.length, petName],
+    () =>
+      isEnUi
+        ? [
+            currentAccount ? `Hi, ${currentAccount.playerName}! Ready for 5 min?` : 'Hi! Ready for today?',
+            `Let’s tackle step ${Math.min(5, todayActivities.length + 1)}!`,
+            `I’m ${petName} — tap a step to begin`,
+          ]
+        : [
+            currentAccount ? `¡Hola, ${currentAccount.playerName}! ¿5 min hoy?` : '¡Hola! ¿Listo para hoy?',
+            greeting.es,
+            `¡Vamos por el paso ${Math.min(5, todayActivities.length + 1)}!`,
+            `Soy ${petName}, toca un círculo para empezar`,
+          ],
+    [isEnUi, currentAccount, greeting.es, todayActivities.length, petName],
   );
 
   // Saludo animado al entrar a Inicio (con caja de texto, sin voz)
@@ -236,12 +246,13 @@ export function HomeScreen() {
 
   const week = useMemo(() => {
     const monday = weekStartKey(todayKey);
-    return DAY_LABELS.map((label, i) => {
+    const labels = isEnUi ? DAY_LABELS_EN : DAY_LABELS_ES;
+    return labels.map((label, i) => {
       const key = addDaysKey(monday, i);
       const active = (progress.activityLog[key]?.length ?? 0) > 0;
       return { key, label, active, isToday: key === todayKey };
     });
-  }, [progress.activityLog, todayKey]);
+  }, [progress.activityLog, todayKey, isEnUi]);
 
   const speakingDoneToday = isDoneToday(`speaking:${practice.speaking.id}`) || todayActivities.some((a) => a.kind === 'speaking');
   const listeningDoneToday = isDoneToday(`listening:${practice.listening.id}`) || todayActivities.some((a) => a.kind === 'listening');
@@ -501,7 +512,7 @@ export function HomeScreen() {
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={ui.rowBetween}>
-                      <Text style={styles.desktopMissionStep}>PASO {idx + 1}</Text>
+                      <Text style={styles.desktopMissionStep}>{idx < 5 ? `PASO ${idx + 1}` : 'MAPA'}</Text>
                       {node.done ? (
                         <View style={[styles.desktopStatusPill, { backgroundColor: PASTEL.mint }]}>
                           <Text style={[styles.desktopStatusText, { color: THEME.green }]}>Listo</Text>
@@ -735,6 +746,7 @@ export function HomeScreen() {
         <Reveal index={0}>
           {spanglishDoneToday ? (
             <View style={[styles.trapCard, { alignItems: 'center', gap: 10, paddingVertical: 20 }]}>
+              <BakiReactionStage kind="perfect" pet={pet} stage={petStage.stage} variant="hero" />
               <Badge label="Completado hoy · 5/5" color={THEME.green} bg={PASTEL.mint} icon="checkmark-circle" />
               <Text style={styles.trapTitle}>¡Spanglish de hoy dominado!</Text>
               <Text style={[TYPE.subhead, { textAlign: 'center' }]}>
@@ -757,6 +769,22 @@ export function HomeScreen() {
               <Badge label={currentTrap.level} bg="#FFFFFF" color="#6D4AFF" />
             </View>
 
+            {/* Barra segmentada estilo Modo Quiz Kahoot×Duolingo */}
+            <View style={{ flexDirection: 'row', gap: 5 }}>
+              {levelTraps.map((lt, sIdx) => (
+                <View
+                  key={lt.id}
+                  style={{
+                    flex: sIdx === trapIdx ? 1.5 : 1,
+                    height: sIdx === trapIdx ? 8 : 6,
+                    borderRadius: 999,
+                    backgroundColor:
+                      sIdx < trapIdx ? THEME.green : sIdx === trapIdx ? '#6D4AFF' : '#E9E6F2',
+                  }}
+                />
+              ))}
+            </View>
+
             <View style={styles.trapWrongBox}>
               <View style={styles.trapTagRow}>
                 <FlatIcon name="close-circle" size={16} color={THEME.red} />
@@ -765,7 +793,7 @@ export function HomeScreen() {
               <Text style={styles.trapWrongText}>“{currentTrap.spanglishSentence}”</Text>
             </View>
 
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: 9 }}>
               {currentTrap.options.map((opt, idx) => {
                 const isAnswer = idx === currentTrap.answerIndex;
                 const state =
@@ -781,6 +809,7 @@ export function HomeScreen() {
                 return (
                   <OptionButton
                     key={opt}
+                    index={idx}
                     label={opt}
                     state={state}
                     disabled={trapPicked !== null}
@@ -806,21 +835,32 @@ export function HomeScreen() {
 
             {trapPicked !== null ? (
               <View style={styles.trapExplainBox}>
-                <View style={ui.rowBetween}>
-                  <View style={[ui.row, { flex: 1 }]}>
-                    <FlatIcon name="check-circle" size={18} color={THEME.green} />
-                    <Text style={styles.trapNaturalText}>{currentTrap.naturalSentence}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <BakiReactionStage
+                    kind={trapPicked === currentTrap.answerIndex ? 'passed' : 'mistake'}
+                    pet={pet}
+                    stage={petStage.stage}
+                    variant="compact"
+                    replayKey={trapIdx * 10 + trapPicked}
+                  />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <View style={ui.rowBetween}>
+                      <View style={[ui.row, { flex: 1 }]}>
+                        <FlatIcon name="check-circle" size={18} color={THEME.green} />
+                        <Text style={styles.trapNaturalText}>{currentTrap.naturalSentence}</Text>
+                      </View>
+                      <PressableScale
+                        onPress={() => sayEnglish(currentTrap.naturalSentence, locale)}
+                        hapticKind="light"
+                        style={styles.listenMiniBtn}
+                      >
+                        <FlatIcon name="volume" size={15} color={THEME.green} />
+                        <Text style={styles.listenMiniText}>Escuchar</Text>
+                      </PressableScale>
+                    </View>
+                    <Text style={TYPE.footnote}>{currentTrap.whyEs}</Text>
                   </View>
-                  <PressableScale
-                    onPress={() => sayEnglish(currentTrap.naturalSentence, locale)}
-                    hapticKind="light"
-                    style={styles.listenMiniBtn}
-                  >
-                    <FlatIcon name="volume" size={15} color={THEME.green} />
-                    <Text style={styles.listenMiniText}>Escuchar</Text>
-                  </PressableScale>
                 </View>
-                <Text style={TYPE.footnote}>{currentTrap.whyEs}</Text>
                 <Button
                   label={trapIdx + 1 >= levelTraps.length ? 'Terminar reto de hoy' : 'Siguiente reto'}
                   icon={trapIdx + 1 >= levelTraps.length ? 'checkmark-circle' : 'arrow-right'}

@@ -6,6 +6,7 @@ import { READING_PASSAGES, seededShuffle, type ReadingPassage } from '@lingopuls
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { MultipleChoice } from '../components/MultipleChoice';
+import { BakiReactionStage } from '../components/BakiReactionStage';
 import { DailyDoneCard } from '../components/DailyDoneCard';
 import { AnimatedBar, PressableScale, Reveal } from '../components/motion';
 import { Badge, Body, Button, Card, Chip, Eyebrow, Muted, ScreenHeader, ui } from '../components/ui';
@@ -66,7 +67,7 @@ function buildReadableBlocks(paragraphs: string[]): string[] {
 }
 
 export function ReadingScreen({ passageId, embedded = false }: { passageId?: string; embedded?: boolean }) {
-  const { goBack, completeActivity, openScreen, progress, isDoneToday, countDoneToday } = useGame();
+  const { goBack, completeActivity, openScreen, progress, isDoneToday, countDoneToday, pet, petStage } = useGame();
   const { locale } = useAppState();
   const [passage, setPassage] = useState<ReadingPassage>(
     () =>
@@ -496,6 +497,28 @@ export function ReadingScreen({ passageId, embedded = false }: { passageId?: str
                 )
               ) : null
             ) : null}
+          </Card>
+        </Reveal>
+      ) : null}
+
+      {finished ? (
+        <Reveal index={0}>
+          <Card tone="green" style={{ alignItems: 'center', gap: 10 }}>
+            <BakiReactionStage
+              kind={correct === shuffledQuestions.length ? 'perfect' : 'passed'}
+              pet={pet}
+              stage={petStage.stage}
+              variant="hero"
+            />
+            <Text style={{ fontFamily: FONTS.displayBold, fontSize: 22, fontWeight: '700', color: THEME.ink, textAlign: 'center' }}>
+              {correct === shuffledQuestions.length ? '¡Lectura impecable!' : '¡Lectura completada!'}
+            </Text>
+            <Badge
+              label={`${correct}/${shuffledQuestions.length} correctas${wpm ? ` · ${wpm} pal/min` : ''}`}
+              color={THEME.green}
+              bg="#FFFFFF"
+              icon="trophy"
+            />
           </Card>
         </Reveal>
       ) : null}

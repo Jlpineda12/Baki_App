@@ -21,6 +21,7 @@ import {
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { AlignmentView } from '../components/FeedbackView';
+import { BakiReactionStage } from '../components/BakiReactionStage';
 import { OptionButton } from '../components/MultipleChoice';
 import { PronunciationReportView } from '../components/PronunciationReportView';
 import { RecorderPanel } from '../components/RecorderPanel';
@@ -350,7 +351,7 @@ function DailyItemCard({
   hasNextPending?: boolean;
 }) {
   const { locale } = useAppState();
-  const { isDoneToday, markDoneToday, countDoneToday } = useGame();
+  const { isDoneToday, markDoneToday, countDoneToday, pet, petStage } = useGame();
   const persistedSpeakTries = countDoneToday(`daily:speak:try:${item.id}:`);
   const persistedBuilderTries = countDoneToday(`daily:quiz:r2:${item.id}:`);
   const part1AlreadyDone = isDoneToday(`daily:quiz:p1:${item.id}`);
@@ -642,7 +643,17 @@ function DailyItemCard({
                   />
                 ) : null}
               </View>
-              <Text style={[TYPE.headline, { fontSize: 19, color: THEME.ink }]}>
+              {!isAlbumReview ? (
+                <View style={{ alignItems: 'center' }}>
+                  <BakiReactionStage
+                    kind={quizPassedAll ? 'perfect' : 'passed'}
+                    pet={pet}
+                    stage={petStage.stage}
+                    variant="hero"
+                  />
+                </View>
+              ) : null}
+              <Text style={[TYPE.headline, { fontSize: 19, color: THEME.ink, textAlign: isAlbumReview ? 'left' : 'center' }]}>
                 {isAlbumReview ? `Modo repaso · “${item.term}”` : `¡Ya dominaste “${item.term}” hoy!`}
               </Text>
               <Text style={TYPE.footnote}>
@@ -667,7 +678,7 @@ function DailyItemCard({
                   <Button label="Volver al inicio" icon="arrow-left" small variant="secondary" onPress={() => setStep('learn')} style={{ flex: 1 }} />
                 )}
                 {hasNextPending && onNextPending ? (
-                  <Button label="Siguiente del cofre →" icon="arrow-forward" small onPress={onNextPending} style={{ flex: 1 }} />
+                  <Button label="Siguiente del cofre" icon="arrow-forward" small onPress={onNextPending} style={{ flex: 1 }} />
                 ) : null}
               </View>
             </Card>
@@ -702,6 +713,7 @@ function DailyItemCard({
                   return (
                     <OptionButton
                       key={`${idx}-${opt}`}
+                      index={idx}
                       label={opt}
                       state={state}
                       disabled={pickedIdx !== null}
@@ -716,15 +728,24 @@ function DailyItemCard({
               </View>
               {pickedIdx !== null ? (
                 <View style={{ gap: 10 }}>
-                  <Text style={[TYPE.footnote, { color: part1Correct ? THEME.green : THEME.ink2, fontWeight: '700' }]}>
-                    {part1Correct
-                      ? quizInEnglish
-                        ? `Spot-on! ${meaning.explanation}`
-                        : `¡Exacto! ${meaning.explanation}`
-                      : meaning.explanation}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <BakiReactionStage
+                      kind={part1Correct ? 'passed' : 'mistake'}
+                      pet={pet}
+                      stage={petStage.stage}
+                      variant="compact"
+                      replayKey={pickedIdx}
+                    />
+                    <Text style={[TYPE.footnote, { flex: 1, color: part1Correct ? THEME.green : THEME.ink2, fontWeight: '700' }]}>
+                      {part1Correct
+                        ? quizInEnglish
+                          ? `Spot-on! ${meaning.explanation}`
+                          : `¡Exacto! ${meaning.explanation}`
+                        : meaning.explanation}
+                    </Text>
+                  </View>
                   <Button
-                    label={quizInEnglish ? 'Challenge 2: build the sentence →' : 'Reto 2: construir oración →'}
+                    label={quizInEnglish ? 'Challenge 2: build the sentence' : 'Reto 2: construir oración'}
                     icon="arrow-forward"
                     onPress={() => {
                       stopAllAudio();
@@ -759,7 +780,9 @@ function DailyItemCard({
               {/* Bandeja de respuesta armada */}
               <View style={[styles.builderTray, builderStatus === 'wrong' && { borderColor: THEME.red, backgroundColor: '#FFF5F7' }]}>
                 {placedIds.length === 0 ? (
-                  <Text style={styles.builderPlaceholder}>Toca las fichas de abajo en orden…</Text>
+                  <Text style={styles.builderPlaceholder}>
+                    {quizInEnglish ? 'Tap the tiles below in order…' : 'Toca las fichas de abajo en orden…'}
+                  </Text>
                 ) : (
                   <View style={ui.rowWrap}>
                     {placedIds.map((id) => {
@@ -805,14 +828,25 @@ function DailyItemCard({
               </View>
 
               {builderStatus === 'wrong' ? (
-                <Text style={[TYPE.footnote, { color: THEME.red, fontWeight: '700' }]}>
-                  Casi. Escucha la pista de audio arriba y recuerda dejar por fuera la ficha trampa (te queda {Math.max(0, MAX_BUILDER_ATTEMPTS - effectiveBuilderTries)} intento).
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <BakiReactionStage
+                    kind="mistake"
+                    pet={pet}
+                    stage={petStage.stage}
+                    variant="compact"
+                    replayKey={effectiveBuilderTries}
+                  />
+                  <Text style={[TYPE.footnote, { flex: 1, color: THEME.red, fontWeight: '700' }]}>
+                    {quizInEnglish
+                      ? `Close! Listen to the audio hint above and leave out the trap tile (${Math.max(0, MAX_BUILDER_ATTEMPTS - effectiveBuilderTries)} try left).`
+                      : `Casi. Escucha la pista de audio arriba y recuerda dejar por fuera la ficha trampa (te queda ${Math.max(0, MAX_BUILDER_ATTEMPTS - effectiveBuilderTries)} intento).`}
+                  </Text>
+                </View>
               ) : null}
 
               <View style={ui.row}>
                 <Button
-                  label="Limpiar"
+                  label={quizInEnglish ? 'Clear' : 'Limpiar'}
                   small
                   variant="secondary"
                   disabled={placedIds.length === 0}
@@ -823,7 +857,7 @@ function DailyItemCard({
                 />
                 <View style={{ flex: 1 }}>
                   <Button
-                    label="Comprobar oración"
+                    label={quizInEnglish ? 'Check sentence' : 'Comprobar oración'}
                     icon="checkmark-circle"
                     disabled={placedIds.length < builder.target.length}
                     onPress={checkBuilder}

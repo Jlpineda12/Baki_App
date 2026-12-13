@@ -653,7 +653,7 @@ export function RewardToast() {
             </Text>
             <Text style={styles.toastText}>
               +{lastReward.xp} XP · +{lastReward.coins} monedas
-              {lastReward.streakIncreased ? '· racha +1': ''}
+              {lastReward.streakIncreased ? ' · racha +1' : ''}
               {lastReward.goalReached ? ' · meta diaria cumplida' : ''}
             </Text>
             <Text style={styles.toastSub}>

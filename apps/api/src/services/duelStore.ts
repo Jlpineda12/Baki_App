@@ -413,7 +413,10 @@ export async function getPendingDuelInvites(input: {
   pin?: unknown;
 }): Promise<DuelStoreResult<{ invites: DuelRecord[]; recentCompleted: DuelRecord[] }>> {
   const auth = await verifyAccountCredentials(input.handle, input.pin);
-  if (!auth.ok) return auth;
+  if (!auth.ok) {
+    if (auth.status === 404) return { ok: true, data: { invites: [], recentCompleted: [] } };
+    return auth;
+  }
   const me = auth.data;
   if (!isDuelUnlocked(me.level)) return { ok: true, data: { invites: [], recentCompleted: [] } };
 

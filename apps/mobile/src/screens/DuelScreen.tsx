@@ -16,6 +16,7 @@ import { getUiLanguage, Text, TextInput } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { BakiBuddy, BakiMiniShape } from '../components/BakiBuddy';
+import { BakiReactionStage } from '../components/BakiReactionStage';
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { AlignmentView } from '../components/FeedbackView';
 import { FlatIcon } from '../components/FlatIcons';
@@ -663,6 +664,7 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                     return (
                       <OptionButton
                         key={`${roundIdx}-${opt}`}
+                        index={idx}
                         label={opt}
                         state={state}
                         disabled={picked !== null}
@@ -677,16 +679,27 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
 
                 {picked !== null ? (
                   <View style={[styles.roundFeedback, picked === currentRound.a ? styles.fbRight : styles.fbWrong]}>
-                    <Text style={[styles.fbTitle, { color: picked === currentRound.a ? '#147A52' : '#B81F3D' }]}>
-                      {picked === currentRound.a
-                        ? `+${scoreDuelMcRound(true, pickedElapsed, ROUND_SECONDS * 1000)} pts`
-                        : picked === -1
-                          ? 'Se acabó el tiempo · 0 pts'
-                          : '0 pts · Siguiente ronda'}
-                    </Text>
-                    {currentRound.why ? <Text style={styles.fbWhy}>{currentRound.why}</Text> : null}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <BakiReactionStage
+                        kind={picked === currentRound.a ? 'combo' : 'mistake'}
+                        pet={pet}
+                        stage={petStage.stage}
+                        variant="compact"
+                        replayKey={roundIdx * 10 + (picked === currentRound.a ? 1 : 2)}
+                      />
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={[styles.fbTitle, { color: picked === currentRound.a ? '#147A52' : '#B81F3D' }]}>
+                          {picked === currentRound.a
+                            ? `+${scoreDuelMcRound(true, pickedElapsed, ROUND_SECONDS * 1000)} pts`
+                            : picked === -1
+                              ? 'Se acabó el tiempo · 0 pts'
+                              : '0 pts · Siguiente ronda'}
+                        </Text>
+                        {currentRound.why ? <Text style={styles.fbWhy}>{currentRound.why}</Text> : null}
+                      </View>
+                    </View>
                     <Button
-                      label={roundIdx === 3 ? 'Ir al reto de voz →' : 'Siguiente pregunta'}
+                      label={roundIdx === 3 ? 'Ir al reto de voz' : 'Siguiente pregunta'}
                       icon="arrow-forward"
                       variant={picked === currentRound.a ? 'success' : 'primary'}
                       onPress={() => {
@@ -798,6 +811,13 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
         <Reveal index={0}>
           <Card tone={iWon ? 'gold' : completed ? 'purple' : 'blue'} style={styles.resultCard}>
             <ConfettiBurst trigger={confettiTick} count={24} />
+            <BakiReactionStage
+              kind={iWon ? 'perfect' : !completed || tie ? 'passed' : 'retry'}
+              pet={pet}
+              stage={petStage.stage}
+              variant="hero"
+              replayKey={confettiTick}
+            />
             <Text style={styles.resultTitle}>
               {!completed
                 ? '¡Turno completado!'

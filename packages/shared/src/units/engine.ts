@@ -267,45 +267,106 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
     if (blockQ) bank.push(blockQ);
   });
 
-  // 7) Todas las funciones comunicativas y expresiones clave en doble dirección
-  const allPhrases = (unit.lessons ?? []).flatMap((x) => x.phrases);
+  // 7) Todas las funciones comunicativas y expresiones clave (A1–A2 con apoyo en español; B1–C2 100% en inglés)
+  const hasSpanishChars = (s: string | undefined) => Boolean(s && /[áéíóúñ¿¡]/.test(s));
+  const allPhrases = (unit.lessons ?? []).flatMap((x, xi) => x.phrases.map((ph) => ({ ...ph, lessonIdx: xi, lessonTitle: x.title })));
   (unit.lessons ?? []).forEach((l, li) => {
-    l.practice.forEach((q) => bank.push({ ...q, q: `${spanish ? 'Función' : 'Function'} · ${q.q}` }));
+    l.practice.forEach((q) => {
+      if (!spanish && hasSpanishChars(q.q)) return;
+      const safeWhy =
+        q.why && (spanish || !hasSpanishChars(q.why))
+          ? q.why
+          : spanish
+            ? `Respuesta correcta: «${q.opts[q.a] ?? ''}» (${l.title}).`
+            : `Correct choice: "${q.opts[q.a] ?? ''}" (${l.title}).`;
+      bank.push({ ...q, q: `${spanish ? 'Función' : 'Function'} · ${q.q}`, why: safeWhy });
+    });
     l.phrases.forEach((ph, pi) => {
       const others = seededShuffle(
         allPhrases.filter((o) => o.en !== ph.en && o.es !== ph.es),
         `${unit.id}-ph-${li}-${pi}`
       );
       if (others.length >= 2) {
-        bank.push(
-          mc(
-            spanish ? `Situación · ¿Qué significa "${ph.en}"?` : `Expression · What does "${ph.en}" convey?`,
-            ph.es,
-            others.map((o) => o.es),
-            `${unit.id}-phq-a-${li}-${pi}`,
-            ph.note
-          )
-        );
-        bank.push(
-          mc(
-            spanish ? `Situación · ¿Cómo dirías "${ph.es}" en inglés?` : `Expression · Which phrase naturally means "${ph.es}"?`,
-            ph.en,
-            others.map((o) => o.en),
-            `${unit.id}-phq-b-${li}-${pi}`,
-            ph.note
-          )
-        );
+        if (spanish) {
+          const esWhy = ph.note ? `${ph.en} = ${ph.es}. ${ph.note}` : `${ph.en} = ${ph.es}.`;
+          bank.push(
+            mc(
+              `Situación · ¿Qué significa "${ph.en}"?`,
+              ph.es,
+              others.map((o) => o.es),
+              `${unit.id}-phq-a-${li}-${pi}`,
+              esWhy
+            )
+          );
+          bank.push(
+            mc(
+              `Situación · ¿Cómo dirías "${ph.es}" en inglés?`,
+              ph.en,
+              others.map((o) => o.en),
+              `${unit.id}-phq-b-${li}-${pi}`,
+              esWhy
+            )
+          );
+        } else {
+          // B1–C2: 100% en inglés usando el contexto real de la situación (nunca mezcla español)
+          const otherLessons = others.filter((o) => o.lessonIdx !== li);
+          const distractorPool = otherLessons.length >= 2 ? otherLessons : others;
+          const cleanNote = ph.note && !hasSpanishChars(ph.note) ? ph.note : '';
+          const enWhy = cleanNote
+            ? `Natural phrasing for "${l.title}": "${ph.en}" — ${cleanNote}`
+            : `Natural phrasing for "${l.title}": "${ph.en}".`;
+          const matchingLineIdx = l.dialogue.findIndex(([, line]) =>
+            line.toLowerCase().includes(ph.en.replace(/…|\.{3}/g, '').trim().toLowerCase())
+          );
+          if (matchingLineIdx > 0) {
+            const prevLine = l.dialogue[matchingLineIdx - 1]?.[1] ?? '';
+            bank.push(
+              mc(
+                `Expression · In "${l.title}", someone says: "${prevLine}" — Which response fits naturally?`,
+                ph.en,
+                distractorPool.map((o) => o.en),
+                `${unit.id}-phq-en-${li}-${pi}`,
+                enWhy
+              )
+            );
+          } else {
+            bank.push(
+              mc(
+                `Expression · Which phrase fits best in the situation "${l.title}"?`,
+                ph.en,
+                distractorPool.map((o) => o.en),
+                `${unit.id}-phq-en-${li}-${pi}`,
+                enWhy
+              )
+            );
+          }
+        }
       }
     });
   });
 
-  // 8) Gramática (con opciones mezcladas) + preguntas extra de la isla
+  // 8) Gramática (con opciones mezcladas y explicación garantizada) + preguntas extra de la isla
   unit.grammar.practice.forEach((g, i) => {
     const lead = g.q.includes('___') ? (spanish ? 'Completa: ' : 'Complete: ') : '';
-    bank.push(mc(`${spanish ? 'Gramática' : 'Grammar'} · ${lead}${g.q}`, g.a, g.opts, `${unit.id}-gr-${i}`, g.why));
+    const safeWhy =
+      g.why && (spanish || !hasSpanishChars(g.why))
+        ? g.why
+        : spanish
+          ? `Forma correcta: «${g.a}» (${unit.grammar.title}).`
+          : `Correct structure: "${g.a}" (${unit.grammar.title}).`;
+    bank.push(mc(`${spanish ? 'Gramática' : 'Grammar'} · ${lead}${g.q}`, g.a, g.opts, `${unit.id}-gr-${i}`, safeWhy));
   });
 
-  bank.push(...(unit.extraQuiz ?? []));
+  (unit.extraQuiz ?? []).forEach((q) => {
+    if (!spanish && hasSpanishChars(q.q)) return;
+    const safeWhy =
+      q.why && (spanish || !hasSpanishChars(q.why))
+        ? q.why
+        : spanish
+          ? `Respuesta correcta: «${q.opts[q.a] ?? ''}».`
+          : `Correct answer: "${q.opts[q.a] ?? ''}".`;
+    bank.push({ ...q, why: safeWhy });
+  });
   return bank;
 }
 
@@ -422,7 +483,8 @@ export function buildLessonPractice(unit: Unit, lessonIndex: number, attempt = 0
   if (!lesson) return [];
   const spanish = SPANISH_SUPPORT.includes(unit.level);
   const seed = `${unit.id}-lesson-${lessonIndex}-${attempt}`;
-  const allPhrases = lessons.flatMap((l) => l.phrases);
+  const hasSpanishChars = (s: string | undefined) => Boolean(s && /[áéíóúñ¿¡]/.test(s));
+  const allPhrases = lessons.flatMap((l, li) => l.phrases.map((ph) => ({ ...ph, lessonIdx: li })));
 
   const dynamic: UnitQuestion[] = [];
   lesson.phrases.forEach((ph, pi) => {
@@ -431,34 +493,44 @@ export function buildLessonPractice(unit: Unit, lessonIndex: number, attempt = 0
       `${seed}-p-${pi}`
     );
     if (others.length >= 2) {
+      const otherLessons = others.filter((o) => o.lessonIdx !== lessonIndex);
+      const distractorPool = !spanish && otherLessons.length >= 2 ? otherLessons : others;
+      const cleanNote = ph.note && (spanish || !hasSpanishChars(ph.note)) ? ph.note : '';
       dynamic.push(
         mc(
-          spanish ? `¿Qué expresión usarías para decir "${ph.es}"?` : `Which expression naturally means "${ph.es}"?`,
+          spanish
+            ? `¿Qué expresión usarías para decir "${ph.es}"?`
+            : `Which expression fits best in "${lesson.title}"?`,
           ph.en,
-          others.map((o) => o.en),
+          distractorPool.map((o) => o.en),
           `${seed}-dyn-${pi}`,
-          ph.note
+          spanish
+            ? `${ph.en} = ${ph.es}${cleanNote ? ` · ${cleanNote}` : ''}`
+            : `Natural expression for "${lesson.title}": "${ph.en}"${cleanNote ? ` — ${cleanNote}` : '.'}`
         )
       );
     }
   });
 
   const blockPool = lesson.phrases
-    .map((ph, pi) =>
-      makeBlockQuestion(
+    .map((ph, pi) => {
+      const cleanNote = ph.note && (spanish || !hasSpanishChars(ph.note)) ? ph.note : '';
+      return makeBlockQuestion(
         pi % 2 === 0
           ? spanish
-            ? `Escucha y arma la expresión (${ph.es}):`
-            : `Listen and build the expression (${ph.es}):`
+            ? 'Escucha con atención y arma la expresión:'
+            : 'Listen carefully and build the expression:'
           : spanish
             ? `Construye la expresión para "${ph.es}":`
-            : `Build the expression for "${ph.es}":`,
+            : `Build the natural expression (${lesson.title}):`,
         ph.en,
         `${seed}-lb-${pi}`,
-        `${ph.en} — ${ph.es}${ph.note ? ` · ${ph.note}` : ''}`,
+        spanish
+          ? `${ph.en} — ${ph.es}${cleanNote ? ` · ${cleanNote}` : ''}`
+          : `${ph.en}${cleanNote ? ` · ${cleanNote}` : ''}`,
         pi % 2 === 0 ? 'audio-blocks' : 'blocks'
-      )
-    )
+      );
+    })
     .filter((x): x is UnitQuestion => x !== null);
 
   const extra = seededShuffle(dynamic, `${seed}-pick`).slice(0, 1);

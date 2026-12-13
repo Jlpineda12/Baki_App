@@ -380,6 +380,7 @@ function Shell() {
             key={currentAccount.id}
             ref={navigationRef}
             theme={navTheme}
+            documentTitle={{ formatter: () => 'Baki — Aprende inglés en 5 minutos' }}
             onReady={syncNavigation}
             onStateChange={syncNavigation}
           >

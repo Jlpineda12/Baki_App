@@ -36,9 +36,10 @@ export interface DailyChestQuiz {
 }
 
 function cleanMeaningText(raw: string): string {
-  const trimmed = raw.trim().replace(/\s+/g, ' ');
-  if (trimmed.length <= 92) return trimmed;
-  const cut = trimmed.slice(0, 89);
+  const trimmed = raw.trim().replace(/\s+/g, ' ').replace(/\.+$/, '');
+  const normalized = trimmed.length > 0 ? trimmed[0]!.toUpperCase() + trimmed.slice(1) : trimmed;
+  if (normalized.length <= 92) return normalized;
+  const cut = normalized.slice(0, 89);
   const lastSpace = cut.lastIndexOf(' ');
   return `${(lastSpace > 40 ? cut.slice(0, lastSpace) : cut).replace(/[.,;:\s]+$/, '')}…`;
 }
@@ -48,6 +49,12 @@ function containsTerm(text: string, term: string): boolean {
   const b = term.toLowerCase().trim();
   if (!b || b.length < 3) return false;
   return a.includes(b);
+}
+
+function looksSpanishText(text: string): boolean {
+  return /[áéíóúñ¿¡]|\b(algo que|tomar o comprar|abreviatura|extremadamente|una persona|que no funciona|cuando alguien|para comidas|de manera)\b/i.test(
+    text
+  );
 }
 
 /**
@@ -67,25 +74,48 @@ export function buildDailyChestQuiz(
   const isEs = level === 'A1' || level === 'A2';
 
   const contextSentence = item.examples[0] ?? item.quiz.sentence.replace('___', item.quiz.answer);
-  const correctMeaning = cleanMeaningText(isEs ? item.spanish : item.definitionEn);
+  const rawPrimaryMeaning = isEs ? item.spanish : item.definitionEn;
+  const safePrimaryMeaning =
+    rawPrimaryMeaning.trim().toLowerCase() === item.term.trim().toLowerCase() || (!isEs && looksSpanishText(rawPrimaryMeaning))
+      ? item.definitionEn.trim().toLowerCase() !== item.term.trim().toLowerCase() && !looksSpanishText(item.definitionEn)
+        ? item.definitionEn
+        : item.usageEn || rawPrimaryMeaning
+      : rawPrimaryMeaning;
+  const correctMeaning = cleanMeaningText(safePrimaryMeaning);
 
-  // Distractores de la MISMA categoría y nivel, priorizando longitud similar para que no haya respuestas obvias.
+  // Distractores de la MISMA categoría y banda de idioma (evita mezclar definiciones en español en quizzes B1–C2).
   const others = pool.filter((o) => o.id !== item.id && o.term.toLowerCase() !== item.term.toLowerCase());
-  const sameCat = others.filter((o) => o.category === item.category);
-  const diffCat = others.filter((o) => o.category !== item.category);
+  const isSameBand = (o: DailyItem) => {
+    const oLvl = dailyItemLevel(o);
+    const oIsEs = oLvl === 'A1' || oLvl === 'A2';
+    return oIsEs === isEs;
+  };
+  const sameBandSameCat = others.filter((o) => isSameBand(o) && o.category === item.category);
+  const sameBandDiffCat = others.filter((o) => isSameBand(o) && o.category !== item.category);
+  const sameCat = others.filter((o) => !isSameBand(o) && o.category === item.category);
+  const diffCat = others.filter((o) => !isSameBand(o) && o.category !== item.category);
 
   const pickDistractors = (candidates: DailyItem[], tag: string): string[] => {
     return seededShuffle(candidates, `dcq-${item.id}-${seedSalt}-${tag}`)
       .map((cand) => {
-        const text = cleanMeaningText(isEs ? cand.spanish : cand.definitionEn);
+        const raw = isEs ? cand.spanish : cand.definitionEn;
+        if (!isEs && looksSpanishText(raw)) return null;
+        if (raw.trim().toLowerCase() === cand.term.trim().toLowerCase()) return null;
+        const text = cleanMeaningText(raw);
         const lenDiff = Math.abs(text.length - correctMeaning.length);
         return { text, lenDiff };
       })
+      .filter((x): x is { text: string; lenDiff: number } => x !== null)
       .sort((a, b) => a.lenDiff - b.lenDiff)
       .map((x) => x.text);
   };
 
-  const distractorCandidates = [...pickDistractors(sameCat, 'sc'), ...pickDistractors(diffCat, 'dc')];
+  const distractorCandidates = [
+    ...pickDistractors(sameBandSameCat, 'sbsc'),
+    ...pickDistractors(sameBandDiffCat, 'sbdc'),
+    ...pickDistractors(sameCat, 'sc'),
+    ...pickDistractors(diffCat, 'dc'),
+  ];
   const wrongs: string[] = [];
   const seen = new Set<string>([correctMeaning.toLowerCase()]);
 
