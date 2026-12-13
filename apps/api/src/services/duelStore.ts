@@ -546,6 +546,9 @@ export interface DuelLeaderboardEntry {
   level: string;
   bakiShape: string;
   bodyColor: string;
+  accessory?: string;
+  eyeStyle?: string;
+  eyeColor?: string;
   rankPoints: number;
   wins: number;
   ties: number;
@@ -607,6 +610,10 @@ export async function getDuelLeaderboard(levelFilter?: string): Promise<DuelLead
     level: string;
     bakiShape: string;
     bodyColor: string;
+    accessory?: string;
+    eyeStyle?: string;
+    eyeColor?: string;
+    hasFreshProfile?: boolean;
     wins: number;
     ties: number;
     losses: number;
@@ -616,14 +623,25 @@ export async function getDuelLeaderboard(levelFilter?: string): Promise<DuelLead
 
   const byHandle = new Map<string, Acc>();
 
-  const ensurePlayer = (card: PublicPlayerCard | null | undefined, fallbackHandle: string, fallbackLevel: string): Acc => {
+  const ensurePlayer = (
+    card: PublicPlayerCard | null | undefined,
+    fallbackHandle: string,
+    fallbackLevel: string,
+    fromLiveAccount = false
+  ): Acc => {
     const key = normalizeHandle(card?.handle || fallbackHandle);
     const existing = byHandle.get(key);
     if (existing) {
-      if (card?.playerName) existing.playerName = card.playerName;
-      if (card?.level) existing.level = card.level;
-      if (card?.bakiShape) existing.bakiShape = card.bakiShape;
-      if (card?.bodyColor) existing.bodyColor = card.bodyColor;
+      if (fromLiveAccount || !existing.hasFreshProfile) {
+        if (card?.playerName) existing.playerName = card.playerName;
+        if (card?.level) existing.level = card.level;
+        if (card?.bakiShape) existing.bakiShape = card.bakiShape;
+        if (card?.bodyColor) existing.bodyColor = card.bodyColor;
+        if (card?.accessory !== undefined) existing.accessory = card.accessory;
+        if (card?.eyeStyle !== undefined) existing.eyeStyle = card.eyeStyle;
+        if (card?.eyeColor !== undefined) existing.eyeColor = card.eyeColor;
+        if (fromLiveAccount) existing.hasFreshProfile = true;
+      }
       return existing;
     }
     const created: Acc = {
@@ -632,6 +650,10 @@ export async function getDuelLeaderboard(levelFilter?: string): Promise<DuelLead
       level: (card?.level || fallbackLevel || 'B1').toUpperCase(),
       bakiShape: card?.bakiShape || 'chocoramo',
       bodyColor: card?.bodyColor || '#6D4AFF',
+      accessory: card?.accessory,
+      eyeStyle: card?.eyeStyle,
+      eyeColor: card?.eyeColor,
+      hasFreshProfile: fromLiveAccount,
       wins: 0,
       ties: 0,
       losses: 0,
@@ -642,7 +664,7 @@ export async function getDuelLeaderboard(levelFilter?: string): Promise<DuelLead
     return created;
   };
 
-  // Incluimos cuentas reales B1+ existentes (con 0 pts) para que la tabla nunca aparezca vacía al iniciar.
+  // Incluimos cuentas reales B1+ existentes (con su personalización más reciente de baki_accounts).
   const b1PlusAccounts = [...(standings.bands['B1-B2'] ?? []), ...(standings.bands['C1-C2'] ?? [])];
   for (const acc of b1PlusAccounts) {
     if (!DUEL_ALLOWED_LEVELS.has(acc.level.toUpperCase())) continue;
@@ -654,9 +676,13 @@ export async function getDuelLeaderboard(levelFilter?: string): Promise<DuelLead
         xp: acc.totalXp,
         bakiShape: acc.bakiShape,
         bodyColor: acc.bodyColor,
+        accessory: acc.accessory,
+        eyeStyle: acc.eyeStyle,
+        eyeColor: acc.eyeColor,
       },
       acc.handle,
-      acc.level
+      acc.level,
+      true
     );
   }
 
@@ -692,6 +718,9 @@ export async function getDuelLeaderboard(levelFilter?: string): Promise<DuelLead
         level: p.level,
         bakiShape: p.bakiShape,
         bodyColor: p.bodyColor,
+        accessory: p.accessory,
+        eyeStyle: p.eyeStyle,
+        eyeColor: p.eyeColor,
         rankPoints,
         wins: p.wins,
         ties: p.ties,

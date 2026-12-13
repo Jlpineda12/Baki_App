@@ -4,6 +4,7 @@ import {
   accent,
   BAKI_ACCESSORIES,
   BAKI_COLORS,
+  BAKI_EYE_COLORS,
   BAKI_SHAPES,
   resolveBakiColor,
   resolveBakiShape,
@@ -38,49 +39,53 @@ const EYE_OPTIONS: Array<{ id: EyeStyle; label: string; icon: FlatIconName }> = 
   { id: 'sleepy', label: 'Zen', icon: 'moon' },
 ];
 
-const CATEGORY_FILTERS: Array<{ id: FilterCat; label: string }> = [
+const SKIN_FILTERS: Array<{ id: FilterCat; label: string }> = [
   { id: 'all', label: 'Todos' },
+  { id: 'classic', label: 'Clásicos' },
+  { id: 'anime', label: 'Anime' },
+  { id: 'comics', label: 'Cómics' },
   { id: 'geek', label: 'Geek' },
   { id: 'style', label: 'Estilo' },
   { id: 'cute', label: 'Cute' },
-  { id: 'classic', label: 'Clásico' },
 ];
 
-function accessoryIcon(id: BakiAccessoryDef['id']): FlatIconName {
-  if (id === 'candle') return 'candle';
-  if (id === 'cherry') return 'cherry';
-  if (id === 'glasses' || id === 'shades' || id === 'pixel_shades') return 'glasses';
-  if (id === 'headphones' || id === 'cat_headphones') return 'headphones';
-  if (id === 'halo') return 'halo';
-  if (id === 'crown' || id === 'tiara') return 'crown';
-  if (id === 'vr') return 'visor';
-  if (id === 'lightning') return 'bolt';
-  if (id === 'sprout' || id === 'flower') return 'sparkle';
-  if (id === 'none') return 'none';
-  return 'star';
-}
+const ACCESSORY_FILTERS: Array<{ id: FilterCat; label: string }> = [
+  { id: 'all', label: 'Todos' },
+  { id: 'anime', label: 'Anime' },
+  { id: 'comics', label: 'Cómics' },
+  { id: 'series', label: 'Series' },
+  { id: 'geek', label: 'Geek' },
+  { id: 'style', label: 'Estilo' },
+  { id: 'cute', label: 'Cute' },
+];
 
-function skinBadgeTag(c: BakiColorDef): string | null {
-  if (c.pattern === 'cyber') return 'NEON';
-  if (c.pattern === 'galaxy') return 'PRO';
-  if (c.pattern === 'rainbow') return 'PRIDE';
-  if (c.pattern === 'pixel') return '8-BIT';
-  if (c.pattern === 'gold') return 'VIP';
-  if (c.pattern === 'sakura') return 'CUTE';
-  if (c.pattern === 'ice') return 'COOL';
+function skinTag(c: BakiColorDef): { text: string; bg: string; fg: string } | null {
+  if (c.category === 'anime') return { text: 'ANIME', bg: '#FCE7F3', fg: '#BE185D' };
+  if (c.category === 'comics') return { text: 'CÓMIC', bg: '#FEE2E2', fg: '#B91C1C' };
+  if (c.category === 'series') return { text: 'SERIE', bg: '#DCFCE7', fg: '#15803D' };
+  if (c.category === 'geek') return { text: 'GEEK', bg: '#E0F2FE', fg: '#0369A1' };
+  if (c.pattern === 'gold') return { text: 'LEYENDA', bg: '#FEF3C7', fg: '#B45309' };
+  if (c.pattern === 'rainbow') return { text: 'PRIDE', bg: '#F3E8FF', fg: '#7E22CE' };
+  if (c.category === 'cute') return { text: 'CUTE', bg: '#FCE7F3', fg: '#DB2777' };
   return null;
 }
 
+function formatCoins(n: number): string {
+  return n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k` : String(n);
+}
+
 /**
- * Estudio & Tienda limpia de estilo de Baki:
- * - Skins (20 acabados), Ojos (6), Accesorios (24: geek, gamer, coquette, street, adultos, cultura) y Cuartos (8).
- * - Los artículos especiales se desbloquean con monedas ganadas estudiando inglés.
+ * Estudio & Tienda ultra-organizada de Baki:
+ * - Colores clásicos en grilla uniforme 5×2 + Ediciones Especiales con vista previa en vivo.
+ * - 41 accesorios (Anime, Cómics, Series, Geek, Estilo, Cute) en grilla 3×N con vista previa SVG real sobre tu Baki.
+ * - 8 cuartos minimalistas y 6 estilos de ojos.
  */
 export function BakiCustomizer({
   pet,
   onChange,
   allowShapeChange = false,
   coins,
+  bestStreak = 0,
   unlockedItems = [],
   onBuyOrEquip,
 }: {
@@ -90,44 +95,57 @@ export function BakiCustomizer({
   stage?: PetStage;
   xp?: number;
   coins?: number;
+  bestStreak?: number;
   unlockedItems?: string[];
   onBuyOrEquip?: (
-    kind: 'skin' | 'accessory' | 'room',
+    kind: 'shape' | 'skin' | 'accessory' | 'room',
     id: string,
     cost: number,
     label: string,
+    unlockStreak?: number,
   ) => void;
 }) {
   const tabs: Array<{ id: StudioTab; label: string }> = allowShapeChange
     ? [
         { id: 'shape', label: 'Compañero' },
-        { id: 'color', label: 'Skins' },
+        { id: 'color', label: 'Colores' },
         { id: 'eyes', label: 'Ojos' },
         { id: 'accessory', label: 'Extras' },
       ]
     : [
-        { id: 'color', label: 'Skins' },
+        { id: 'shape', label: 'Bakis' },
+        { id: 'color', label: 'Colores' },
         { id: 'accessory', label: 'Extras' },
         { id: 'room', label: 'Cuartos' },
         { id: 'eyes', label: 'Ojos' },
       ];
 
-  const [tab, setTab] = useState<StudioTab>(allowShapeChange ? 'shape' : 'color');
+  const [tab, setTab] = useState<StudioTab>(allowShapeChange ? 'shape' : 'shape');
   const [filter, setFilter] = useState<FilterCat>('all');
 
   const currentShape = resolveBakiShape(pet.bakiShape);
   const currentColor = resolveBakiColor(pet.bodyColor ?? currentShape.defaultColor);
   const currentRoom = resolveBakiRoom(pet.room);
 
-  const isOwned = (kind: 'skin' | 'accessory' | 'room', id: string, cost = 0) => {
+  const isOwned = (kind: 'shape' | 'skin' | 'accessory' | 'room', id: string, cost = 0, unlockStreak?: number) => {
     if (cost <= 0) return true;
+    if (unlockStreak && bestStreak >= unlockStreak) return true;
     return unlockedItems.includes(`${kind}:${id}`);
   };
 
-  const visibleColors = useMemo(() => {
-    const base = allowShapeChange ? BAKI_COLORS.filter((c) => (c.cost ?? 0) === 0) : BAKI_COLORS;
-    if (filter === 'all') return base;
-    return base.filter((c) => (c.category ?? 'classic') === filter);
+  const classicColors = useMemo(
+    () =>
+      BAKI_COLORS.filter(
+        (c) => (c.category ?? 'classic') === 'classic' && (!allowShapeChange || (c.cost ?? 0) === 0),
+      ),
+    [allowShapeChange],
+  );
+
+  const specialSkins = useMemo(() => {
+    if (allowShapeChange) return [];
+    const specials = BAKI_COLORS.filter((c) => (c.category ?? 'classic') !== 'classic');
+    if (filter === 'all') return specials;
+    return specials.filter((c) => c.category === filter);
   }, [allowShapeChange, filter]);
 
   const visibleAccessories = useMemo(() => {
@@ -135,11 +153,6 @@ export function BakiCustomizer({
     if (filter === 'all') return base;
     return base.filter((a) => a.id === 'none' || a.category === filter);
   }, [allowShapeChange, filter]);
-
-  const visibleRooms = useMemo(() => {
-    if (filter === 'all') return BAKI_ROOMS;
-    return BAKI_ROOMS.filter((r) => r.category === filter);
-  }, [filter]);
 
   const pickShape = (id: BakiShapeId) => {
     const s = resolveBakiShape(id);
@@ -179,11 +192,11 @@ export function BakiCustomizer({
     }
   };
 
-  const showCategoryBar = !allowShapeChange && (tab === 'color' || tab === 'accessory' || tab === 'room');
+  const activeFilters = tab === 'color' ? SKIN_FILTERS : tab === 'accessory' ? ACCESSORY_FILTERS : null;
 
   return (
     <View style={styles.wrap}>
-      {/* Barra principal de pestañas */}
+      {/* Barra principal limpia de pestañas */}
       <View style={styles.tabBar}>
         {tabs.map((t) => {
           const active = tab === t.id;
@@ -193,6 +206,7 @@ export function BakiCustomizer({
               onPress={() => {
                 haptic('select');
                 setTab(t.id);
+                setFilter('all');
               }}
               scaleTo={0.96}
               hapticKind={null}
@@ -206,11 +220,11 @@ export function BakiCustomizer({
         })}
       </View>
 
-      {/* Filtros de vibra (Geek, Estilo, Cute, Clásico) + saldo de monedas */}
-      {showCategoryBar ? (
+      {/* Filtros temáticos limpios (se reinician al cambiar pestaña) */}
+      {!allowShapeChange && activeFilters ? (
         <View style={styles.filterHeader}>
           <View style={styles.filterRow}>
-            {CATEGORY_FILTERS.map((cat) => {
+            {activeFilters.map((cat) => {
               const active = filter === cat.id;
               return (
                 <PressableScale
@@ -230,119 +244,247 @@ export function BakiCustomizer({
               );
             })}
           </View>
-          {typeof coins === 'number' ? (
-            <View style={styles.coinPill}>
-              <FlatIcon name="coin" size={14} color="#D97706" />
-              <Text style={styles.coinText}>{coins}</Text>
+        </View>
+      ) : null}
+
+      {/* Personajes Baki: 10 clásicos + 7 coleccionables colombianos (por racha o monedas) */}
+      {tab === 'shape' ? (
+        allowShapeChange ? (
+          <View style={styles.shapeGrid}>
+            {BAKI_SHAPES.filter((s) => !s.unlockCost && !s.unlockStreak).map((s) => {
+              const active = currentShape.id === s.id;
+              return (
+                <PressableScale
+                  key={s.id}
+                  onPress={() => pickShape(s.id)}
+                  scaleTo={0.94}
+                  hapticKind={null}
+                  style={[styles.shapeTile, active && styles.tileActive]}
+                >
+                  <BakiMiniShape shapeId={s.id} color={active ? currentColor.fill : s.defaultColor} size={38} />
+                  <Text style={[styles.shapeLabel, active && styles.tileLabelActive]} numberOfLines={1}>
+                    {s.label}
+                  </Text>
+                </PressableScale>
+              );
+            })}
+          </View>
+        ) : (
+          <View style={{ gap: 16 }}>
+            <View style={{ gap: 8 }}>
+              <Text style={styles.groupHeading}>Colección Panadería Colombiana</Text>
+              <View style={styles.accGrid}>
+                {BAKI_SHAPES.filter((s) => Boolean(s.unlockCost || s.unlockStreak)).map((s) => {
+                  const active = currentShape.id === s.id;
+                  const owned = isOwned('shape', s.id, s.unlockCost ?? 0, s.unlockStreak);
+                  return (
+                    <PressableScale
+                      key={s.id}
+                      onPress={() => {
+                        haptic('select');
+                        if (onBuyOrEquip) {
+                          onBuyOrEquip('shape', s.id, s.unlockCost ?? 0, s.label, s.unlockStreak);
+                        } else {
+                          pickShape(s.id);
+                        }
+                      }}
+                      scaleTo={0.95}
+                      hapticKind={null}
+                      style={[styles.accTile, active && styles.tileActive]}
+                    >
+                      <View style={styles.accPreviewBox}>
+                        <BakiMiniShape
+                          shapeId={s.id}
+                          color={s.defaultColor}
+                          eyeStyle={pet.eyeStyle}
+                          eyeColor={pet.eyeColor}
+                          size={54}
+                        />
+                        {active ? (
+                          <View style={styles.accCheck}>
+                            <FlatIcon name="check" size={10} color="#FFFFFF" />
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={[styles.accLabel, active && styles.tileLabelActive]} numberOfLines={1}>
+                        {s.label}
+                      </Text>
+                      {!owned ? (
+                        <View style={styles.unlockRow}>
+                          {s.unlockStreak ? (
+                            <View style={styles.streakMiniPill}>
+                              <FlatIcon name="flame" size={9} color="#EA580C" />
+                              <Text style={styles.streakMiniText}>{s.unlockStreak}d</Text>
+                            </View>
+                          ) : null}
+                          {(s.unlockCost ?? 0) > 0 ? (
+                            <View style={styles.priceBadge}>
+                              <FlatIcon name="coin" size={9} color="#B45309" />
+                              <Text style={styles.priceText}>{formatCoins(s.unlockCost ?? 0)}</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                      ) : (
+                        <Text style={styles.ownedTag}>{active ? 'Activo' : 'Tuyo'}</Text>
+                      )}
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={{ gap: 8 }}>
+              <Text style={styles.groupHeading}>Clásicos iniciales</Text>
+              <View style={styles.accGrid}>
+                {BAKI_SHAPES.filter((s) => !s.unlockCost && !s.unlockStreak).map((s) => {
+                  const active = currentShape.id === s.id;
+                  return (
+                    <PressableScale
+                      key={s.id}
+                      onPress={() => {
+                        haptic('select');
+                        if (onBuyOrEquip) {
+                          onBuyOrEquip('shape', s.id, 0, s.label);
+                        } else {
+                          pickShape(s.id);
+                        }
+                      }}
+                      scaleTo={0.95}
+                      hapticKind={null}
+                      style={[styles.accTile, active && styles.tileActive]}
+                    >
+                      <View style={styles.accPreviewBox}>
+                        <BakiMiniShape
+                          shapeId={s.id}
+                          color={active ? currentColor.fill : s.defaultColor}
+                          eyeStyle={pet.eyeStyle}
+                          eyeColor={pet.eyeColor}
+                          size={52}
+                        />
+                        {active ? (
+                          <View style={styles.accCheck}>
+                            <FlatIcon name="check" size={10} color="#FFFFFF" />
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={[styles.accLabel, active && styles.tileLabelActive]} numberOfLines={1}>
+                        {s.label}
+                      </Text>
+                      <Text style={styles.ownedTag}>{active ? 'Activo' : 'Gratis'}</Text>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        )
+      ) : null}
+
+      {/* Colores & Skins: organizados en 2 bloques limpios y perfectamente alineados */}
+      {tab === 'color' ? (
+        <View style={{ gap: 16 }}>
+          {filter === 'all' || filter === 'classic' ? (
+            <View style={{ gap: 8 }}>
+              {!allowShapeChange ? <Text style={styles.groupHeading}>Colores clásicos</Text> : null}
+              <View style={styles.classicGrid}>
+                {classicColors.map((c) => {
+                  const active = currentColor.id === c.id;
+                  const owned = isOwned('skin', c.id, c.cost ?? 0);
+                  return (
+                    <PressableScale
+                      key={c.id}
+                      onPress={() => handleSelectSkin(c)}
+                      scaleTo={0.93}
+                      hapticKind={null}
+                      style={[styles.classicCell, active && styles.classicCellActive]}
+                    >
+                      <View
+                        style={[
+                          styles.classicDot,
+                          {
+                            backgroundColor: c.fill,
+                            borderWidth: c.light ? 1.5 : 0,
+                            borderColor: 'rgba(24,25,32,0.16)',
+                          },
+                          active && styles.classicDotActive,
+                        ]}
+                      >
+                        {active ? (
+                          <FlatIcon name="check" size={14} color={c.light ? THEME.ink : '#FFFFFF'} />
+                        ) : !owned ? (
+                          <FlatIcon name="lock" size={11} color={c.light ? THEME.ink2 : 'rgba(255,255,255,0.88)'} />
+                        ) : null}
+                      </View>
+                      <Text style={[styles.classicLabel, active && styles.tileLabelActive]} numberOfLines={1}>
+                        {c.label}
+                      </Text>
+                      {!owned && (c.cost ?? 0) > 0 ? (
+                        <Text style={styles.classicPrice}>{formatCoins(c.cost ?? 0)}</Text>
+                      ) : null}
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          {!allowShapeChange && filter !== 'classic' && specialSkins.length > 0 ? (
+            <View style={{ gap: 8 }}>
+              <Text style={styles.groupHeading}>Ediciones especiales</Text>
+              <View style={styles.specialGrid}>
+                {specialSkins.map((c) => {
+                  const active = currentColor.id === c.id;
+                  const owned = isOwned('skin', c.id, c.cost ?? 0);
+                  const badge = skinTag(c);
+                  return (
+                    <PressableScale
+                      key={c.id}
+                      onPress={() => handleSelectSkin(c)}
+                      scaleTo={0.96}
+                      hapticKind={null}
+                      style={[styles.specialCard, active && styles.tileActive]}
+                    >
+                      <View style={styles.specialAvatarWrap}>
+                        <BakiMiniShape
+                          shapeId={currentShape.id}
+                          color={c.fill}
+                          eyeStyle={pet.eyeStyle}
+                          eyeColor={pet.eyeColor}
+                          size={44}
+                        />
+                      </View>
+                      <View style={styles.specialInfo}>
+                        <Text style={[styles.specialTitle, active && styles.tileLabelActive]} numberOfLines={1}>
+                          {c.label}
+                        </Text>
+                        <View style={styles.specialMetaRow}>
+                          {badge ? (
+                            <View style={[styles.tagPill, { backgroundColor: badge.bg }]}>
+                              <Text style={[styles.tagText, { color: badge.fg }]}>{badge.text}</Text>
+                            </View>
+                          ) : null}
+                          {!owned && (c.cost ?? 0) > 0 ? (
+                            <View style={styles.priceBadge}>
+                              <FlatIcon name="coin" size={10} color="#B45309" />
+                              <Text style={styles.priceText}>{formatCoins(c.cost ?? 0)}</Text>
+                            </View>
+                          ) : (
+                            <Text style={styles.ownedTag}>{active ? 'Activo' : 'Tuyo'}</Text>
+                          )}
+                        </View>
+                      </View>
+                    </PressableScale>
+                  );
+                })}
+              </View>
             </View>
           ) : null}
         </View>
       ) : null}
 
-      {/* Formas (solo en registro) */}
-      {allowShapeChange && tab === 'shape' ? (
-        <View style={styles.shapeGrid}>
-          {BAKI_SHAPES.map((s) => {
-            const active = currentShape.id === s.id;
-            return (
-              <PressableScale
-                key={s.id}
-                onPress={() => pickShape(s.id)}
-                scaleTo={0.94}
-                hapticKind={null}
-                style={[styles.shapeTile, active && styles.tileActive]}
-              >
-                <BakiMiniShape shapeId={s.id} color={active ? currentColor.fill : s.defaultColor} size={38} />
-                <Text style={[styles.shapeLabel, active && styles.tileLabelActive]} numberOfLines={1}>
-                  {s.label}
-                </Text>
-              </PressableScale>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {/* Skins (20 estilos) */}
-      {tab === 'color' ? (
-        <View style={styles.grid}>
-          {visibleColors.map((c) => {
-            const active = currentColor.id === c.id;
-            const owned = isOwned('skin', c.id, c.cost ?? 0);
-            const tag = skinBadgeTag(c);
-            return (
-              <PressableScale
-                key={c.id}
-                onPress={() => handleSelectSkin(c)}
-                scaleTo={0.94}
-                hapticKind={null}
-                style={[styles.swatchTile, active && styles.tileActive, !owned && styles.tileShop]}
-              >
-                <View
-                  style={[
-                    styles.swatchCircle,
-                    {
-                      backgroundColor: c.fill,
-                      borderWidth: c.light ? 1.2 : 0,
-                      borderColor: 'rgba(31,29,43,0.18)',
-                    },
-                  ]}
-                >
-                  {active ? (
-                    <FlatIcon name="check" size={13} color={c.light ? THEME.ink : '#FFFFFF'} />
-                  ) : c.pattern && c.pattern !== 'none' ? (
-                    <View
-                      style={{
-                        width: 7,
-                        height: 7,
-                        borderRadius: 3.5,
-                        backgroundColor: c.visorGlow,
-                      }}
-                    />
-                  ) : null}
-                </View>
-                <View style={{ gap: 1 }}>
-                  <Text style={[styles.tileLabel, active && styles.tileLabelActive]}>{c.label}</Text>
-                  {tag && owned ? <Text style={styles.microTag}>{tag}</Text> : null}
-                </View>
-                {!owned && (c.cost ?? 0) > 0 ? (
-                  <View style={styles.priceBadge}>
-                    <FlatIcon name="coin" size={11} color="#B45309" />
-                    <Text style={styles.priceText}>{c.cost}</Text>
-                  </View>
-                ) : null}
-              </PressableScale>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {/* Ojos (6 expresiones) */}
-      {tab === 'eyes' ? (
-        <View style={styles.grid}>
-          {EYE_OPTIONS.map((opt) => {
-            const active = (pet.eyeStyle ?? 'round') === opt.id;
-            return (
-              <PressableScale
-                key={opt.id}
-                onPress={() => {
-                  haptic('select');
-                  onChange({ eyeStyle: opt.id });
-                }}
-                scaleTo={0.95}
-                hapticKind={null}
-                style={[styles.optionTile, active && styles.tileActive]}
-              >
-                <FlatIcon name={opt.icon} size={18} color={active ? THEME.violet : THEME.ink2} />
-                <Text style={[styles.tileLabel, active && styles.tileLabelActive]}>{opt.label}</Text>
-              </PressableScale>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {/* Accesorios (24 artículos: Geek, Estilo, Cute, Clásico) */}
+      {/* Accesorios: grilla uniforme 3×N con vista previa SVG real de tu Baki usándolo */}
       {tab === 'accessory' ? (
-        <View style={styles.grid}>
+        <View style={styles.accGrid}>
           {visibleAccessories.map((opt) => {
             const active = (pet.accessory ?? 'none') === opt.id;
             const owned = isOwned('accessory', opt.id, opt.cost);
@@ -352,28 +494,44 @@ export function BakiCustomizer({
                 onPress={() => handleSelectAccessory(opt)}
                 scaleTo={0.95}
                 hapticKind={null}
-                style={[styles.optionTile, active && styles.tileActive, !owned && styles.tileShop]}
+                style={[styles.accTile, active && styles.tileActive]}
               >
-                <View style={[styles.accDot, { backgroundColor: `${opt.swatch}22` }]}>
-                  <FlatIcon name={accessoryIcon(opt.id)} size={15} color={active ? '#6D4AFF' : opt.swatch} />
+                <View style={styles.accPreviewBox}>
+                  <BakiMiniShape
+                    shapeId={currentShape.id}
+                    color={currentColor.fill}
+                    accessory={opt.id}
+                    eyeStyle={pet.eyeStyle}
+                    eyeColor={pet.eyeColor}
+                    size={54}
+                  />
+                  {active ? (
+                    <View style={styles.accCheck}>
+                      <FlatIcon name="check" size={10} color="#FFFFFF" />
+                    </View>
+                  ) : null}
                 </View>
-                <Text style={[styles.tileLabel, active && styles.tileLabelActive]}>{opt.label}</Text>
+                <Text style={[styles.accLabel, active && styles.tileLabelActive]} numberOfLines={1}>
+                  {opt.label}
+                </Text>
                 {!owned && opt.cost > 0 ? (
                   <View style={styles.priceBadge}>
-                    <FlatIcon name="coin" size={11} color="#B45309" />
-                    <Text style={styles.priceText}>{opt.cost}</Text>
+                    <FlatIcon name="coin" size={10} color="#B45309" />
+                    <Text style={styles.priceText}>{formatCoins(opt.cost)}</Text>
                   </View>
-                ) : null}
+                ) : (
+                  <Text style={styles.ownedTag}>{active ? 'Puesto' : 'Gratis'}</Text>
+                )}
               </PressableScale>
             );
           })}
         </View>
       ) : null}
 
-      {/* Cuartos minimalistas estilo Pou (8 escenarios) */}
+      {/* Cuartos minimalistas (grilla limpia 2×4) */}
       {tab === 'room' ? (
         <View style={styles.roomGrid}>
-          {visibleRooms.map((r) => {
+          {BAKI_ROOMS.map((r) => {
             const active = currentRoom.id === r.id;
             const owned = isOwned('room', r.id, r.cost);
             return (
@@ -382,7 +540,7 @@ export function BakiCustomizer({
                 onPress={() => handleSelectRoom(r)}
                 scaleTo={0.96}
                 hapticKind={null}
-                style={[styles.roomCard, active && styles.tileActive, !owned && styles.tileShop]}
+                style={[styles.roomCard, active && styles.tileActive]}
               >
                 <View style={[styles.roomPreview, { backgroundColor: r.bg }]}>
                   <View style={[styles.roomPreviewFloor, { backgroundColor: r.floor }]} />
@@ -399,8 +557,8 @@ export function BakiCustomizer({
                   </Text>
                   {!owned && r.cost > 0 ? (
                     <View style={styles.priceBadge}>
-                      <FlatIcon name="coin" size={11} color="#B45309" />
-                      <Text style={styles.priceText}>{r.cost}</Text>
+                      <FlatIcon name="coin" size={10} color="#B45309" />
+                      <Text style={styles.priceText}>{formatCoins(r.cost)}</Text>
                     </View>
                   ) : (
                     <Text style={styles.ownedTag}>{active ? 'Activo' : 'Listo'}</Text>
@@ -410,6 +568,91 @@ export function BakiCustomizer({
             );
           })}
         </View>
+      ) : null}
+
+      {/* Ojos: forma (3×2) + color de ojos personalizado (5×2) */}
+      {tab === 'eyes' ? (
+        <View style={{ gap: 16 }}>
+          <View style={{ gap: 8 }}>
+            <Text style={styles.groupHeading}>Expresión</Text>
+            <View style={styles.accGrid}>
+              {EYE_OPTIONS.map((opt) => {
+                const active = (pet.eyeStyle ?? 'round') === opt.id;
+                return (
+                  <PressableScale
+                    key={opt.id}
+                    onPress={() => {
+                      haptic('select');
+                      onChange({ eyeStyle: opt.id });
+                    }}
+                    scaleTo={0.95}
+                    hapticKind={null}
+                    style={[styles.accTile, active && styles.tileActive]}
+                  >
+                    <BakiMiniShape
+                      shapeId={currentShape.id}
+                      color={currentColor.fill}
+                      eyeStyle={opt.id}
+                      eyeColor={pet.eyeColor}
+                      size={48}
+                    />
+                    <Text style={[styles.accLabel, active && styles.tileLabelActive]}>{opt.label}</Text>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={{ gap: 8 }}>
+            <Text style={styles.groupHeading}>Color de ojos</Text>
+            <View style={styles.classicGrid}>
+              {BAKI_EYE_COLORS.map((ec) => {
+                const currentEyeVal = pet.eyeColor && BAKI_EYE_COLORS.some((x) => x.hex.toLowerCase() === pet.eyeColor?.toLowerCase())
+                  ? pet.eyeColor.toLowerCase()
+                  : 'auto';
+                const active = currentEyeVal === ec.hex.toLowerCase();
+                const dotFill = ec.hex === 'auto' ? currentColor.eye : ec.hex;
+                return (
+                  <PressableScale
+                    key={ec.id}
+                    onPress={() => {
+                      haptic('select');
+                      onChange({ eyeColor: ec.hex });
+                    }}
+                    scaleTo={0.93}
+                    hapticKind={null}
+                    style={[styles.classicCell, active && styles.classicCellActive]}
+                  >
+                    <View
+                      style={[
+                        styles.classicDot,
+                        {
+                          backgroundColor: dotFill,
+                          borderWidth: 1.5,
+                          borderColor: 'rgba(24,25,32,0.18)',
+                        },
+                        active && styles.classicDotActive,
+                      ]}
+                    >
+                      {active ? (
+                        <FlatIcon name="check" size={14} color={ec.light || dotFill === '#FFFFFF' ? THEME.ink : '#FFFFFF'} />
+                      ) : null}
+                    </View>
+                    <Text style={[styles.classicLabel, active && styles.tileLabelActive]} numberOfLines={1}>
+                      {ec.label}
+                    </Text>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {typeof coins === 'number' && !allowShapeChange ? (
+        <Text style={styles.shopFootHint}>
+          Tienes {coins.toLocaleString('es-CO')} monedas · Completa lecciones, cofres y duelos para ganar más.
+        </Text>
       ) : null}
     </View>
   );
@@ -439,7 +682,7 @@ const styles = StyleSheet.create({
   },
   tabText: {
     fontFamily: FONTS.bold,
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
     color: THEME.ink2,
   },
@@ -450,9 +693,6 @@ const styles = StyleSheet.create({
   filterHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
   },
   filterRow: {
     flexDirection: 'row',
@@ -470,27 +710,165 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     fontFamily: FONTS.bold,
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: THEME.ink2,
   },
   filterChipTextActive: {
     color: '#FFFFFF',
   },
-  coinPill: {
+  groupHeading: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.ink3,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  // Grilla limpia 5×2 para colores clásicos
+  classicGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  classicCell: {
+    width: '18%',
+    flexGrow: 1,
+    minWidth: 58,
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    borderRadius: 16,
+    backgroundColor: THEME.surface,
+    borderWidth: 1.5,
+    borderColor: THEME.hairline,
+    gap: 4,
+  },
+  classicCellActive: {
+    borderColor: '#6D4AFF',
+    backgroundColor: accent.violet.soft,
+  },
+  classicDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  classicDotActive: {
+    transform: [{ scale: 1.06 }],
+  },
+  classicLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    fontWeight: '700',
+    color: THEME.ink2,
+    textAlign: 'center',
+  },
+  classicPrice: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#B45309',
+  },
+  // Tarjetas uniformes 2 columnas para skins especiales
+  specialGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 9,
+  },
+  specialCard: {
+    flexBasis: '47%',
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
-    backgroundColor: PASTEL.butter,
+    gap: 10,
+    padding: 9,
+    borderRadius: 18,
+    backgroundColor: THEME.surface,
+    borderWidth: 1.5,
+    borderColor: THEME.hairline,
   },
-  coinText: {
+  specialAvatarWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: THEME.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  specialInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  specialTitle: {
     fontFamily: FONTS.extraBold,
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '800',
-    color: '#92400E',
+    color: THEME.ink,
+  },
+  specialMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  tagPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  tagText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  // Grilla uniforme 3×N para accesorios con vista previa SVG real
+  accGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  accTile: {
+    width: '30.5%',
+    flexGrow: 1,
+    minWidth: 96,
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 18,
+    backgroundColor: THEME.surface,
+    borderWidth: 1.5,
+    borderColor: THEME.hairline,
+    gap: 5,
+  },
+  accPreviewBox: {
+    width: 58,
+    height: 58,
+    borderRadius: 16,
+    backgroundColor: THEME.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  accCheck: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#6D4AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: THEME.ink,
+    textAlign: 'center',
   },
   shapeGrid: {
     flexDirection: 'row',
@@ -517,53 +895,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: THEME.ink,
   },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  swatchTile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    borderRadius: 16,
-    backgroundColor: THEME.surface,
-    borderWidth: 1.5,
-    borderColor: THEME.hairline,
-  },
-  optionTile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    borderRadius: 16,
-    backgroundColor: THEME.surface,
-    borderWidth: 1.5,
-    borderColor: THEME.hairline,
-  },
   tileActive: {
     borderColor: '#6D4AFF',
     backgroundColor: accent.violet.soft,
-  },
-  tileShop: {
-    backgroundColor: '#FCFBFF',
-  },
-  swatchCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  accDot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   tileLabel: {
     fontFamily: FONTS.bold,
@@ -575,27 +909,42 @@ const styles = StyleSheet.create({
     color: '#6D4AFF',
     fontWeight: '800',
   },
-  microTag: {
-    fontFamily: FONTS.extraBold,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-    color: '#6D4AFF',
-  },
   priceBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     backgroundColor: '#FEF3C7',
     paddingHorizontal: 7,
-    paddingVertical: 3,
+    paddingVertical: 2.5,
     borderRadius: RADIUS.pill,
   },
   priceText: {
     fontFamily: FONTS.extraBold,
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '800',
     color: '#92400E',
+  },
+  unlockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    flexWrap: 'wrap',
+  },
+  streakMiniPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#FFEDD5',
+    paddingHorizontal: 6,
+    paddingVertical: 2.5,
+    borderRadius: RADIUS.pill,
+  },
+  streakMiniText: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#C2410C',
   },
   roomGrid: {
     flexDirection: 'row',
@@ -651,8 +1000,15 @@ const styles = StyleSheet.create({
   },
   ownedTag: {
     fontFamily: FONTS.bold,
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: THEME.ink3,
+  },
+  shopFootHint: {
+    fontFamily: FONTS.semi,
+    fontSize: 11.5,
+    color: THEME.ink3,
+    textAlign: 'center',
+    marginTop: 2,
   },
 });

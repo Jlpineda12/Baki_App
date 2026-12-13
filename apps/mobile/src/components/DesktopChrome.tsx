@@ -107,7 +107,14 @@ export function DesktopSidebar() {
               >
                 <View style={styles.navIconWrap}>
                   {t.id === 'pet' ? (
-                    <BakiMiniShape shapeId={pet.bakiShape ?? 'chocoramo'} color={pet.bodyColor} size={24} />
+                    <BakiMiniShape
+                      shapeId={pet.bakiShape ?? 'chocoramo'}
+                      color={pet.bodyColor}
+                      accessory={pet.accessory}
+                      eyeStyle={pet.eyeStyle}
+                      eyeColor={pet.eyeColor}
+                      size={28}
+                    />
                   ) : (
                     <FlatIcon name={t.icon} size={21} color={active ? t.activeColor : THEME.ink2} />
                   )}

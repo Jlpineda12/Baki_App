@@ -13,6 +13,9 @@ export interface LiveLeagueEntry {
   streak: number;
   bakiShape: BakiShapeId;
   bodyColor: string;
+  accessory?: string;
+  eyeStyle?: string;
+  eyeColor?: string;
 }
 
 export interface LiveLeagueResponse {

@@ -16,6 +16,7 @@ import { getUiLanguage, Text, TextInput } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
 import { useGame } from '../context/GameContext';
 import { BakiBuddy, BakiMiniShape } from '../components/BakiBuddy';
+import { DuelVsIntro } from '../components/DuelVsIntro';
 import { BakiReactionStage } from '../components/BakiReactionStage';
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { AlignmentView } from '../components/FeedbackView';
@@ -456,8 +457,13 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
 
               <View style={styles.vsPlayerCol}>
                 <BakiBuddy
-                  shapeId={(opp?.bakiShape as BakiShapeId) ?? 'arepa'}
-                  colorOverride={opp?.bodyColor ?? '#22B07D'}
+                  config={{
+                    bakiShape: (opp?.bakiShape as BakiShapeId) ?? 'arepa',
+                    bodyColor: opp?.bodyColor ?? '#22B07D',
+                    accessory: (opp?.accessory as any) ?? 'none',
+                    eyeStyle: (opp?.eyeStyle as any) ?? 'round',
+                    eyeColor: opp?.eyeColor,
+                  }}
                   mood="happy"
                   size={84}
                   showVoiceDots={false}
@@ -501,38 +507,37 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
     );
   }
 
-  /* ------------------------------ VISTA 1C: CUENTA REGRESIVA SINCRONIZADA 3-2-1 ------------------------------ */
+  /* ------------------------------ VISTA 1C: ENFRENTAMIENTO VS ANIMADO 3-2-1 ------------------------------ */
   if (view === 'countdown' && activeDuel) {
     const opp = myRole === 'challenger' ? activeDuel.opponent_json : activeDuel.challenger_json;
     return (
       <View style={styles.screen}>
-        <Reveal index={0}>
-          <Card tone="purple" style={[styles.resultCard, { paddingVertical: 32 }]}>
-            <Badge label={`¡Duelo ${activeDuel.level} listo!`} bg="#FFFFFF" color="#6D4AFF" icon="bolt" />
-            <Text style={styles.countdownTitle}>¡Empiezan al tiempo!</Text>
-            <View style={styles.vsBigRow}>
-              <View style={styles.vsPlayerCol}>
-                <BakiBuddy config={pet} stage={petStage.stage} mood="celebrate" state="celebrate" size={82} showVoiceDots={false} />
-                <Text style={styles.vsName} numberOfLines={1}>{currentAccount?.playerName ?? 'Tú'}</Text>
-              </View>
-              <View style={styles.countdownCircle}>
-                <Text style={styles.countdownNum}>{countdown > 0 ? countdown : '¡YA!'}</Text>
-              </View>
-              <View style={styles.vsPlayerCol}>
-                <BakiBuddy
-                  shapeId={(opp?.bakiShape as BakiShapeId) ?? 'arepa'}
-                  colorOverride={opp?.bodyColor ?? '#22B07D'}
-                  mood="celebrate"
-                  state="celebrate"
-                  size={82}
-                  showVoiceDots={false}
-                />
-                <Text style={styles.vsName} numberOfLines={1}>{opp?.playerName ?? 'Rival'}</Text>
-              </View>
-            </View>
-            <Text style={TYPE.subhead}>4 preguntas rápidas + 1 reto final de voz</Text>
-          </Card>
-        </Reveal>
+        <DuelVsIntro
+          me={{
+            name: currentAccount?.playerName ?? 'Tú',
+            handle: currentAccount?.handle,
+            level: activeDuel.level,
+            bakiShape: pet.bakiShape,
+            bodyColor: pet.bodyColor,
+            accessory: pet.accessory,
+            eyeStyle: pet.eyeStyle,
+            eyeColor: pet.eyeColor,
+          }}
+          myPet={pet}
+          myStage={petStage.stage}
+          opponent={{
+            name: opp?.playerName ?? 'Rival',
+            handle: opp?.handle,
+            level: activeDuel.level,
+            bakiShape: (opp?.bakiShape as BakiShapeId) ?? 'arepa',
+            bodyColor: opp?.bodyColor ?? '#22B07D',
+            accessory: opp?.accessory,
+            eyeStyle: opp?.eyeStyle,
+            eyeColor: opp?.eyeColor,
+          }}
+          level={activeDuel.level}
+          countdown={countdown}
+        />
       </View>
     );
   }
@@ -585,7 +590,14 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
         {/* Cabecera VS compacta */}
         <View style={styles.vsMiniBar}>
           <View style={ui.row}>
-            <BakiMiniShape shapeId={pet.bakiShape ?? 'chocoramo'} color={pet.bodyColor} size={26} />
+            <BakiMiniShape
+              shapeId={pet.bakiShape ?? 'chocoramo'}
+              color={pet.bodyColor}
+              accessory={pet.accessory}
+              eyeStyle={pet.eyeStyle}
+              eyeColor={pet.eyeColor}
+              size={30}
+            />
             <Text style={styles.vsMiniName} numberOfLines={1}>
               {currentAccount?.playerName ?? 'Tú'}
             </Text>
@@ -600,7 +612,10 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
             <BakiMiniShape
               shapeId={(opp?.bakiShape as BakiShapeId) ?? 'arepa'}
               color={opp?.bodyColor ?? '#22B07D'}
-              size={26}
+              accessory={opp?.accessory as any}
+              eyeStyle={opp?.eyeStyle as any}
+              eyeColor={opp?.eyeColor}
+              size={30}
             />
           </View>
         </View>
@@ -847,8 +862,13 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                   <View style={{ height: 22 }} />
                 )}
                 <BakiBuddy
-                  shapeId={(oppCard?.bakiShape as BakiShapeId) ?? 'arepa'}
-                  colorOverride={oppCard?.bodyColor ?? '#22B07D'}
+                  config={{
+                    bakiShape: (oppCard?.bakiShape as BakiShapeId) ?? 'arepa',
+                    bodyColor: oppCard?.bodyColor ?? '#22B07D',
+                    accessory: (oppCard?.accessory as any) ?? 'none',
+                    eyeStyle: (oppCard?.eyeStyle as any) ?? 'round',
+                    eyeColor: oppCard?.eyeColor,
+                  }}
                   mood={completed && !iWon && !tie ? 'celebrate' : 'happy'}
                   size={86}
                   showVoiceDots={false}
@@ -1001,7 +1021,10 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                   <BakiMiniShape
                     shapeId={(inv.challenger_json?.bakiShape as BakiShapeId) ?? 'chocoramo'}
                     color={inv.challenger_json?.bodyColor ?? '#EE428A'}
-                    size={32}
+                    accessory={inv.challenger_json?.accessory as any}
+                    eyeStyle={inv.challenger_json?.eyeStyle as any}
+                    eyeColor={inv.challenger_json?.eyeColor}
+                    size={34}
                   />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -1171,7 +1194,14 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                 peers.map((p) => (
                   <View key={p.handle} style={styles.peerRow}>
                     <View style={styles.peerAvatar}>
-                      <BakiMiniShape shapeId={p.bakiShape ?? 'chocoramo'} color={p.bodyColor} size={32} />
+                      <BakiMiniShape
+                        shapeId={p.bakiShape ?? 'chocoramo'}
+                        color={p.bodyColor}
+                        accessory={p.accessory as any}
+                        eyeStyle={p.eyeStyle as any}
+                        eyeColor={p.eyeColor}
+                        size={34}
+                      />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.peerName} numberOfLines={1}>
@@ -1226,7 +1256,10 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                         <BakiMiniShape
                           shapeId={(rival?.bakiShape as BakiShapeId) ?? 'arepa'}
                           color={rival?.bodyColor ?? '#6D4AFF'}
-                          size={32}
+                          accessory={rival?.accessory as any}
+                          eyeStyle={rival?.eyeStyle as any}
+                          eyeColor={rival?.eyeColor}
+                          size={34}
                         />
                       </View>
                       <View style={{ flex: 1, gap: 2 }}>
@@ -1348,7 +1381,10 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                         <BakiMiniShape
                           shapeId={(entry.bakiShape as BakiShapeId) ?? 'chocoramo'}
                           color={entry.bodyColor ?? '#6D4AFF'}
-                          size={30}
+                          accessory={entry.accessory as any}
+                          eyeStyle={entry.eyeStyle as any}
+                          eyeColor={entry.eyeColor}
+                          size={34}
                         />
                       </View>
                       <View style={{ flex: 1, gap: 2 }}>

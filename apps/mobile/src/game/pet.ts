@@ -149,13 +149,13 @@ export interface BakiRoomDef {
 
 export const BAKI_ROOMS: readonly BakiRoomDef[] = [
   { id: 'bakery', label: 'Panadería', labelEn: 'Warm Bakery', category: 'classic', cost: 0, bg: '#EFE9FF', wall: '#E5DCFF', floor: '#F9F5FF', accent: '#6D4AFF' },
-  { id: 'terrace', label: 'Terraza Sol', labelEn: 'Sunny Terrace', category: 'style', cost: 20, bg: '#E6F5FF', wall: '#D4EEFF', floor: '#FFF6E8', accent: '#F59E0B' },
-  { id: 'cafe', label: 'Café Londres', labelEn: 'London Café', category: 'style', cost: 30, bg: '#F7EFE6', wall: '#EDE0D1', floor: '#DFCCB7', accent: '#9A5B2C' },
-  { id: 'sakura', label: 'Jardín Sakura', labelEn: 'Sakura Garden', category: 'cute', cost: 35, bg: '#FFEAF3', wall: '#FFD9E9', floor: '#FFF5F9', accent: '#EC4899' },
-  { id: 'library', label: 'Estudio Lo-Fi', labelEn: 'Lo-Fi Study', category: 'style', cost: 35, bg: '#E7F4EE', wall: '#D6EBE1', floor: '#F2EFE9', accent: '#128374' },
-  { id: 'gamer', label: 'Setup Gamer', labelEn: 'Gamer Setup', category: 'geek', cost: 45, bg: '#16192E', wall: '#1F2442', floor: '#101324', accent: '#00F0FF', dark: true },
-  { id: 'arcade', label: 'Arcade 8-Bit', labelEn: '8-Bit Arcade', category: 'geek', cost: 50, bg: '#211240', wall: '#2E1A5C', floor: '#160B2B', accent: '#FF4FD8', dark: true },
-  { id: 'space', label: 'Estación Cosmos', labelEn: 'Cosmos Station', category: 'geek', cost: 60, bg: '#0F172A', wall: '#1B2542', floor: '#0B1120', accent: '#A78BFA', dark: true },
+  { id: 'terrace', label: 'Terraza Sol', labelEn: 'Sunny Terrace', category: 'style', cost: 300, bg: '#E6F5FF', wall: '#D4EEFF', floor: '#FFF6E8', accent: '#F59E0B' },
+  { id: 'cafe', label: 'Café Londres', labelEn: 'London Café', category: 'style', cost: 450, bg: '#F7EFE6', wall: '#EDE0D1', floor: '#DFCCB7', accent: '#9A5B2C' },
+  { id: 'sakura', label: 'Jardín Sakura', labelEn: 'Sakura Garden', category: 'anime', cost: 550, bg: '#FFEAF3', wall: '#FFD9E9', floor: '#FFF5F9', accent: '#EC4899' },
+  { id: 'library', label: 'Estudio Lo-Fi', labelEn: 'Lo-Fi Study', category: 'style', cost: 650, bg: '#E7F4EE', wall: '#D6EBE1', floor: '#F2EFE9', accent: '#128374' },
+  { id: 'gamer', label: 'Setup Gamer', labelEn: 'Gamer Setup', category: 'geek', cost: 850, bg: '#16192E', wall: '#1F2442', floor: '#101324', accent: '#00F0FF', dark: true },
+  { id: 'arcade', label: 'Arcade 8-Bit', labelEn: '8-Bit Arcade', category: 'geek', cost: 980, bg: '#211240', wall: '#2E1A5C', floor: '#160B2B', accent: '#FF4FD8', dark: true },
+  { id: 'space', label: 'Estación Cosmos', labelEn: 'Cosmos Station', category: 'series', cost: 1200, bg: '#0F172A', wall: '#1B2542', floor: '#0B1120', accent: '#A78BFA', dark: true },
 ] as const;
 
 export function resolveBakiRoom(id?: string): BakiRoomDef {
@@ -572,6 +572,55 @@ const SHAPE_STAGE_COPY: Record<BakiShapeId, Record<PetStage, { label: string; de
     teen: { label: 'Joven', descEs: '¡Ya es joven! Tu constancia en inglés se nota en su estilo.' },
     adult: { label: 'Maestra', descEs: 'Forma maestra con aura dorada. ¡Eres imparable!' },
   },
+  pandeyuca: {
+    egg: { label: 'Yuca', descEs: 'Nace como una bolita de yuca. ¡Reúne 150 XP para hornear tu Pan de Yuca!' },
+    baby: { label: 'Yucacito', descEs: '¡Recién salido del horno con queso! Sigue sumando XP diarios.' },
+    kid: { label: 'Peque', descEs: 'Crujiente por fuera y suave por dentro. ¡Camino a Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Orgullo de panadería colombiana.' },
+    adult: { label: 'Maestro', descEs: 'Pan de Yuca leyenda con aura dorada. ¡Imparable!' },
+  },
+  corazon: {
+    egg: { label: 'Rollito', descEs: 'Nace como un rollito de hojaldre. ¡Reúne 150 XP para abrir el Corazón!' },
+    baby: { label: 'Palmerita', descEs: '¡Ya caramelizó su hojaldre! Sigue practicando cada día.' },
+    kid: { label: 'Peque', descEs: 'Dulce y crujiente con destellos propios. ¡Camino a Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Un clásico irresistible de las onces.' },
+    adult: { label: 'Maestro', descEs: 'Corazón maestro con aura dorada. ¡Eres imparable!' },
+  },
+  liberal: {
+    egg: { label: 'Arequipe', descEs: 'Nace como una gotita de arequipe. ¡Reúne 150 XP para formar tu Liberal!' },
+    baby: { label: 'Mini', descEs: '¡Ya luce su glaseado rojo escarchado! Sigue practicando.' },
+    kid: { label: 'Peque', descEs: 'Relleno de arequipe y lleno de energía. ¡Camino a Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! El rey rojo de la vitrina.' },
+    adult: { label: 'Maestro', descEs: 'Liberal leyenda con aura dorada. ¡Imparable!' },
+  },
+  aguacate: {
+    egg: { label: 'Pepita', descEs: 'Nace como una pepita de aguacate. ¡Reúne 150 XP para verlo brotar!' },
+    baby: { label: 'Mini Hass', descEs: '¡Ya tomó forma cremosa de aguacate! Sigue sumando XP.' },
+    kid: { label: 'Peque', descEs: 'Verde brillante y lleno de energía. ¡Camino a Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! El favorito de todos los desayunos.' },
+    adult: { label: 'Maestro', descEs: 'Aguacate maestro con aura dorada. ¡Imparable!' },
+  },
+  mazorca: {
+    egg: { label: 'Granito', descEs: 'Nace como un granito dorado. ¡Reúne 150 XP para que crezca la Mazorca!' },
+    baby: { label: 'Mazorquita', descEs: '¡Ya asomaron sus hojitas verdes! Sigue practicando.' },
+    kid: { label: 'Peque', descEs: 'Doradita y alegre. ¡Camino a etapa Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Lista para conquistar cada isla.' },
+    adult: { label: 'Maestra', descEs: 'Mazorca maestra con aura dorada. ¡Imparable!' },
+  },
+  platano: {
+    egg: { label: 'Tajadita', descEs: 'Nace como una tajadita dulce. ¡Reúne 150 XP para ver el Plátano!' },
+    baby: { label: 'Platanito', descEs: '¡Doradito y lleno de ritmo! Sigue practicando cada día.' },
+    kid: { label: 'Peque', descEs: 'Cada vez más dulce y brillante. ¡Camino a Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Sabor colombiano al 100%.' },
+    adult: { label: 'Maestro', descEs: 'Plátano leyenda con aura dorada. ¡Imparable!' },
+  },
+  tamalito: {
+    egg: { label: 'Hojita', descEs: 'Nace envuelto en su hojita de plátano. ¡Reúne 150 XP para abrir el Tamalito!' },
+    baby: { label: 'Tamalito', descEs: '¡Ya tiene su cabuya tradicional! Sigue practicando inglés.' },
+    kid: { label: 'Peque', descEs: 'Calientito y con energía de domingo. ¡Camino a Joven!' },
+    teen: { label: 'Joven', descEs: '¡Ya es joven! Orgullo tolimense imparable.' },
+    adult: { label: 'Maestro', descEs: 'Tamalito leyenda con aura dorada. ¡Eres imparable!' },
+  },
 };
 
 /** Etiqueta y descripción evolutiva adaptada al origen gastronómico de cada uno de los 10 Baki. */
@@ -962,12 +1011,12 @@ export interface FoodItem {
 }
 
 export const FOODS: FoodItem[] = [
-  { id: 'apple', glyph: 'apple', name: 'Apple', cost: 5, fullness: 15, energy: 0, happiness: 4 },
-  { id: 'tea', glyph: 'tea', name: 'Royal Tea', cost: 8, fullness: 5, energy: 22, happiness: 5 },
-  { id: 'onigiri', glyph: 'onigiri', name: 'Rice Ball', cost: 10, fullness: 24, energy: 6, happiness: 8 },
-  { id: 'taco', glyph: 'taco', name: 'Crunchy Taco', cost: 12, fullness: 30, energy: 8, happiness: 8 },
-  { id: 'meat', glyph: 'meat', name: 'Pirate Feast', cost: 18, fullness: 45, energy: 12, happiness: 14 },
-  { id: 'cake', glyph: 'cake', name: 'Star Cake', cost: 20, fullness: 22, energy: 10, happiness: 24 },
+  { id: 'apple', glyph: 'apple', name: 'Apple', cost: 8, fullness: 16, energy: 2, happiness: 4 },
+  { id: 'tea', glyph: 'tea', name: 'Royal Tea', cost: 12, fullness: 6, energy: 24, happiness: 5 },
+  { id: 'onigiri', glyph: 'onigiri', name: 'Rice Ball', cost: 15, fullness: 26, energy: 6, happiness: 8 },
+  { id: 'taco', glyph: 'taco', name: 'Crunchy Taco', cost: 18, fullness: 32, energy: 8, happiness: 9 },
+  { id: 'meat', glyph: 'meat', name: 'Pirate Feast', cost: 26, fullness: 48, energy: 14, happiness: 14 },
+  { id: 'cake', glyph: 'cake', name: 'Star Cake', cost: 30, fullness: 24, energy: 12, happiness: 26 },
 ];
 
 const MIN_STAT = 8;

@@ -15,9 +15,11 @@ import {
   localDateKey,
   QUIZ_PASS,
   resolveBakiColor,
+  resolveBakiShape,
   unitStars,
   visibleStreak,
   type BakiAccessoryId,
+  type BakiShapeId,
   type DailyQuestItem,
   type FlameTier,
   type PracticeLevel,
@@ -299,9 +301,10 @@ interface GameContextValue {
   cleanPet: () => { ok: boolean; alreadyClean?: boolean };
   toggleSleepPet: () => { sleeping: boolean };
   buyOrEquipBakiItem: (
-    kind: 'skin' | 'accessory' | 'room',
+    kind: 'shape' | 'skin' | 'accessory' | 'room',
     id: string,
     cost: number,
+    unlockStreak?: number,
   ) => { ok: boolean; reason?: string; unlockedNow?: boolean };
   buyOrEquipProp: (propId: HabitatPropId) => { ok: boolean; reason?: string; unlockedNow?: boolean };
   streakView: StreakView;
@@ -1035,7 +1038,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const today = p.activityLog[key] ?? [];
       const xp = baseXp(kind, score);
       const goalReached = today.length + 1 === (p.dailyGoal ?? DAILY_GOAL);
-      const coins = Math.round(xp / 3) + (goalReached ? 20 : 0);
+      const coins = Math.max(4, Math.round(xp / 5)) + (goalReached ? 15 : 0);
       const oldLevel = levelFromXp(p.xp);
       const newLevel = levelFromXp(p.xp + xp);
 
@@ -1223,7 +1226,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         const stars = unitStars(updated);
         const newStars = Math.max(0, stars - prevStars);
         const conquered = passed && prevStars === 0;
-        const bonusCoins = (conquered ? 30 : 0) + newStars * 10;
+        const bonusCoins = (conquered ? 20 : 0) + newStars * 6;
         const next: Progress = {
           ...withQuiz,
           coins: withQuiz.coins + bonusCoins,
@@ -1287,12 +1290,21 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         triggerPetEmotion(nextSleep ? 'sleepy' : 'happy', nextSleep ? 4000 : 2400);
         return { sleeping: nextSleep };
       },
-      buyOrEquipBakiItem: (kind, id, cost) => {
+      buyOrEquipBakiItem: (kind, id, cost, unlockStreak) => {
         const key = `${kind}:${id}`;
         const owned = progress.unlockedBakiItems ?? [];
-        const isOwned = cost <= 0 || owned.includes(key);
+        const maxStreak = Math.max(progress.streak, progress.bestStreak);
+        const unlockedByStreak = Boolean(unlockStreak && maxStreak >= unlockStreak);
+        const isOwned = cost <= 0 || owned.includes(key) || unlockedByStreak;
         const equip = () => {
-          if (kind === 'skin') {
+          if (kind === 'shape') {
+            const s = resolveBakiShape(id);
+            setPet((cur) => ({
+              ...cur,
+              bakiShape: s.id as BakiShapeId,
+              bodyColor: s.defaultColor,
+            }));
+          } else if (kind === 'skin') {
             const c = resolveBakiColor(id);
             setPet((cur) => ({ ...cur, bodyColor: c.fill }));
           } else if (kind === 'accessory') {
@@ -1314,7 +1326,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           const missing = cost - progress.coins;
           return {
             ok: false,
-            reason: `Te faltan ${missing} monedas. ¡Practica inglés para desbloquearlo!`,
+            reason: unlockStreak
+              ? `Te faltan ${missing} monedas (o alcanza ${unlockStreak} días de racha para desbloquearlo gratis).`
+              : `Te faltan ${missing} monedas. ¡Practica inglés para desbloquearlo!`,
           };
         }
         setProgress((p) => ({

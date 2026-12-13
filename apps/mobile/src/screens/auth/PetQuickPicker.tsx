@@ -228,7 +228,7 @@ export function PetQuickPicker({
         <Reveal key={step} index={0} style={local.stagePanel}>
           {step === 'shape' ? (
             <View style={local.shapeGrid}>
-              {BAKI_SHAPES.map((s) => {
+              {BAKI_SHAPES.filter((s) => !s.unlockCost && !s.unlockStreak).map((s) => {
                 const active = shape.id === s.id;
                 return (
                   <PressableScale
@@ -254,7 +254,7 @@ export function PetQuickPicker({
 
           {step === 'color' ? (
             <View style={local.colorGrid}>
-              {BAKI_COLORS.map((c) => {
+              {BAKI_COLORS.filter((c) => (c.cost ?? 0) === 0).map((c) => {
                 const active = currentColor.id === c.id;
                 return (
                   <PressableScale

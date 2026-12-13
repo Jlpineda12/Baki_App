@@ -306,7 +306,10 @@ export function LeagueScreen({ embedded = false }: { embedded?: boolean } = {}) 
                   <BakiMiniShape
                     shapeId={(e.bakiShape as BakiShapeId) ?? 'chocoramo'}
                     color={e.bodyColor || '#6D4AFF'}
-                    size={28}
+                    accessory={e.accessory as any}
+                    eyeStyle={e.eyeStyle as any}
+                    eyeColor={e.eyeColor}
+                    size={32}
                   />
                 </View>
 

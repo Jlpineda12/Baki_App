@@ -8,6 +8,9 @@ export interface DuelPlayerCard {
   xp: number;
   bakiShape: BakiShapeId;
   bodyColor: string;
+  accessory?: string;
+  eyeStyle?: string;
+  eyeColor?: string;
 }
 
 export interface DuelRecordDTO {
@@ -104,6 +107,9 @@ export interface DuelLeaderboardEntryDTO {
   level: PracticeLevel;
   bakiShape: BakiShapeId;
   bodyColor: string;
+  accessory?: string;
+  eyeStyle?: string;
+  eyeColor?: string;
   rankPoints: number;
   wins: number;
   ties: number;

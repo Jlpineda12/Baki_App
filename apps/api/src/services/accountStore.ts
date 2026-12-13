@@ -10,6 +10,9 @@ export interface PublicPlayerCard {
   xp: number;
   bakiShape: string;
   bodyColor: string;
+  accessory?: string;
+  eyeStyle?: string;
+  eyeColor?: string;
 }
 
 export interface CloudAccountBundle {
@@ -372,6 +375,9 @@ function rowToPublicCard(row: StoredCloudRow): PublicPlayerCard {
   const xp = typeof prog.xp === 'number' && Number.isFinite(prog.xp) ? Math.max(0, Math.round(prog.xp)) : 0;
   const bakiShape = typeof pet.bakiShape === 'string' && pet.bakiShape ? pet.bakiShape : 'chocoramo';
   const bodyColor = typeof pet.bodyColor === 'string' && pet.bodyColor ? pet.bodyColor : '#6D4AFF';
+  const accessory = typeof pet.accessory === 'string' && pet.accessory ? pet.accessory : 'none';
+  const eyeStyle = typeof pet.eyeStyle === 'string' && pet.eyeStyle ? pet.eyeStyle : 'round';
+  const eyeColor = typeof pet.eyeColor === 'string' && pet.eyeColor ? pet.eyeColor : undefined;
   return {
     handle: row.handle,
     playerName: row.player_name,
@@ -379,6 +385,9 @@ function rowToPublicCard(row: StoredCloudRow): PublicPlayerCard {
     xp,
     bakiShape,
     bodyColor,
+    accessory,
+    eyeStyle,
+    eyeColor,
   };
 }
 
@@ -420,6 +429,9 @@ export interface LeaguePlayerEntry {
   streak: number;
   bakiShape: string;
   bodyColor: string;
+  accessory?: string;
+  eyeStyle?: string;
+  eyeColor?: string;
 }
 
 export function leagueBandForLevel(level: string): LeagueBandId {
@@ -440,6 +452,9 @@ function rowToLeagueEntry(row: StoredCloudRow, weekKey: string): LeaguePlayerEnt
   const weekXp = typeof rawWeekXp === 'number' && Number.isFinite(rawWeekXp) ? Math.max(0, Math.round(rawWeekXp)) : 0;
   const bakiShape = typeof pet.bakiShape === 'string' && pet.bakiShape ? pet.bakiShape : 'chocoramo';
   const bodyColor = typeof pet.bodyColor === 'string' && pet.bodyColor ? pet.bodyColor : '#6D4AFF';
+  const accessory = typeof pet.accessory === 'string' && pet.accessory ? pet.accessory : 'none';
+  const eyeStyle = typeof pet.eyeStyle === 'string' && pet.eyeStyle ? pet.eyeStyle : 'round';
+  const eyeColor = typeof pet.eyeColor === 'string' && pet.eyeColor ? pet.eyeColor : undefined;
   return {
     handle: row.handle,
     playerName: row.player_name,
@@ -450,6 +465,9 @@ function rowToLeagueEntry(row: StoredCloudRow, weekKey: string): LeaguePlayerEnt
     streak,
     bakiShape,
     bodyColor,
+    accessory,
+    eyeStyle,
+    eyeColor,
   };
 }
 

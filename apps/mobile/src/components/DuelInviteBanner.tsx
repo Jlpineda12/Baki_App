@@ -94,7 +94,10 @@ export function DuelInviteBanner() {
               <BakiMiniShape
                 shapeId={(challenger?.bakiShape as BakiShapeId) ?? 'chocoramo'}
                 color={challenger?.bodyColor ?? '#6D4AFF'}
-                size={34}
+                accessory={challenger?.accessory as any}
+                eyeStyle={challenger?.eyeStyle as any}
+                eyeColor={challenger?.eyeColor}
+                size={36}
               />
             </View>
             <View style={{ flex: 1, gap: 2 }}>

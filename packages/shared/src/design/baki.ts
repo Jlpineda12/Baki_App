@@ -18,25 +18,86 @@ export type BakiShapeId =
   | 'torta'
   | 'dona'
   | 'tinto'
-  | 'galleta';
+  | 'galleta'
+  | 'pandeyuca'
+  | 'corazon'
+  | 'liberal'
+  | 'aguacate'
+  | 'mazorca'
+  | 'platano'
+  | 'tamalito';
 
 export type BakiEyeId = 'pill' | 'round' | 'happy' | 'wink' | 'visor' | 'zen';
+
+export interface BakiEyeColorDef {
+  id: string;
+  label: string;
+  hex: string;
+  light?: boolean;
+}
+
+export const BAKI_EYE_COLORS: readonly BakiEyeColorDef[] = [
+  { id: 'auto', label: 'Auto', hex: 'auto' },
+  { id: 'white', label: 'Blanco', hex: '#FFFFFF', light: true },
+  { id: 'obsidian', label: 'Obsidian', hex: '#181920' },
+  { id: 'cyan', label: 'Cian Neón', hex: '#00F0FF' },
+  { id: 'gold', label: 'Dorado', hex: '#FACC15' },
+  { id: 'pink', label: 'Rosa', hex: '#FF66B3' },
+  { id: 'emerald', label: 'Esmeralda', hex: '#22C55E' },
+  { id: 'violet', label: 'Violeta', hex: '#A78BFA' },
+  { id: 'ruby', label: 'Rubí', hex: '#FF4B4B' },
+  { id: 'amber', label: 'Ámbar', hex: '#FB923C' },
+] as const;
+
+const VALID_EYE_COLOR_HEXES = new Set(
+  BAKI_EYE_COLORS.filter((c) => c.hex !== 'auto').map((c) => c.hex.toLowerCase()),
+);
+
+/** Devuelve el color de ojos personalizado solo si el usuario eligió explícitamente uno de la paleta curada; si no, usa el contraste automático de la skin. */
+export function resolveBakiEyeColor(eyeColor: string | undefined, fallbackEye: string): string {
+  if (!eyeColor || eyeColor === 'auto') return fallbackEye;
+  const clean = eyeColor.trim().toLowerCase();
+  if (VALID_EYE_COLOR_HEXES.has(clean)) return eyeColor;
+  return fallbackEye;
+}
 
 export type BakiAccessoryId =
   | 'none'
   | 'candle'
   | 'cherry'
+  | 'sprout'
   | 'glasses'
   | 'headphones'
   | 'halo'
   | 'crown'
-  | 'sprout'
+  // Geek & Gamer
   | 'vr'
   | 'pixel_shades'
   | 'cat_headphones'
   | 'wizard'
   | 'antenna'
   | 'lightning'
+  // Anime & Manga
+  | 'poke_cap'
+  | 'pikachu_ears'
+  | 'shinobi_band'
+  | 'straw_hat'
+  | 'scouter'
+  | 'kitsune_mask'
+  | 'saiyan_aura'
+  // Cómics & Superhéroes
+  | 'spidey_lenses'
+  | 'hero_star'
+  | 'viking_helm'
+  | 'bat_cowl'
+  | 'iron_mask'
+  // Series & Cine
+  | 'hp_glasses'
+  | 'heisenberg'
+  | 'squid_mask'
+  | 'grogu_ears'
+  | 'trooper_helm'
+  // Estilo & Cute
   | 'cap'
   | 'beanie'
   | 'beret'
@@ -48,8 +109,21 @@ export type BakiAccessoryId =
   | 'grad'
   | 'chef';
 
-export type BakiSkinPattern = 'none' | 'cyber' | 'sakura' | 'galaxy' | 'rainbow' | 'pixel' | 'gold' | 'ice';
-export type BakiStyleCategory = 'classic' | 'geek' | 'style' | 'cute';
+export type BakiSkinPattern =
+  | 'none'
+  | 'cyber'
+  | 'sakura'
+  | 'galaxy'
+  | 'rainbow'
+  | 'pixel'
+  | 'gold'
+  | 'ice'
+  | 'tokyo'
+  | 'tech_hero'
+  | 'knight'
+  | 'force';
+
+export type BakiStyleCategory = 'anime' | 'comics' | 'series' | 'geek' | 'style' | 'cute' | 'classic';
 
 export interface BakiAccessoryDef {
   id: BakiAccessoryId;
@@ -61,33 +135,54 @@ export interface BakiAccessoryDef {
 }
 
 export const BAKI_ACCESSORIES: readonly BakiAccessoryDef[] = [
+  // Starters gratuitos
   { id: 'none', label: 'Libre', labelEn: 'None', category: 'classic', cost: 0, swatch: '#94A3B8' },
   { id: 'candle', label: 'Velita', labelEn: 'Candle', category: 'classic', cost: 0, swatch: '#FFCA3A' },
   { id: 'cherry', label: 'Cereza', labelEn: 'Cherry', category: 'cute', cost: 0, swatch: '#E0434E' },
   { id: 'sprout', label: 'Brote Eco', labelEn: 'Eco Sprout', category: 'cute', cost: 0, swatch: '#22C55E' },
   { id: 'glasses', label: 'Gafas', labelEn: 'Glasses', category: 'classic', cost: 0, swatch: '#181920' },
-  { id: 'headphones', label: 'Audífonos', labelEn: 'Headset', category: 'style', cost: 0, swatch: '#6D4AFF' },
-  { id: 'halo', label: 'Halo', labelEn: 'Halo', category: 'classic', cost: 0, swatch: '#A78BFA' },
-  { id: 'crown', label: 'Corona', labelEn: 'Crown', category: 'classic', cost: 0, swatch: '#F59E0B' },
-  // Style / Youth / Adults / Culture
-  { id: 'cap', label: 'Gorra Street', labelEn: 'Street Cap', category: 'style', cost: 20, swatch: '#2563EB' },
-  { id: 'beanie', label: 'Gorro Lo-Fi', labelEn: 'Lo-Fi Beanie', category: 'style', cost: 20, swatch: '#C85A32' },
-  { id: 'shades', label: 'Gafas Sol', labelEn: 'Shades', category: 'style', cost: 25, swatch: '#111827' },
-  { id: 'beret', label: 'Boina Arte', labelEn: 'Artist Beret', category: 'style', cost: 25, swatch: '#BE123C' },
-  { id: 'chef', label: 'Gorro Chef', labelEn: 'Chef Hat', category: 'style', cost: 30, swatch: '#F8FAFC' },
-  { id: 'vueltiao', label: 'Vueltiao', labelEn: 'Vueltiao Hat', category: 'style', cost: 35, swatch: '#D9B98B' },
-  { id: 'grad', label: 'Birrete', labelEn: 'Grad Cap', category: 'style', cost: 35, swatch: '#1E293B' },
-  // Cute / Aesthetic / Coquette
-  { id: 'bow', label: 'Moño', labelEn: 'Ribbon Bow', category: 'cute', cost: 20, swatch: '#F472B6' },
-  { id: 'flower', label: 'Flor Sakura', labelEn: 'Sakura', category: 'cute', cost: 25, swatch: '#FB7185' },
-  { id: 'tiara', label: 'Tiara', labelEn: 'Tiara', category: 'cute', cost: 45, swatch: '#FBBF24' },
-  // Geek / Gamer / Sci-Fi
-  { id: 'antenna', label: 'Astro Bot', labelEn: 'Astro Bot', category: 'geek', cost: 30, swatch: '#38BDF8' },
-  { id: 'lightning', label: 'Rayo Geek', labelEn: 'Geek Bolt', category: 'geek', cost: 30, swatch: '#FACC15' },
-  { id: 'pixel_shades', label: 'Gafas 8-Bit', labelEn: '8-Bit Shades', category: 'geek', cost: 35, swatch: '#0F172A' },
-  { id: 'wizard', label: 'Mago', labelEn: 'Wizard Hat', category: 'geek', cost: 40, swatch: '#5B21B6' },
-  { id: 'cat_headphones', label: 'Gamer Cat', labelEn: 'Cat Headset', category: 'geek', cost: 45, swatch: '#EC4899' },
-  { id: 'vr', label: 'Visor VR', labelEn: 'VR Visor', category: 'geek', cost: 50, swatch: '#00D9FF' },
+  // Anime & Manga
+  { id: 'poke_cap', label: 'Entrenador', labelEn: 'Trainer Cap', category: 'anime', cost: 380, swatch: '#EF4444' },
+  { id: 'pikachu_ears', label: 'Orejitas Voltio', labelEn: 'Volt Ears', category: 'anime', cost: 420, swatch: '#FACC15' },
+  { id: 'shinobi_band', label: 'Banda Ninja', labelEn: 'Ninja Band', category: 'anime', cost: 480, swatch: '#1E3A8A' },
+  { id: 'straw_hat', label: 'Sombrero Pirata', labelEn: 'Pirate Straw Hat', category: 'anime', cost: 560, swatch: '#EAB308' },
+  { id: 'scouter', label: 'Scouter Power', labelEn: 'Power Scouter', category: 'anime', cost: 620, swatch: '#22C55E' },
+  { id: 'kitsune_mask', label: 'Máscara Kitsune', labelEn: 'Kitsune Mask', category: 'anime', cost: 680, swatch: '#DC2626' },
+  { id: 'saiyan_aura', label: 'Aura Dorada', labelEn: 'Golden Aura', category: 'anime', cost: 880, swatch: '#F59E0B' },
+  // Cómics & Superhéroes
+  { id: 'spidey_lenses', label: 'Lentes Arácnido', labelEn: 'Web Lenses', category: 'comics', cost: 540, swatch: '#DC2626' },
+  { id: 'hero_star', label: 'Casco Estrella', labelEn: 'Star Helm', category: 'comics', cost: 580, swatch: '#1D4ED8' },
+  { id: 'viking_helm', label: 'Casco Trueno', labelEn: 'Thunder Helm', category: 'comics', cost: 640, swatch: '#64748B' },
+  { id: 'bat_cowl', label: 'Murciélago', labelEn: 'Night Cowl', category: 'comics', cost: 720, swatch: '#111827' },
+  { id: 'iron_mask', label: 'Casco Tech', labelEn: 'Tech Helmet', category: 'comics', cost: 850, swatch: '#B91C1C' },
+  // Series & Cine
+  { id: 'hp_glasses', label: 'Gafas Rayo', labelEn: 'Magic Glasses', category: 'series', cost: 420, swatch: '#F59E0B' },
+  { id: 'heisenberg', label: 'Sombrero Oscuro', labelEn: 'Dark Porkpie', category: 'series', cost: 460, swatch: '#1F2937' },
+  { id: 'squid_mask', label: 'Máscara △', labelEn: 'Triangle Mask', category: 'series', cost: 500, swatch: '#EC4899' },
+  { id: 'grogu_ears', label: 'Orejitas Galaxia', labelEn: 'Galaxy Ears', category: 'series', cost: 580, swatch: '#34D399' },
+  { id: 'trooper_helm', label: 'Casco Galáctico', labelEn: 'Space Helm', category: 'series', cost: 740, swatch: '#E2E8F0' },
+  // Geek & Gamer
+  { id: 'antenna', label: 'Astro Bot', labelEn: 'Astro Bot', category: 'geek', cost: 340, swatch: '#38BDF8' },
+  { id: 'lightning', label: 'Rayo Geek', labelEn: 'Geek Bolt', category: 'geek', cost: 360, swatch: '#FACC15' },
+  { id: 'pixel_shades', label: 'Gafas 8-Bit', labelEn: '8-Bit Shades', category: 'geek', cost: 420, swatch: '#0F172A' },
+  { id: 'wizard', label: 'Mago', labelEn: 'Wizard Hat', category: 'geek', cost: 520, swatch: '#5B21B6' },
+  { id: 'cat_headphones', label: 'Gamer Cat', labelEn: 'Cat Headset', category: 'geek', cost: 580, swatch: '#EC4899' },
+  { id: 'vr', label: 'Visor VR', labelEn: 'VR Visor', category: 'geek', cost: 680, swatch: '#00D9FF' },
+  // Estilo, Jóvenes, Adultos & Cultura
+  { id: 'cap', label: 'Gorra Street', labelEn: 'Street Cap', category: 'style', cost: 180, swatch: '#2563EB' },
+  { id: 'beanie', label: 'Gorro Lo-Fi', labelEn: 'Lo-Fi Beanie', category: 'style', cost: 180, swatch: '#C85A32' },
+  { id: 'shades', label: 'Gafas Sol', labelEn: 'Shades', category: 'style', cost: 240, swatch: '#111827' },
+  { id: 'beret', label: 'Boina Arte', labelEn: 'Artist Beret', category: 'style', cost: 260, swatch: '#BE123C' },
+  { id: 'headphones', label: 'Audífonos', labelEn: 'Headset', category: 'style', cost: 280, swatch: '#6D4AFF' },
+  { id: 'chef', label: 'Gorro Chef', labelEn: 'Chef Hat', category: 'style', cost: 300, swatch: '#F8FAFC' },
+  { id: 'vueltiao', label: 'Vueltiao', labelEn: 'Vueltiao Hat', category: 'style', cost: 340, swatch: '#D9B98B' },
+  { id: 'grad', label: 'Birrete', labelEn: 'Grad Cap', category: 'style', cost: 360, swatch: '#1E293B' },
+  // Cute & Clásico Épico
+  { id: 'bow', label: 'Moño', labelEn: 'Ribbon Bow', category: 'cute', cost: 180, swatch: '#F472B6' },
+  { id: 'flower', label: 'Flor Sakura', labelEn: 'Sakura', category: 'cute', cost: 220, swatch: '#FB7185' },
+  { id: 'halo', label: 'Halo', labelEn: 'Halo', category: 'classic', cost: 520, swatch: '#A78BFA' },
+  { id: 'tiara', label: 'Tiara', labelEn: 'Tiara', category: 'cute', cost: 640, swatch: '#FBBF24' },
+  { id: 'crown', label: 'Corona', labelEn: 'Crown', category: 'classic', cost: 950, swatch: '#F59E0B' },
 ] as const;
 
 export interface BakiAccentPiece {
@@ -134,6 +229,10 @@ export interface BakiShapeDef {
   tilt: number;
   /** Altura Y superior donde descansan accesorios (velita, cereza, corona, halo). */
   topY: number;
+  /** Precio opcional en monedas para personajes coleccionables (0 / undefined = inicial). */
+  unlockCost?: number;
+  /** Días de racha que también desbloquean gratis este personaje coleccionable. */
+  unlockStreak?: number;
 }
 
 export interface BakiColorDef {
@@ -159,27 +258,32 @@ export interface BakiColorDef {
 }
 
 export const BAKI_COLORS: readonly BakiColorDef[] = [
+  // Colores clásicos (6 gratis desde el inicio + 4 desbloqueables)
   { id: 'obsidian', label: 'Obsidian', labelEn: 'Obsidian', fill: '#181920', tone: '#2E3142', eye: '#FFFFFF', visorGlow: '#7CEBFF', category: 'classic', cost: 0 },
   { id: 'cocoa', label: 'Cocoa', labelEn: 'Cocoa', fill: '#523222', tone: '#3B2216', eye: '#FFF8EE', visorGlow: '#FFD479', category: 'classic', cost: 0 },
   { id: 'orange', label: 'Mandarina', labelEn: 'Tangerine', fill: '#F25C19', tone: '#CF460A', eye: '#FFFFFF', visorGlow: '#FFF1B8', category: 'classic', cost: 0 },
   { id: 'amber', label: 'Ámbar', labelEn: 'Amber', fill: '#F2A318', tone: '#D18106', eye: '#FFFFFF', visorGlow: '#FFF7CC', category: 'classic', cost: 0 },
   { id: 'mint', label: 'Menta', labelEn: 'Mint', fill: '#0DB39E', tone: '#088F7D', eye: '#FFFFFF', visorGlow: '#C2FFF5', category: 'classic', cost: 0 },
   { id: 'violet', label: 'Violeta', labelEn: 'Violet', fill: '#6D4AFF', tone: '#5232DB', eye: '#FFFFFF', visorGlow: '#E2DAFF', category: 'classic', cost: 0 },
-  { id: 'pink', label: 'Rosa', labelEn: 'Rose', fill: '#EE428A', tone: '#C9276C', eye: '#FFFFFF', visorGlow: '#FFD6EA', category: 'cute', cost: 0 },
-  { id: 'cobalt', label: 'Cobalto', labelEn: 'Cobalt', fill: '#1B6EF3', tone: '#1051C2', eye: '#FFFFFF', visorGlow: '#C7E8FF', category: 'classic', cost: 0 },
-  { id: 'sage', label: 'Salvia', labelEn: 'Sage', fill: '#22A366', tone: '#17804D', eye: '#FFFFFF', visorGlow: '#C8FFE5', category: 'classic', cost: 0 },
-  { id: 'chalk', label: 'Tiza', labelEn: 'Chalk', fill: '#ECE8DF', tone: '#D4CEC0', eye: '#181920', visorGlow: '#6D4AFF', light: true, category: 'classic', cost: 0 },
-  // Nuevas skins cautivadoras para chicos, chicas, jóvenes, adultos y geeks
-  { id: 'lavender', label: 'Lavanda', labelEn: 'Lavender', fill: '#9B87F5', tone: '#7C65E6', eye: '#FFFFFF', visorGlow: '#F5E8FF', category: 'cute', cost: 20 },
-  { id: 'sakura', label: 'Sakura', labelEn: 'Sakura', fill: '#F9A8D4', tone: '#EC6EA8', eye: '#3B1932', visorGlow: '#FFF0F7', light: true, pattern: 'sakura', category: 'cute', cost: 25 },
-  { id: 'matcha', label: 'Matcha', labelEn: 'Matcha', fill: '#6DB378', tone: '#4C8E57', eye: '#FFFFFF', visorGlow: '#E9FFE8', category: 'style', cost: 25 },
-  { id: 'terracotta', label: 'Terracota', labelEn: 'Terracotta', fill: '#C85A32', tone: '#9C3E1C', eye: '#FFF8F1', visorGlow: '#FFE3B8', category: 'style', cost: 25 },
-  { id: 'ice', label: 'Hielo Polar', labelEn: 'Polar Ice', fill: '#38BDF8', tone: '#0EA5E9', eye: '#FFFFFF', visorGlow: '#E0F7FF', pattern: 'ice', category: 'cute', cost: 25 },
-  { id: 'pride', label: 'Arcoíris', labelEn: 'Pride Glow', fill: '#FFF4E6', tone: '#F4DFC8', eye: '#181920', visorGlow: '#FF66A6', light: true, pattern: 'rainbow', category: 'style', cost: 35 },
-  { id: 'retro8bit', label: 'Retro 8-Bit', labelEn: 'Retro 8-Bit', fill: '#5B21B6', tone: '#3B0F87', eye: '#5EFCE8', visorGlow: '#FFE66D', pattern: 'pixel', category: 'geek', cost: 40 },
-  { id: 'cyber', label: 'Cyber Neon', labelEn: 'Cyber Neon', fill: '#12172E', tone: '#1E2749', eye: '#00F0FF', visorGlow: '#FF3DF0', pattern: 'cyber', category: 'geek', cost: 45 },
-  { id: 'galaxy', label: 'Galaxia', labelEn: 'Galaxy', fill: '#231454', tone: '#3A1E85', eye: '#FFF6D6', visorGlow: '#9EF0FF', pattern: 'galaxy', category: 'geek', cost: 55 },
-  { id: 'gold', label: 'Oro Leyenda', labelEn: 'Legend Gold', fill: '#EAB308', tone: '#CA8A04', eye: '#291B00', visorGlow: '#FFFDF0', pattern: 'gold', category: 'style', cost: 75 },
+  { id: 'pink', label: 'Rosa', labelEn: 'Rose', fill: '#EE428A', tone: '#C9276C', eye: '#FFFFFF', visorGlow: '#FFD6EA', category: 'classic', cost: 120 },
+  { id: 'cobalt', label: 'Cobalto', labelEn: 'Cobalt', fill: '#1B6EF3', tone: '#1051C2', eye: '#FFFFFF', visorGlow: '#C7E8FF', category: 'classic', cost: 120 },
+  { id: 'sage', label: 'Salvia', labelEn: 'Sage', fill: '#22A366', tone: '#17804D', eye: '#FFFFFF', visorGlow: '#C8FFE5', category: 'classic', cost: 120 },
+  { id: 'chalk', label: 'Tiza', labelEn: 'Chalk', fill: '#ECE8DF', tone: '#D4CEC0', eye: '#181920', visorGlow: '#6D4AFF', light: true, category: 'classic', cost: 120 },
+  // Ediciones especiales: Cute, Estilo, Geek, Anime, Cómics & Series (economía balanceada)
+  { id: 'lavender', label: 'Lavanda', labelEn: 'Lavender', fill: '#9B87F5', tone: '#7C65E6', eye: '#FFFFFF', visorGlow: '#F5E8FF', category: 'cute', cost: 220 },
+  { id: 'sakura', label: 'Sakura', labelEn: 'Sakura', fill: '#F9A8D4', tone: '#EC6EA8', eye: '#3B1932', visorGlow: '#FFF0F7', light: true, pattern: 'sakura', category: 'cute', cost: 260 },
+  { id: 'matcha', label: 'Matcha', labelEn: 'Matcha', fill: '#6DB378', tone: '#4C8E57', eye: '#FFFFFF', visorGlow: '#E9FFE8', category: 'style', cost: 260 },
+  { id: 'terracotta', label: 'Terracota', labelEn: 'Terracotta', fill: '#C85A32', tone: '#9C3E1C', eye: '#FFF8F1', visorGlow: '#FFE3B8', category: 'style', cost: 260 },
+  { id: 'ice', label: 'Hielo Polar', labelEn: 'Polar Ice', fill: '#38BDF8', tone: '#0EA5E9', eye: '#FFFFFF', visorGlow: '#E0F7FF', pattern: 'ice', category: 'cute', cost: 280 },
+  { id: 'pride', label: 'Arcoíris', labelEn: 'Pride Glow', fill: '#FFF4E6', tone: '#F4DFC8', eye: '#181920', visorGlow: '#FF66A6', light: true, pattern: 'rainbow', category: 'style', cost: 340 },
+  { id: 'retro8bit', label: 'Retro 8-Bit', labelEn: 'Retro 8-Bit', fill: '#5B21B6', tone: '#3B0F87', eye: '#5EFCE8', visorGlow: '#FFE66D', pattern: 'pixel', category: 'geek', cost: 480 },
+  { id: 'mint_force', label: 'Fuerza Zen', labelEn: 'Zen Force', fill: '#1F9D78', tone: '#147558', eye: '#E6FFF8', visorGlow: '#7CEBFF', pattern: 'force', category: 'series', cost: 520 },
+  { id: 'cyber', label: 'Cyber Neon', labelEn: 'Cyber Neon', fill: '#12172E', tone: '#1E2749', eye: '#00F0FF', visorGlow: '#FF3DF0', pattern: 'cyber', category: 'geek', cost: 560 },
+  { id: 'neon_tokyo', label: 'Tokio Neón', labelEn: 'Neon Tokyo', fill: '#1B1035', tone: '#2E1A5C', eye: '#FF66C4', visorGlow: '#00F0FF', pattern: 'tokyo', category: 'anime', cost: 600 },
+  { id: 'crimson_hero', label: 'Rojo Tech', labelEn: 'Tech Crimson', fill: '#DC2626', tone: '#991B1B', eye: '#7CEBFF', visorGlow: '#FACC15', pattern: 'tech_hero', category: 'comics', cost: 620 },
+  { id: 'midnight_knight', label: 'Caballero', labelEn: 'Dark Knight', fill: '#11131C', tone: '#222638', eye: '#FACC15', visorGlow: '#FDE047', pattern: 'knight', category: 'comics', cost: 640 },
+  { id: 'galaxy', label: 'Galaxia', labelEn: 'Galaxy', fill: '#231454', tone: '#3A1E85', eye: '#FFF6D6', visorGlow: '#9EF0FF', pattern: 'galaxy', category: 'geek', cost: 750 },
+  { id: 'gold', label: 'Oro Leyenda', labelEn: 'Legend Gold', fill: '#EAB308', tone: '#CA8A04', eye: '#291B00', visorGlow: '#FFFDF0', pattern: 'gold', category: 'style', cost: 1200 },
 ] as const;
 
 export const BAKI_SHAPES: readonly BakiShapeDef[] = [
@@ -413,6 +517,186 @@ export const BAKI_SHAPES: readonly BakiShapeDef[] = [
     tilt: 3,
     topY: 22,
   },
+  // --- 7 PERSONAJES COLOMBIANOS COLECCIONABLES (por racha o monedas) ---
+  {
+    id: 'pandeyuca',
+    label: 'Pan de Yuca',
+    defaultName: 'Yuqui',
+    defaultColor: '#F2A318',
+    defaultAccessory: 'none',
+    // Herradura / media luna clásica de panadería colombiana: corona gordita arriba y puntas redondeadas abajo
+    path: 'M 18 82 C 13 62 22 30 60 28 C 98 30 107 62 102 82 C 99 95 85 99 78 89 C 74 82 71 76 60 76 C 49 76 46 82 42 89 C 35 99 21 95 18 82 Z',
+    glazePath: 'M 18 32 C 34 25 86 25 102 32 C 94 44 82 47 60 46 C 38 47 26 44 18 32 Z',
+    details: [
+      // Tostaditas suaves de queso horneado en el lomo de la herradura
+      { d: 'M 33 44 A 4.2 2.8 -18 1 0 41 41 A 4.2 2.8 -18 1 0 33 44 Z', color: 'tone', clipped: true, opacity: 0.72 },
+      { d: 'M 78 41 A 4.4 2.8 18 1 0 86 44 A 4.4 2.8 18 1 0 78 41 Z', color: 'tone', clipped: true, opacity: 0.72 },
+      { d: 'M 55 34 A 4.5 2.4 0 1 0 64 34 A 4.5 2.4 0 1 0 55 34 Z', color: 'tone', clipped: true, opacity: 0.58 },
+    ],
+    eyeX: 60,
+    eyeY: 56,
+    eyeScale: 0.96,
+    tilt: -2,
+    topY: 28,
+    unlockCost: 300,
+    unlockStreak: 3,
+  },
+  {
+    id: 'corazon',
+    label: 'Corazón',
+    defaultName: 'Palmi',
+    defaultColor: '#D97736',
+    defaultAccessory: 'none',
+    // Palmerita / Corazón de hojaldre colombiano: dos espirales horneados encontrados en punta con azúcar caramelizada
+    path: 'M 60 98 C 36 86 14 68 14 47 C 14 31 27 22 41 22 C 51 22 57 27 60 34 C 63 27 69 22 79 22 C 93 22 106 31 106 47 C 106 68 84 86 60 98 Z',
+    glazePath: 'M 56 32 C 58 46 58 76 60 98 C 62 76 62 46 64 32 Z',
+    details: [
+      // Espirales icónicos del hojaldre enrollado en ambos lóbulos (lejos de los ojos!)
+      { d: 'M 28 40 C 28 31 40 29 45 36 C 48 40 45 45 40 44', color: 'tone', clipped: true, opacity: 0.78 },
+      { d: 'M 92 40 C 92 31 80 29 75 36 C 72 40 75 45 80 44', color: 'tone', clipped: true, opacity: 0.78 },
+      // Cristales planos de azúcar caramelizada
+      { d: 'M 33 73 A 2.4 2.4 0 1 0 37.8 73 A 2.4 2.4 0 1 0 33 73 Z', color: '#FFF7DF', clipped: true, opacity: 0.85 },
+      { d: 'M 81 74 A 2.2 2.2 0 1 0 85.4 74 A 2.2 2.2 0 1 0 81 74 Z', color: '#FFF7DF', clipped: true, opacity: 0.85 },
+      { d: 'M 58 83 A 2 2 0 1 0 62 83 A 2 2 0 1 0 58 83 Z', color: '#FFF7DF', clipped: true, opacity: 0.8 },
+    ],
+    eyeX: 60,
+    eyeY: 60,
+    eyeScale: 0.96,
+    tilt: 2,
+    topY: 24,
+    unlockCost: 380,
+    unlockStreak: 5,
+  },
+  {
+    id: 'liberal',
+    label: 'Liberal',
+    defaultName: 'Libi',
+    defaultColor: '#E11D48',
+    defaultAccessory: 'none',
+    // Clásico liberal rojo de panadería colombiana: sándwich de 2 bizcochos escarlata azucarados unidos por arequipe cremoso
+    path: 'M 20 55 C 20 33 36 24 60 24 C 84 24 100 33 100 55 C 102 60 102 68 100 73 C 100 90 84 98 60 98 C 36 98 20 90 20 73 C 18 68 18 60 20 55 Z',
+    glazePath: 'M 17 71 C 32 76 88 76 103 71 V 100 H 17 Z',
+    details: [
+      // Capa generosa e inconfundible de arequipe caramelo asomando entre los dos bizcochos rojos
+      { d: 'M 17 64 C 31 69 47 67 60 69 C 73 71 89 69 103 64 V 73 C 89 78 73 77 60 76 C 47 75 31 78 17 73 Z', color: '#D9822B', clipped: true },
+      { d: 'M 22 66 C 40 70 80 70 98 66 V 69 C 80 73 40 73 22 69 Z', color: '#F6C270', clipped: true, opacity: 0.72 },
+      // Granitos brillantes de azúcar escarchada en el domo superior
+      { d: 'M 36 35 A 2.1 2.1 0 1 0 40.2 35 A 2.1 2.1 0 1 0 36 35 Z', color: '#FFE4EC', clipped: true, opacity: 0.9 },
+      { d: 'M 79 34 A 2.3 2.3 0 1 0 83.6 34 A 2.3 2.3 0 1 0 79 34 Z', color: '#FFE4EC', clipped: true, opacity: 0.9 },
+      { d: 'M 58 29 A 1.9 1.9 0 1 0 61.8 29 A 1.9 1.9 0 1 0 58 29 Z', color: '#FFE4EC', clipped: true, opacity: 0.85 },
+    ],
+    eyeX: 60,
+    eyeY: 49,
+    eyeScale: 0.95,
+    tilt: -2,
+    topY: 24,
+    unlockCost: 450,
+    unlockStreak: 7,
+  },
+  {
+    id: 'aguacate',
+    label: 'Aguacate',
+    defaultName: 'Agui',
+    defaultColor: '#22A366',
+    defaultAccessory: 'none',
+    // Aguacate Hass gordito en silueta de pera con pulpa verde cremosita y pepita café abajo (sonriente y limpio!)
+    path: 'M 60 22 C 75 22 83 34 89 49 C 96 66 96 99 60 99 C 24 99 24 66 31 49 C 37 34 45 22 60 22 Z',
+    details: [
+      // Pulpa interior clara con borde verde exterior (cascara)
+      { d: 'M 60 29 C 72 29 78 39 83 52 C 89 66 89 92 60 92 C 31 92 31 66 37 52 C 42 39 48 29 60 29 Z', color: '#BCE89A', clipped: true, opacity: 0.42 },
+      // Pepita café gordita abajo en la pancita (debajo de los ojos)
+      { d: 'M 60 72 C 70 72 75 78 75 84 C 75 91 69 95 60 95 C 51 95 45 91 45 84 C 45 78 50 72 60 72 Z', color: '#7C4A27', clipped: true },
+      { d: 'M 54 78 A 3 2 -20 1 0 59 76 A 3 2 -20 1 0 54 78 Z', color: '#B07246', clipped: true, opacity: 0.7 },
+      // Cabito tierno arriba
+      { d: 'M 57 22 L 58 17 C 59 15.5 61 15.5 62 17 L 63 22 Z', color: '#5A361E', clipped: false },
+    ],
+    eyeX: 60,
+    eyeY: 54,
+    eyeScale: 0.96,
+    tilt: 2,
+    topY: 22,
+    unlockCost: 520,
+    unlockStreak: 10,
+  },
+  {
+    id: 'mazorca',
+    label: 'Mazorca',
+    defaultName: 'Mazo',
+    defaultColor: '#F2A318',
+    defaultAccessory: 'none',
+    // Mazorca colombiana gordita y dorada abrazada por dos hojas verdes frescas en la base + granitos planos
+    path: 'M 60 22 C 77 22 86 35 87 56 C 88 78 79 98 60 98 C 41 98 32 78 33 56 C 34 35 43 22 60 22 Z',
+    details: [
+      // Granitos planos ordenados en la corona superior
+      { d: 'M 46 31 A 3.6 3.6 0 1 0 53.2 31 A 3.6 3.6 0 1 0 46 31 Z', color: 'tone', clipped: true, opacity: 0.45 },
+      { d: 'M 56.4 29 A 3.6 3.6 0 1 0 63.6 29 A 3.6 3.6 0 1 0 56.4 29 Z', color: 'tone', clipped: true, opacity: 0.45 },
+      { d: 'M 66.8 31 A 3.6 3.6 0 1 0 74 31 A 3.6 3.6 0 1 0 66.8 31 Z', color: 'tone', clipped: true, opacity: 0.45 },
+      { d: 'M 42 41 A 3.4 3.4 0 1 0 48.8 41 A 3.4 3.4 0 1 0 42 41 Z', color: 'tone', clipped: true, opacity: 0.38 },
+      { d: 'M 71.2 41 A 3.4 3.4 0 1 0 78 41 A 3.4 3.4 0 1 0 71.2 41 Z', color: 'tone', clipped: true, opacity: 0.38 },
+      // Hojas verdes abrazando la base de la mazorca (inconfundible!)
+      { d: 'M 22 62 C 26 78 39 95 60 99 C 47 89 39 76 34 62 C 30 56 21 56 22 62 Z', color: '#22A366', clipped: false },
+      { d: 'M 98 62 C 94 78 81 95 60 99 C 73 89 81 76 86 62 C 90 56 99 56 98 62 Z', color: '#17804D', clipped: false },
+      { d: 'M 36 86 C 48 93 72 93 84 86 C 78 96 70 100 60 100 C 50 100 42 96 36 86 Z', color: '#2EC47E', clipped: false },
+    ],
+    eyeX: 60,
+    eyeY: 58,
+    eyeScale: 0.96,
+    tilt: -3,
+    topY: 22,
+    unlockCost: 600,
+    unlockStreak: 14,
+  },
+  {
+    id: 'platano',
+    label: 'Plátano',
+    defaultName: 'Plati',
+    defaultColor: '#F2A318',
+    defaultAccessory: 'none',
+    // Plátano maduro gordito en media luna alegre con punticas caramelizadas y rayitas de asado
+    path: 'M 26 86 C 14 74 16 53 31 39 C 45 26 67 21 86 24 C 95 25 99 32 94 40 C 87 51 87 67 96 78 C 101 84 97 92 89 95 C 69 101 41 99 26 86 Z',
+    glazePath: 'M 18 76 C 36 89 67 91 96 81 C 94 92 75 100 54 99 C 34 98 20 89 18 76 Z',
+    details: [
+      // Puntas oscuras características del plátano maduro
+      { d: 'M 83 23 C 92 23 98 28 96 36 L 87 35 C 87 30 85 26 83 23 Z', color: '#523222', clipped: true },
+      { d: 'M 18 79 C 21 85 27 91 34 94 L 30 97 C 21 93 16 86 18 79 Z', color: '#523222', clipped: true },
+      // Suaves marquitas doradas de maduración
+      { d: 'M 40 38 A 4.5 2.2 -30 1 0 48 34 A 4.5 2.2 -30 1 0 40 38 Z', color: 'tone', clipped: true, opacity: 0.6 },
+      { d: 'M 68 85 A 5 2.2 -12 1 0 77 83 A 5 2.2 -12 1 0 68 85 Z', color: 'tone', clipped: true, opacity: 0.6 },
+    ],
+    eyeX: 56,
+    eyeY: 61,
+    eyeScale: 0.96,
+    tilt: -2,
+    topY: 24,
+    unlockCost: 680,
+    unlockStreak: 21,
+  },
+  {
+    id: 'tamalito',
+    label: 'Tamalito',
+    defaultName: 'Tami',
+    defaultColor: '#22A366',
+    defaultAccessory: 'none',
+    // Tamal tolimense envuelto en hoja de plátano: moñito de hoja arriba + paquetico gordito amarrado con cabuya
+    path: 'M 46 21 C 52 19 56 26 60 31 C 64 26 68 19 74 21 C 79 23 76 32 71 36 C 88 41 99 54 99 73 C 99 90 85 98 60 98 C 35 98 21 90 21 73 C 21 54 32 41 49 36 C 44 32 41 23 46 21 Z',
+    glazePath: 'M 20 35 C 36 42 54 44 60 34 C 66 44 84 42 100 35 V 50 C 84 53 36 53 20 50 Z',
+    details: [
+      // Cabuya / fique tradicional amarrando el cuello y la cintura del tamalito
+      { d: 'M 46 34 H 74 C 76 34 76 39 74 39 H 46 C 44 39 44 34 46 34 Z', color: '#E6C280', clipped: false },
+      { d: 'M 21 82 C 36 86 84 86 99 82 V 86 C 84 90 36 90 21 86 Z', color: '#E6C280', clipped: true, opacity: 0.92 },
+      { d: 'M 58 84 L 58 98 H 62 L 62 84 Z', color: '#E6C280', clipped: true, opacity: 0.85 },
+      // Nervaduras sutiles de hoja de plátano
+      { d: 'M 28 56 L 36 60', color: 'tone', clipped: true, opacity: 0.55 },
+      { d: 'M 92 56 L 84 60', color: 'tone', clipped: true, opacity: 0.55 },
+    ],
+    eyeX: 60,
+    eyeY: 64,
+    eyeScale: 0.96,
+    tilt: 2,
+    topY: 22,
+    unlockCost: 850,
+    unlockStreak: 30,
+  },
 ] as const;
 
 export interface BakiOriginShapeDef {
@@ -575,6 +859,88 @@ export const BAKI_ORIGIN_SHAPES: Record<BakiShapeId, BakiOriginShapeDef> = {
     eyeScale: 1.04,
     tilt: 3,
     topY: 21,
+  },
+  pandeyuca: {
+    stage1Label: 'Yuca',
+    path: 'M 60 26 C 83 26 95 42 95 62 C 95 83 82 97 60 97 C 38 97 25 83 25 62 C 25 42 37 26 60 26 Z',
+    details: [
+      { d: 'M 36 42 A 4 2.6 -18 1 0 44 39 A 4 2.6 -18 1 0 36 42 Z', color: 'tone', clipped: true },
+      { d: 'M 76 80 A 4.2 2.6 14 1 0 84 82 A 4.2 2.6 14 1 0 76 80 Z', color: 'tone', clipped: true },
+    ],
+    eyeX: 60,
+    eyeY: 62,
+    eyeScale: 1.04,
+    tilt: -4,
+    topY: 26,
+  },
+  corazon: {
+    stage1Label: 'Rollito',
+    path: 'M 60 26 C 85 26 98 41 98 62 C 98 84 85 97 60 97 C 35 97 22 84 22 62 C 22 41 35 26 60 26 Z',
+    details: [
+      { d: 'M 44 38 C 52 32 68 32 76 38', color: 'tone', clipped: true, opacity: 0.7 },
+    ],
+    eyeX: 60,
+    eyeY: 64,
+    eyeScale: 1.04,
+    tilt: 3,
+    topY: 26,
+  },
+  liberal: {
+    stage1Label: 'Arequipe',
+    path: 'M 60 22 C 69 32 94 50 94 70 C 94 87 80 98 60 98 C 40 98 26 87 26 70 C 26 50 51 32 60 22 Z',
+    glazePath: 'M 24 76 C 40 82 80 82 96 76 V 100 H 24 Z',
+    eyeX: 60,
+    eyeY: 64,
+    eyeScale: 1.04,
+    tilt: -3,
+    topY: 22,
+  },
+  aguacate: {
+    stage1Label: 'Pepita',
+    path: 'M 60 24 C 81 24 93 41 93 63 C 93 84 80 98 60 98 C 40 98 27 84 27 63 C 27 41 39 24 60 24 Z',
+    details: [
+      { d: 'M 42 40 A 5 3 -24 1 0 51 36 A 5 3 -24 1 0 42 40 Z', color: 'tone', clipped: true, opacity: 0.55 },
+    ],
+    eyeX: 60,
+    eyeY: 62,
+    eyeScale: 1.04,
+    tilt: 4,
+    topY: 24,
+  },
+  mazorca: {
+    stage1Label: 'Granito',
+    path: 'M 44 26 C 54 22 66 22 76 26 C 90 32 94 49 91 71 C 88 89 77 98 60 98 C 43 98 32 89 29 71 C 26 49 30 32 44 26 Z',
+    glazePath: 'M 28 78 C 44 84 76 84 92 78 V 100 H 28 Z',
+    eyeX: 60,
+    eyeY: 60,
+    eyeScale: 1.04,
+    tilt: -4,
+    topY: 23,
+  },
+  platano: {
+    stage1Label: 'Tajadita',
+    path: 'M 60 26 C 85 26 98 41 98 62 C 98 83 85 98 60 98 C 35 98 22 83 22 62 C 22 41 35 26 60 26 Z',
+    details: [
+      { d: 'M 46 36 A 3.4 3.4 0 1 0 52.8 36 A 3.4 3.4 0 1 0 46 36 Z', color: 'tone', clipped: true, opacity: 0.65 },
+      { d: 'M 67 84 A 3.4 3.4 0 1 0 73.8 84 A 3.4 3.4 0 1 0 67 84 Z', color: 'tone', clipped: true, opacity: 0.65 },
+    ],
+    eyeX: 60,
+    eyeY: 62,
+    eyeScale: 1.04,
+    tilt: 3,
+    topY: 26,
+  },
+  tamalito: {
+    stage1Label: 'Hojita',
+    path: 'M 60 22 C 80 28 94 48 92 70 C 90 88 77 98 60 98 C 43 98 30 88 28 70 C 26 48 40 28 60 22 Z',
+    details: [
+      { d: 'M 26 78 C 42 82 78 82 94 78 V 83 C 78 87 42 87 26 83 Z', color: '#E6C280', clipped: true },
+    ],
+    eyeX: 60,
+    eyeY: 62,
+    eyeScale: 1.04,
+    tilt: 2,
+    topY: 22,
   },
 };
 

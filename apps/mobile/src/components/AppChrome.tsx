@@ -572,7 +572,10 @@ export function TabBar() {
                   <BakiMiniShape
                     shapeId={pet.bakiShape ?? 'chocoramo'}
                     color={active ? pet.bodyColor : THEME.ink3}
-                    size={25}
+                    accessory={pet.accessory}
+                    eyeStyle={pet.eyeStyle}
+                    eyeColor={pet.eyeColor}
+                    size={28}
                   />
                 ) : (
                   <FlatIcon
