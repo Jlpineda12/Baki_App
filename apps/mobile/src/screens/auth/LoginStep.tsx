@@ -118,7 +118,14 @@ export function LoginStep({
                   style={[styles.floatingAccountPill, isSelected && styles.floatingAccountPillSelected, SHADOW.card]}
                 >
                   <View style={[local.petAvatar, { backgroundColor: PASTEL.violet }]}>
-                    <BakiMiniShape shapeId="chocoramo" color={acc.petSummary.bodyColor} size={36} />
+                    <BakiMiniShape
+                      shapeId={acc.petSummary.bakiShape ?? 'chocoramo'}
+                      color={acc.petSummary.bodyColor}
+                      accessory={acc.petSummary.accessory as any}
+                      eyeStyle={acc.petSummary.eyeStyle as any}
+                      eyeColor={acc.petSummary.eyeColor}
+                      size={36}
+                    />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={ui.row}>

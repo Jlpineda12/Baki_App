@@ -15,7 +15,21 @@ const DEFAULT_STEPS = [
   'Casi listo…',
 ];
 
-function MiniWalker({ shapeId, color, delay }: { shapeId: BakiShapeId; color?: string; delay: number }) {
+function MiniWalker({
+  shapeId,
+  color,
+  accessory,
+  eyeStyle,
+  eyeColor,
+  delay,
+}: {
+  shapeId: BakiShapeId;
+  color?: string;
+  accessory?: string;
+  eyeStyle?: string;
+  eyeColor?: string;
+  delay: number;
+}) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -39,7 +53,14 @@ function MiniWalker({ shapeId, color, delay }: { shapeId: BakiShapeId; color?: s
         ],
       }}
     >
-      <BakiMiniShape shapeId={shapeId} color={color} size={28} />
+      <BakiMiniShape
+        shapeId={shapeId}
+        color={color}
+        accessory={accessory as any}
+        eyeStyle={eyeStyle as any}
+        eyeColor={eyeColor}
+        size={28}
+      />
     </Animated.View>
   );
 }
@@ -65,8 +86,20 @@ export function AiThinking({ steps = DEFAULT_STEPS, label = 'Baki está pensando
   }, [stepIdx, fade]);
 
   const myShape = game?.pet.bakiShape ?? 'chocoramo';
-  const trio: Array<{ id: BakiShapeId; color?: string }> = [
-    { id: myShape, color: game?.pet.bodyColor },
+  const trio: Array<{
+    id: BakiShapeId;
+    color?: string;
+    accessory?: string;
+    eyeStyle?: string;
+    eyeColor?: string;
+  }> = [
+    {
+      id: myShape,
+      color: game?.pet.bodyColor,
+      accessory: game?.pet.accessory,
+      eyeStyle: game?.pet.eyeStyle,
+      eyeColor: game?.pet.eyeColor,
+    },
     { id: myShape === 'arepa' ? 'dona' : 'arepa' },
     { id: myShape === 'tinto' ? 'croissant' : 'tinto' },
   ];
@@ -75,7 +108,15 @@ export function AiThinking({ steps = DEFAULT_STEPS, label = 'Baki está pensando
     <View style={styles.wrap}>
       <View style={styles.walkersRow}>
         {trio.map((c, idx) => (
-          <MiniWalker key={`${c.id}-${idx}`} shapeId={c.id} color={c.color} delay={idx * 160} />
+          <MiniWalker
+            key={`${c.id}-${idx}`}
+            shapeId={c.id}
+            color={c.color}
+            accessory={c.accessory}
+            eyeStyle={c.eyeStyle}
+            eyeColor={c.eyeColor}
+            delay={idx * 160}
+          />
         ))}
       </View>
       <View style={{ flex: 1, gap: 2 }}>

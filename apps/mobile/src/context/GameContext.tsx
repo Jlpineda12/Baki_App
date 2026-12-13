@@ -155,6 +155,10 @@ export interface PlayerAccount {
     name: string;
     species: PetSpecies;
     bodyColor: string;
+    bakiShape?: BakiShapeId;
+    accessory?: string;
+    eyeStyle?: string;
+    eyeColor?: string;
   };
   statsSummary: {
     xp: number;
@@ -518,6 +522,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
               name: legacyPet.name,
               species: legacyPet.species,
               bodyColor: legacyPet.bodyColor,
+              bakiShape: legacyPet.bakiShape,
+              accessory: legacyPet.accessory,
+              eyeStyle: legacyPet.eyeStyle,
+              eyeColor: legacyPet.eyeColor,
             },
             statsSummary: {
               xp: legacyP.xp,
@@ -588,6 +596,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
                 name: pet.name,
                 species: pet.species,
                 bodyColor: pet.bodyColor,
+                bakiShape: pet.bakiShape,
+                accessory: pet.accessory,
+                eyeStyle: pet.eyeStyle,
+                eyeColor: pet.eyeColor,
               },
             }
           : a
@@ -639,6 +651,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           name: cloudPet.name,
           species: cloudPet.species,
           bodyColor: cloudPet.bodyColor,
+          bakiShape: cloudPet.bakiShape,
+          accessory: cloudPet.accessory,
+          eyeStyle: cloudPet.eyeStyle,
+          eyeColor: cloudPet.eyeColor,
         },
         statsSummary: {
           xp: cloudProgress.xp,
@@ -857,6 +873,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           name: newPet.name,
           species: newPet.species,
           bodyColor: newPet.bodyColor,
+          bakiShape: newPet.bakiShape,
+          accessory: newPet.accessory,
+          eyeStyle: newPet.eyeStyle,
+          eyeColor: newPet.eyeColor,
         },
         statsSummary: {
           xp: newProgress.xp,

@@ -95,11 +95,11 @@ function renderSkinPattern(palette: BakiColorDef) {
     case 'cyber':
       return (
         <G opacity={0.85}>
-          <Path d="M 18 46 H 38 L 45 53 H 54" stroke="#00F0FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M 18 46 H 38 L 45 53 H 54" fill="none" stroke="#00F0FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           <Circle cx="54" cy="53" r="2.2" fill="#00F0FF" />
-          <Path d="M 102 48 H 84 L 77 41 H 68" stroke="#FF3DF0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M 102 48 H 84 L 77 41 H 68" fill="none" stroke="#FF3DF0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           <Circle cx="68" cy="41" r="2.2" fill="#FF3DF0" />
-          <Path d="M 24 84 H 46 L 52 90 H 72 L 78 84 H 98" stroke="#00F0FF" strokeWidth="1.8" strokeLinecap="round" opacity="0.6" />
+          <Path d="M 24 84 H 46 L 52 90 H 72 L 78 84 H 98" fill="none" stroke="#00F0FF" strokeWidth="1.8" strokeLinecap="round" opacity="0.6" />
         </G>
       );
     case 'galaxy':
@@ -159,15 +159,15 @@ function renderSkinPattern(palette: BakiColorDef) {
       return (
         <G opacity={0.72}>
           <Path d="M 28 24 L 46 24 L 32 96 L 16 96 Z" fill="#E0F7FF" opacity="0.45" />
-          <Path d="M 80 42 L 86 42 M 83 39 L 83 45 M 81 40 L 85 44 M 85 40 L 81 44" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
+          <Path d="M 80 42 L 86 42 M 83 39 L 83 45 M 81 40 L 85 44 M 85 40 L 81 44" fill="none" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
           <Circle cx="38" cy="82" r="2.2" fill="#FFFFFF" />
         </G>
       );
     case 'tokyo':
       return (
         <G opacity={0.9}>
-          <Path d="M 16 40 L 42 32 M 78 34 L 104 42" stroke="#FF4FD8" strokeWidth="3" strokeLinecap="round" />
-          <Path d="M 20 84 L 44 90 M 76 90 L 100 84" stroke="#00F0FF" strokeWidth="2.6" strokeLinecap="round" />
+          <Path d="M 16 40 L 42 32 M 78 34 L 104 42" fill="none" stroke="#FF4FD8" strokeWidth="3" strokeLinecap="round" />
+          <Path d="M 20 84 L 44 90 M 76 90 L 100 84" fill="none" stroke="#00F0FF" strokeWidth="2.6" strokeLinecap="round" />
           <Circle cx="86" cy="44" r="2.4" fill="#FFE66D" />
           <Circle cx="34" cy="46" r="2" fill="#00F0FF" />
         </G>
@@ -175,7 +175,7 @@ function renderSkinPattern(palette: BakiColorDef) {
     case 'tech_hero':
       return (
         <G>
-          <Path d="M 22 34 L 44 46 H 76 L 98 34" stroke="#FACC15" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.92" />
+          <Path d="M 22 34 L 44 46 H 76 L 98 34" fill="none" stroke="#FACC15" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.92" />
           <Circle cx="60" cy="86" r="6.5" fill="#7CEBFF" />
           <Circle cx="60" cy="86" r="3.6" fill="#FFFFFF" />
         </G>
@@ -185,14 +185,14 @@ function renderSkinPattern(palette: BakiColorDef) {
         <G>
           <Rect x="16" y="81" width="88" height="6" fill="#EAB308" opacity="0.92" />
           <Rect x="53" y="79" width="14" height="10" rx="2.5" fill="#FACC15" />
-          <Path d="M 26 36 L 42 42 M 94 36 L 78 42" stroke="#334155" strokeWidth="2.4" strokeLinecap="round" />
+          <Path d="M 26 36 L 42 42 M 94 36 L 78 42" fill="none" stroke="#334155" strokeWidth="2.4" strokeLinecap="round" />
         </G>
       );
     case 'force':
       return (
         <G opacity={0.85}>
-          <Path d="M 24 88 L 96 36" stroke="#A7F3D0" strokeWidth="3.5" strokeLinecap="round" opacity="0.45" />
-          <Path d="M 24 88 L 96 36" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" opacity="0.7" />
+          <Path d="M 24 88 L 96 36" fill="none" stroke="#A7F3D0" strokeWidth="3.5" strokeLinecap="round" opacity="0.45" />
+          <Path d="M 24 88 L 96 36" fill="none" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" opacity="0.7" />
           <Circle cx="36" cy="42" r="2.2" fill="#FEF08A" />
           <Circle cx="84" cy="82" r="2" fill="#7CEBFF" />
         </G>
@@ -202,7 +202,8 @@ function renderSkinPattern(palette: BakiColorDef) {
   }
 }
 
-function renderTopAccessory(
+/** Accesorios que físicamente salen por DETRÁS del cuerpo (orejas laterales, aura, diadema trasera de audífonos, antena, velita, halo). */
+function renderBackAccessory(
   accessory: BakiAccessoryId,
   ex: number,
   ey: number,
@@ -223,7 +224,7 @@ function renderTopAccessory(
     case 'cherry':
       return (
         <G>
-          <Path d={`M 60 ${ty - 8} C 61 ${ty - 13} 64 ${ty - 16} 68 ${ty - 17}`} stroke="#5A332A" strokeWidth="2.4" strokeLinecap="round" />
+          <Path d={`M 60 ${ty - 8} C 61 ${ty - 13} 64 ${ty - 16} 68 ${ty - 17}`} fill="none" stroke="#5A332A" strokeWidth="2.4" strokeLinecap="round" />
           <Circle cx="60" cy={ty - 4} r="7.4" fill="#E0434E" />
           <Circle cx="57.6" cy={ty - 6.6} r="1.9" fill="#FFFFFF" opacity="0.4" />
         </G>
@@ -235,257 +236,25 @@ function renderTopAccessory(
           cy={ty - 11}
           rx="19"
           ry="5"
+          fill="none"
           stroke="#FACC15"
           strokeWidth="2.8"
           strokeDasharray="5 3"
           opacity="0.95"
         />
       );
-    case 'crown':
-      return (
-        <G>
-          <Path d={`M 45 ${ty + 1} L 48 ${ty - 13} L 55 ${ty - 6} L 60 ${ty - 16} L 65 ${ty - 6} L 72 ${ty - 13} L 75 ${ty + 1} Z`} fill="#FBBF24" />
-          <Circle cx="60" cy={ty - 4} r="2.2" fill="#EF4444" />
-        </G>
-      );
-    case 'headphones':
-      return (
-        <G>
-          <Path d={`M 18 ${ey} C 18 ${ty - 10} 36 ${ty - 14} 60 ${ty - 14} C 84 ${ty - 14} 102 ${ty - 10} 102 ${ey}`} stroke={palette.tone} strokeWidth="5.5" strokeLinecap="round" />
-          <Rect x="12" y={ey - 13} width="10" height="24" rx="5" fill={palette.fill} />
-          <Rect x="98" y={ey - 13} width="10" height="24" rx="5" fill={palette.fill} />
-        </G>
-      );
-    case 'cat_headphones':
-      return (
-        <G>
-          <Path d={`M 18 ${ey} C 18 ${ty - 10} 36 ${ty - 14} 60 ${ty - 14} C 84 ${ty - 14} 102 ${ty - 10} 102 ${ey}`} stroke="#1E2030" strokeWidth="5.5" strokeLinecap="round" />
-          <Path d={`M 32 ${ty - 10} L 36 ${ty - 24} L 46 ${ty - 13} Z`} fill="#1E2030" />
-          <Path d={`M 35 ${ty - 12} L 37.5 ${ty - 20} L 43 ${ty - 13.5} Z`} fill="#FF4FD8" />
-          <Path d={`M 88 ${ty - 10} L 84 ${ty - 24} L 74 ${ty - 13} Z`} fill="#1E2030" />
-          <Path d={`M 85 ${ty - 12} L 82.5 ${ty - 20} L 77 ${ty - 13.5} Z`} fill="#00F0FF" />
-          <Rect x="11" y={ey - 13} width="11" height="24" rx="5.5" fill="#1E2030" />
-          <Rect x="14" y={ey - 7} width="3.5" height="12" rx="1.8" fill="#FF4FD8" />
-          <Rect x="98" y={ey - 13} width="11" height="24" rx="5.5" fill="#1E2030" />
-          <Rect x="102.5" y={ey - 7} width="3.5" height="12" rx="1.8" fill="#00F0FF" />
-        </G>
-      );
     case 'sprout':
       return (
         <G>
-          <Path d={`M 60 ${ty + 1} V ${ty - 14}`} stroke="#16A34A" strokeWidth="3" strokeLinecap="round" />
+          <Path d={`M 60 ${ty + 2} V ${ty - 14}`} fill="none" stroke="#16A34A" strokeWidth="3" strokeLinecap="round" />
           <Path d={`M 60 ${ty - 11} C 52 ${ty - 13} 47 ${ty - 20} 51 ${ty - 23} C 56 ${ty - 25} 61 ${ty - 19} 60 ${ty - 11} Z`} fill="#22C55E" />
           <Path d={`M 60 ${ty - 12} C 68 ${ty - 14} 73 ${ty - 21} 69 ${ty - 24} C 64 ${ty - 26} 59 ${ty - 20} 60 ${ty - 12} Z`} fill="#4ADE80" />
-        </G>
-      );
-    // --- ANIME & MANGA ---
-    case 'poke_cap':
-      return (
-        <G>
-          <Path d={`M 33 ${ty + 2} C 33 ${ty - 15} 45 ${ty - 21} 60 ${ty - 21} C 75 ${ty - 21} 87 ${ty - 15} 87 ${ty + 2} Z`} fill="#EF4444" />
-          <Path d={`M 45 ${ty + 1} C 45 ${ty - 11} 51 ${ty - 16} 60 ${ty - 16} C 69 ${ty - 16} 75 ${ty - 11} 75 ${ty + 1} Z`} fill="#FFFFFF" />
-          <Path d={`M 54 ${ty - 5} C 55 ${ty - 10} 65 ${ty - 10} 66 ${ty - 5}`} stroke="#16A34A" strokeWidth="2.6" strokeLinecap="round" />
-          <Path d={`M 30 ${ty + 1} C 48 ${ty - 2} 76 ${ty - 2} 96 ${ty + 3} C 97 ${ty + 6} 88 ${ty + 8} 74 ${ty + 5} C 56 ${ty + 3} 40 ${ty + 4} 30 ${ty + 1} Z`} fill="#DC2626" />
-        </G>
-      );
-    case 'pikachu_ears':
-      return (
-        <G>
-          <Path d={`M 40 ${ty + 4} C 31 ${ty - 8} 25 ${ty - 21} 28 ${ty - 24} C 33 ${ty - 25} 45 ${ty - 14} 50 ${ty + 2} Z`} fill="#FACC15" />
-          <Path d={`M 28 ${ty - 24} C 32 ${ty - 25} 37 ${ty - 20} 39 ${ty - 16} L 31 ${ty - 14} C 28 ${ty - 18} 27 ${ty - 22} 28 ${ty - 24} Z`} fill="#181920" />
-          <Path d={`M 80 ${ty + 4} C 89 ${ty - 8} 95 ${ty - 21} 92 ${ty - 24} C 87 ${ty - 25} 75 ${ty - 14} 70 ${ty + 2} Z`} fill="#FACC15" />
-          <Path d={`M 92 ${ty - 24} C 88 ${ty - 25} 83 ${ty - 20} 81 ${ty - 16} L 89 ${ty - 14} C 92 ${ty - 18} 93 ${ty - 22} 92 ${ty - 24} Z`} fill="#181920" />
-        </G>
-      );
-    case 'straw_hat':
-      return (
-        <G>
-          <Ellipse cx="60" cy={ty + 1} rx="40" ry="8.5" fill="#FACC15" stroke="#CA8A04" strokeWidth="1.8" />
-          <Path d={`M 39 ${ty} C 39 ${ty - 15} 48 ${ty - 21} 60 ${ty - 21} C 72 ${ty - 21} 81 ${ty - 15} 81 ${ty} Z`} fill="#FDE047" stroke="#CA8A04" strokeWidth="1.8" />
-          <Path d={`M 39.5 ${ty - 2} C 50 ${ty + 1} 70 ${ty + 1} 80.5 ${ty - 2} L 79.5 ${ty - 7} C 69 ${ty - 5} 51 ${ty - 5} 40.5 ${ty - 7} Z`} fill="#DC2626" />
-        </G>
-      );
-    case 'kitsune_mask':
-      return (
-        <G>
-          {/* Orejitas zorro */}
-          <Path d={`M 45 ${ty - 12} L 42 ${ty - 25} L 54 ${ty - 16} Z`} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
-          <Path d={`M 45 ${ty - 14} L 44 ${ty - 21} L 51 ${ty - 16} Z`} fill="#DC2626" />
-          <Path d={`M 75 ${ty - 12} L 78 ${ty - 25} L 66 ${ty - 16} Z`} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
-          <Path d={`M 75 ${ty - 14} L 76 ${ty - 21} L 69 ${ty - 16} Z`} fill="#DC2626" />
-          {/* Máscara kitsune blanca */}
-          <Path d={`M 43 ${ty - 11} C 43 ${ty - 18} 77 ${ty - 18} 77 ${ty - 11} L 60 ${ty + 3} Z`} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.5" />
-          <Path d={`M 49 ${ty - 10} L 55 ${ty - 8} M 71 ${ty - 10} L 65 ${ty - 8}`} stroke="#181920" strokeWidth="2.4" strokeLinecap="round" />
-          <Path d={`M 56 ${ty - 14} L 60 ${ty - 11} L 64 ${ty - 14}`} stroke="#DC2626" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          <Circle cx="60" cy={ty - 2} r="1.8" fill="#DC2626" />
-        </G>
-      );
-    case 'saiyan_aura':
-      return (
-        <G>
-          {/* Mechones dorados puntiagudos super-aura */}
-          <Path
-            d={`M 32 ${ty + 5} L 26 ${ty - 11} L 40 ${ty - 6} L 38 ${ty - 24} L 52 ${ty - 13} L 60 ${ty - 30} L 68 ${ty - 13} L 82 ${ty - 24} L 80 ${ty - 6} L 94 ${ty - 11} L 88 ${ty + 5} Z`}
-            fill="#FACC15"
-            stroke="#F59E0B"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-          <Path d={`M 48 ${ty - 5} L 60 ${ty - 22} L 72 ${ty - 5}`} fill="#FEF08A" opacity="0.7" />
-        </G>
-      );
-    // --- CÓMICS & SUPERHÉROES ---
-    case 'bat_cowl':
-      return (
-        <G>
-          <Path d={`M 34 ${ty + 4} L 34 ${ty - 24} L 46 ${ty - 9} C 54 ${ty - 12} 66 ${ty - 12} 74 ${ty - 9} L 86 ${ty - 24} L 86 ${ty + 4} Z`} fill="#111827" />
-          <Path d={`M 37 ${ty - 2} L 37 ${ty - 16} L 44 ${ty - 7}`} stroke="#334155" strokeWidth="1.5" strokeLinecap="round" />
-          <Path d={`M 83 ${ty - 2} L 83 ${ty - 16} L 76 ${ty - 7}`} stroke="#334155" strokeWidth="1.5" strokeLinecap="round" />
-        </G>
-      );
-    case 'hero_star':
-      return (
-        <G>
-          <Path d={`M 34 ${ty + 4} C 34 ${ty - 14} 45 ${ty - 20} 60 ${ty - 20} C 75 ${ty - 20} 86 ${ty - 14} 86 ${ty + 4} Z`} fill="#1D4ED8" />
-          {/* Alitas blancas laterales */}
-          <Path d={`M 34 ${ty - 4} L 23 ${ty - 11} L 29 ${ty - 2} L 25 ${ty + 1} L 34 ${ty + 1} Z`} fill="#FFFFFF" />
-          <Path d={`M 86 ${ty - 4} L 97 ${ty - 11} L 91 ${ty - 2} L 95 ${ty + 1} L 86 ${ty + 1} Z`} fill="#FFFFFF" />
-          {/* Estrella central */}
-          <Path d={`M 60 ${ty - 15} L 62 ${ty - 10} L 67 ${ty - 10} L 63 ${ty - 7} L 64.5 ${ty - 2} L 60 ${ty - 5} L 55.5 ${ty - 2} L 57 ${ty - 7} L 53 ${ty - 10} L 58 ${ty - 10} Z`} fill="#FFFFFF" />
-        </G>
-      );
-    case 'viking_helm':
-      return (
-        <G>
-          <Path d={`M 36 ${ty + 3} C 36 ${ty - 13} 47 ${ty - 19} 60 ${ty - 19} C 73 ${ty - 19} 84 ${ty - 13} 84 ${ty + 3} Z`} fill="#94A3B8" stroke="#475569" strokeWidth="1.5" />
-          <Rect x="57.5" y={ty - 19} width="5" height="22" rx="2" fill="#CBD5E1" />
-          {/* Alas plateadas de trueno */}
-          <Path d={`M 36 ${ty - 3} L 20 ${ty - 19} L 25 ${ty - 7} L 18 ${ty - 9} L 28 ${ty} L 36 ${ty + 1} Z`} fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.2" />
-          <Path d={`M 84 ${ty - 3} L 100 ${ty - 19} L 95 ${ty - 7} L 102 ${ty - 9} L 92 ${ty} L 84 ${ty + 1} Z`} fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.2" />
-        </G>
-      );
-    // --- SERIES & CINE ---
-    case 'grogu_ears':
-      return (
-        <G>
-          <Path d={`M 26 ${ey - 8} C 12 ${ey - 12} 4 ${ey - 6} 6 ${ey + 1} C 8 ${ey + 7} 18 ${ey + 5} 27 ${ey + 1} Z`} fill="#34D399" />
-          <Path d={`M 24 ${ey - 4} C 15 ${ey - 6} 10 ${ey - 2} 11 ${ey + 1} C 13 ${ey + 3} 19 ${ey + 2} 24 ${ey} Z`} fill="#FDA4AF" opacity="0.85" />
-          <Path d={`M 94 ${ey - 8} C 108 ${ey - 12} 116 ${ey - 6} 114 ${ey + 1} C 112 ${ey + 7} 102 ${ey + 5} 93 ${ey + 1} Z`} fill="#34D399" />
-          <Path d={`M 96 ${ey - 4} C 105 ${ey - 6} 110 ${ey - 2} 109 ${ey + 1} C 107 ${ey + 3} 101 ${ey + 2} 96 ${ey} Z`} fill="#FDA4AF" opacity="0.85" />
-        </G>
-      );
-    case 'heisenberg':
-      return (
-        <G>
-          <Ellipse cx="60" cy={ty + 1} rx="35" ry="6.5" fill="#111827" />
-          <Path d={`M 40 ${ty} L 43 ${ty - 15} C 48 ${ty - 18} 72 ${ty - 18} 77 ${ty - 15} L 80 ${ty} Z`} fill="#1F2937" />
-          <Rect x="41" y={ty - 5} width="38" height="4" fill="#0F172A" />
-        </G>
-      );
-    case 'trooper_helm':
-      return (
-        <G>
-          <Path d={`M 33 ${ty + 5} C 33 ${ty - 15} 45 ${ty - 21} 60 ${ty - 21} C 75 ${ty - 21} 87 ${ty - 15} 87 ${ty + 5} Z`} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1.6" />
-          <Path d={`M 35 ${ty - 1} H 85`} stroke="#0F172A" strokeWidth="4" strokeLinecap="round" />
-          <Path d={`M 48 ${ty - 12} H 72`} stroke="#94A3B8" strokeWidth="2.5" strokeLinecap="round" />
-        </G>
-      );
-    // --- ESTILO, CUTE & GEEK ---
-    case 'cap':
-      return (
-        <G>
-          <Path d={`M 34 ${ty + 2} C 34 ${ty - 14} 46 ${ty - 20} 60 ${ty - 20} C 74 ${ty - 20} 86 ${ty - 14} 86 ${ty + 2} Z`} fill="#2563EB" />
-          <Path d={`M 32 ${ty + 1} C 46 ${ty - 2} 76 ${ty - 2} 96 ${ty + 3} C 97 ${ty + 6} 88 ${ty + 8} 74 ${ty + 5} C 58 ${ty + 3} 42 ${ty + 4} 32 ${ty + 1} Z`} fill="#1D4ED8" />
-          <Circle cx="60" cy={ty - 20.5} r="2.8" fill="#93C5FD" />
-          <Rect x="54" y={ty - 12} width="12" height="5" rx="2.5" fill="#FFFFFF" opacity="0.92" />
-        </G>
-      );
-    case 'beanie':
-      return (
-        <G>
-          <Circle cx="60" cy={ty - 23} r="5" fill="#E07A5F" />
-          <Path d={`M 34 ${ty + 1} C 35 ${ty - 15} 45 ${ty - 21} 60 ${ty - 21} C 75 ${ty - 21} 85 ${ty - 15} 86 ${ty + 1} Z`} fill="#C85A32" />
-          <Rect x="31" y={ty - 5} width="58" height="9" rx="4.5" fill="#E07A5F" />
-          <Path d={`M 45 ${ty - 5} V ${ty + 4} M 60 ${ty - 5} V ${ty + 4} M 75 ${ty - 5} V ${ty + 4}`} stroke="#9C3E1C" strokeWidth="1.8" opacity="0.55" />
-        </G>
-      );
-    case 'beret':
-      return (
-        <G>
-          <Path d={`M 59 ${ty - 18} L 63 ${ty - 23}`} stroke="#881337" strokeWidth="2.8" strokeLinecap="round" />
-          <Path d={`M 31 ${ty - 2} C 29 ${ty - 14} 44 ${ty - 20} 63 ${ty - 19} C 82 ${ty - 18} 92 ${ty - 9} 87 ${ty + 1} C 76 ${ty + 4} 44 ${ty + 4} 31 ${ty - 2} Z`} fill="#BE123C" />
-          <Path d={`M 36 ${ty + 1} C 50 ${ty - 1} 70 ${ty - 1} 84 ${ty + 1}`} stroke="#881337" strokeWidth="3" strokeLinecap="round" />
-        </G>
-      );
-    case 'bow':
-      return (
-        <G>
-          <Path d={`M 60 ${ty - 6} C 52 ${ty - 16} 40 ${ty - 16} 41 ${ty - 5} C 42 ${ty + 3} 52 ${ty + 2} 60 ${ty - 4} Z`} fill="#F472B6" />
-          <Path d={`M 60 ${ty - 6} C 68 ${ty - 16} 80 ${ty - 16} 79 ${ty - 5} C 78 ${ty + 3} 68 ${ty + 2} 60 ${ty - 4} Z`} fill="#F472B6" />
-          <Circle cx="60" cy={ty - 5} r="4.5" fill="#DB2777" />
-        </G>
-      );
-    case 'flower':
-      return (
-        <G>
-          <Circle cx="52" cy={ty - 10} r="6" fill="#FDA4AF" />
-          <Circle cx="68" cy={ty - 10} r="6" fill="#FDA4AF" />
-          <Circle cx="55" cy={ty - 18} r="6" fill="#FB7185" />
-          <Circle cx="65" cy={ty - 18} r="6" fill="#FB7185" />
-          <Circle cx="60" cy={ty - 6} r="6" fill="#FDA4AF" />
-          <Circle cx="60" cy={ty - 12} r="4.8" fill="#FDE047" />
-        </G>
-      );
-    case 'tiara':
-      return (
-        <G>
-          <Path d={`M 42 ${ty + 1} C 48 ${ty - 5} 72 ${ty - 5} 78 ${ty + 1} L 74 ${ty - 8} L 66 ${ty - 3} L 60 ${ty - 15} L 54 ${ty - 3} L 46 ${ty - 8} Z`} fill="#FBBF24" />
-          <Path d={`M 60 ${ty - 11} L 62.6 ${ty - 7.5} L 60 ${ty - 4} L 57.4 ${ty - 7.5} Z`} fill="#38BDF8" />
-          <Circle cx="49" cy={ty - 4} r="1.8" fill="#FFFBEB" />
-          <Circle cx="71" cy={ty - 4} r="1.8" fill="#FFFBEB" />
-        </G>
-      );
-    case 'chef':
-      return (
-        <G>
-          <Circle cx="46" cy={ty - 13} r="9" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
-          <Circle cx="60" cy={ty - 17} r="10.5" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
-          <Circle cx="74" cy={ty - 13} r="9" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
-          <Rect x="41" y={ty - 9} width="38" height="11" rx="3" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1.4" />
-          <Path d={`M 49 ${ty - 7} V ${ty + 1} M 60 ${ty - 7} V ${ty + 1} M 71 ${ty - 7} V ${ty + 1}`} stroke="#CBD5E1" strokeWidth="1.4" />
-        </G>
-      );
-    case 'vueltiao':
-      return (
-        <G>
-          <Ellipse cx="60" cy={ty} rx="38" ry="8.5" fill="#EAD7B7" stroke="#181920" strokeWidth="2.2" />
-          <Path d={`M 42 ${ty - 1} C 44 ${ty - 16} 50 ${ty - 20} 60 ${ty - 20} C 70 ${ty - 20} 76 ${ty - 16} 78 ${ty - 1} Z`} fill="#EAD7B7" stroke="#181920" strokeWidth="2" />
-          <Path d={`M 43 ${ty - 5} H 77`} stroke="#181920" strokeWidth="4.2" />
-          <Path d={`M 48 ${ty - 5} L 52 ${ty - 8} L 56 ${ty - 5} L 60 ${ty - 8} L 64 ${ty - 5} L 68 ${ty - 8} L 72 ${ty - 5}`} stroke="#EAD7B7" strokeWidth="1.6" fill="none" />
-        </G>
-      );
-    case 'grad':
-      return (
-        <G>
-          <Rect x="44" y={ty - 7} width="32" height="9" rx="2.5" fill="#1E293B" />
-          <Path d={`M 60 ${ty - 21} L 90 ${ty - 11} L 60 ${ty - 2} L 30 ${ty - 11} Z`} fill="#0F172A" />
-          <Path d={`M 60 ${ty - 11} L 83 ${ty - 8} L 85 ${ty + 4}`} stroke="#FACC15" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-          <Circle cx="85" cy={ty + 5} r="2.6" fill="#FACC15" />
-        </G>
-      );
-    case 'wizard':
-      return (
-        <G>
-          <Ellipse cx="60" cy={ty + 1} rx="31" ry="6.5" fill="#4C1D95" />
-          <Path d={`M 42 ${ty} L 58 ${ty - 28} L 78 ${ty} Z`} fill="#5B21B6" />
-          <Path d={`M 44 ${ty - 3} C 54 ${ty - 1} 66 ${ty - 1} 76 ${ty - 3}`} stroke="#FACC15" strokeWidth="3.5" strokeLinecap="round" />
-          <Path d={`M 58 ${ty - 16} L 59.6 ${ty - 12.5} L 63 ${ty - 12} L 60.4 ${ty - 9.6} L 61 ${ty - 6} L 58 ${ty - 7.8} L 55 ${ty - 6} L 55.6 ${ty - 9.6} L 53 ${ty - 12} L 56.4 ${ty - 12.5} Z`} fill="#FDE047" />
         </G>
       );
     case 'antenna':
       return (
         <G>
-          <Path d={`M 60 ${ty + 1} C 60 ${ty - 8} 63 ${ty - 14} 65 ${ty - 19}`} stroke="#38BDF8" strokeWidth="3.2" strokeLinecap="round" />
+          <Path d={`M 60 ${ty + 2} C 60 ${ty - 8} 63 ${ty - 14} 65 ${ty - 19}`} fill="none" stroke="#38BDF8" strokeWidth="3.2" strokeLinecap="round" />
           <Circle cx="65" cy={ty - 21} r="5.5" fill="#00F0FF" />
           <Circle cx="63.5" cy={ty - 22.5} r="1.8" fill="#FFFFFF" />
         </G>
@@ -499,6 +268,278 @@ function renderTopAccessory(
           strokeWidth="1.4"
           strokeLinejoin="round"
         />
+      );
+    case 'pikachu_ears':
+      return (
+        <G>
+          <Path d={`M 42 ${ty + 7} C 31 ${ty - 6} 24 ${ty - 20} 27 ${ty - 23} C 33 ${ty - 24} 46 ${ty - 12} 51 ${ty + 5} Z`} fill="#FACC15" />
+          <Path d={`M 27 ${ty - 23} C 31 ${ty - 24} 37 ${ty - 19} 39 ${ty - 15} L 31 ${ty - 13} C 28 ${ty - 17} 26 ${ty - 21} 27 ${ty - 23} Z`} fill="#181920" />
+          <Path d={`M 78 ${ty + 7} C 89 ${ty - 6} 96 ${ty - 20} 93 ${ty - 23} C 87 ${ty - 24} 74 ${ty - 12} 69 ${ty + 5} Z`} fill="#FACC15" />
+          <Path d={`M 93 ${ty - 23} C 89 ${ty - 24} 83 ${ty - 19} 81 ${ty - 15} L 89 ${ty - 13} C 92 ${ty - 17} 94 ${ty - 21} 93 ${ty - 23} Z`} fill="#181920" />
+        </G>
+      );
+    case 'grogu_ears':
+      return (
+        <G>
+          <Path d={`M 27 ${ey - 8} C 11 ${ey - 13} 2 ${ey - 6} 4 ${ey + 1} C 6 ${ey + 8} 18 ${ey + 5} 28 ${ey + 2} Z`} fill="#34D399" />
+          <Path d={`M 24 ${ey - 4} C 14 ${ey - 6} 8 ${ey - 2} 9 ${ey + 1} C 11 ${ey + 3} 18 ${ey + 2} 24 ${ey} Z`} fill="#FDA4AF" opacity="0.85" />
+          <Path d={`M 93 ${ey - 8} C 109 ${ey - 13} 118 ${ey - 6} 116 ${ey + 1} C 114 ${ey + 8} 102 ${ey + 5} 92 ${ey + 2} Z`} fill="#34D399" />
+          <Path d={`M 96 ${ey - 4} C 106 ${ey - 6} 112 ${ey - 2} 111 ${ey + 1} C 109 ${ey + 3} 102 ${ey + 2} 96 ${ey} Z`} fill="#FDA4AF" opacity="0.85" />
+        </G>
+      );
+    case 'saiyan_aura':
+      return (
+        <G>
+          <Path
+            d={`M 30 ${ty + 9} L 24 ${ty - 9} L 39 ${ty - 4} L 37 ${ty - 23} L 52 ${ty - 11} L 60 ${ty - 29} L 68 ${ty - 11} L 83 ${ty - 23} L 81 ${ty - 4} L 96 ${ty - 9} L 90 ${ty + 9} Z`}
+            fill="#FACC15"
+            stroke="#F59E0B"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <Path d={`M 48 ${ty - 3} L 60 ${ty - 21} L 72 ${ty - 3}`} fill="#FEF08A" opacity="0.72" />
+        </G>
+      );
+    case 'headphones':
+      return (
+        <Path
+          d={`M 16 ${ey} C 16 ${ty - 10} 35 ${ty - 15} 60 ${ty - 15} C 85 ${ty - 15} 104 ${ty - 10} 104 ${ey}`}
+          fill="none"
+          stroke={palette.tone}
+          strokeWidth="5.5"
+          strokeLinecap="round"
+        />
+      );
+    case 'cat_headphones':
+      return (
+        <G>
+          <Path
+            d={`M 16 ${ey} C 16 ${ty - 10} 35 ${ty - 15} 60 ${ty - 15} C 85 ${ty - 15} 104 ${ty - 10} 104 ${ey}`}
+            fill="none"
+            stroke="#1E2030"
+            strokeWidth="5.5"
+            strokeLinecap="round"
+          />
+          <Path d={`M 31 ${ty - 10} L 35 ${ty - 24} L 46 ${ty - 13} Z`} fill="#1E2030" />
+          <Path d={`M 34 ${ty - 12} L 36.5 ${ty - 20} L 42.5 ${ty - 13.5} Z`} fill="#FF4FD8" />
+          <Path d={`M 89 ${ty - 10} L 85 ${ty - 24} L 74 ${ty - 13} Z`} fill="#1E2030" />
+          <Path d={`M 86 ${ty - 12} L 83.5 ${ty - 20} L 77.5 ${ty - 13.5} Z`} fill="#00F0FF" />
+        </G>
+      );
+    default:
+      return null;
+  }
+}
+
+/** Sombreros, gorras, cascos, coronas, moños y copas de audífonos que van ENCIMA de la frente (capa frontal, nunca detrás de la cabeza!). */
+function renderFrontHeadAccessory(
+  accessory: BakiAccessoryId,
+  ex: number,
+  ey: number,
+  ty: number,
+  palette: BakiColorDef,
+) {
+  // Ajuste vertical suave para que todos los gorros abracen de verdad la frente (4px sobre la silueta superior)
+  const y = ty + 4;
+  switch (accessory) {
+    case 'crown':
+      return (
+        <G>
+          <Path d={`M 45 ${y + 1} L 48 ${y - 13} L 55 ${y - 6} L 60 ${y - 16} L 65 ${y - 6} L 72 ${y - 13} L 75 ${y + 1} C 66 ${y + 3} 54 ${y + 3} 45 ${y + 1} Z`} fill="#FBBF24" />
+          <Circle cx="60" cy={y - 4} r="2.2" fill="#EF4444" />
+        </G>
+      );
+    case 'headphones':
+      return (
+        <G>
+          <Rect x="10" y={ey - 13} width="10.5" height="24" rx="5.2" fill={palette.fill} stroke={palette.tone} strokeWidth="1.6" />
+          <Rect x="99.5" y={ey - 13} width="10.5" height="24" rx="5.2" fill={palette.fill} stroke={palette.tone} strokeWidth="1.6" />
+        </G>
+      );
+    case 'cat_headphones':
+      return (
+        <G>
+          <Rect x="9.5" y={ey - 13} width="11.5" height="24" rx="5.5" fill="#1E2030" />
+          <Rect x="13" y={ey - 7} width="3.5" height="12" rx="1.8" fill="#FF4FD8" />
+          <Rect x="99" y={ey - 13} width="11.5" height="24" rx="5.5" fill="#1E2030" />
+          <Rect x="103.5" y={ey - 7} width="3.5" height="12" rx="1.8" fill="#00F0FF" />
+        </G>
+      );
+    case 'saiyan_aura':
+      return (
+        <G>
+          {/* Pequeño flequillo dorado frontal que ancla el cabello encima de la frente */}
+          <Path d={`M 45 ${y - 4} L 51 ${y + 4} L 57 ${y - 3} L 62 ${y + 5} L 68 ${y - 3} L 74 ${y + 3} L 77 ${y - 5} Z`} fill="#FACC15" />
+        </G>
+      );
+    // --- ANIME & MANGA ---
+    case 'poke_cap':
+      return (
+        <G>
+          <Path d={`M 33 ${y + 1} C 33 ${y - 15} 45 ${y - 21} 60 ${y - 21} C 75 ${y - 21} 87 ${y - 15} 87 ${y + 1} Z`} fill="#EF4444" />
+          <Path d={`M 45 ${y} C 45 ${y - 11} 51 ${y - 16} 60 ${y - 16} C 69 ${y - 16} 75 ${y - 11} 75 ${y} Z`} fill="#FFFFFF" />
+          <Path d={`M 54 ${y - 6} C 55 ${y - 11} 65 ${y - 11} 66 ${y - 6}`} fill="none" stroke="#16A34A" strokeWidth="2.6" strokeLinecap="round" />
+          <Path d={`M 30 ${y} C 48 ${y - 3} 76 ${y - 3} 96 ${y + 2} C 97 ${y + 5} 88 ${y + 7} 74 ${y + 4} C 56 ${y + 2} 40 ${y + 3} 30 ${y} Z`} fill="#DC2626" />
+        </G>
+      );
+    case 'straw_hat':
+      return (
+        <G>
+          <Ellipse cx="60" cy={y} rx="40" ry="8.5" fill="#FACC15" stroke="#CA8A04" strokeWidth="1.8" />
+          <Path d={`M 39 ${y - 1} C 39 ${y - 16} 48 ${y - 22} 60 ${y - 22} C 72 ${y - 22} 81 ${y - 16} 81 ${y - 1} Z`} fill="#FDE047" stroke="#CA8A04" strokeWidth="1.8" />
+          <Path d={`M 39.5 ${y - 3} C 50 ${y} 70 ${y} 80.5 ${y - 3} L 79.5 ${y - 8} C 69 ${y - 6} 51 ${y - 6} 40.5 ${y - 8} Z`} fill="#DC2626" />
+        </G>
+      );
+    case 'kitsune_mask':
+      return (
+        <G>
+          <Path d={`M 45 ${y - 12} L 42 ${y - 25} L 54 ${y - 16} Z`} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
+          <Path d={`M 45 ${y - 14} L 44 ${y - 21} L 51 ${y - 16} Z`} fill="#DC2626" />
+          <Path d={`M 75 ${y - 12} L 78 ${y - 25} L 66 ${y - 16} Z`} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
+          <Path d={`M 75 ${y - 14} L 76 ${y - 21} L 69 ${y - 16} Z`} fill="#DC2626" />
+          <Path d={`M 43 ${y - 11} C 43 ${y - 18} 77 ${y - 18} 77 ${y - 11} L 60 ${y + 3} Z`} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.5" />
+          <Path d={`M 49 ${y - 10} L 55 ${y - 8} M 71 ${y - 10} L 65 ${y - 8}`} fill="none" stroke="#181920" strokeWidth="2.4" strokeLinecap="round" />
+          <Path d={`M 56 ${y - 14} L 60 ${y - 11} L 64 ${y - 14}`} fill="none" stroke="#DC2626" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <Circle cx="60" cy={y - 2} r="1.8" fill="#DC2626" />
+        </G>
+      );
+    // --- CÓMICS & SUPERHÉROES ---
+    case 'bat_cowl':
+      return (
+        <G>
+          <Path d={`M 33 ${y + 3} L 34 ${y - 24} L 46 ${y - 9} C 54 ${y - 12} 66 ${y - 12} 74 ${y - 9} L 86 ${y - 24} L 87 ${y + 3} C 74 ${y + 6} 46 ${y + 6} 33 ${y + 3} Z`} fill="#111827" />
+          <Path d={`M 37 ${y - 2} L 37 ${y - 16} L 44 ${y - 7}`} fill="none" stroke="#334155" strokeWidth="1.5" strokeLinecap="round" />
+          <Path d={`M 83 ${y - 2} L 83 ${y - 16} L 76 ${y - 7}`} fill="none" stroke="#334155" strokeWidth="1.5" strokeLinecap="round" />
+        </G>
+      );
+    case 'hero_star':
+      return (
+        <G>
+          <Path d={`M 34 ${y + 3} C 34 ${y - 14} 45 ${y - 20} 60 ${y - 20} C 75 ${y - 20} 86 ${y - 14} 86 ${y + 3} C 74 ${y + 6} 46 ${y + 6} 34 ${y + 3} Z`} fill="#1D4ED8" />
+          <Path d={`M 34 ${y - 4} L 23 ${y - 11} L 29 ${y - 2} L 25 ${y + 1} L 34 ${y + 1} Z`} fill="#FFFFFF" />
+          <Path d={`M 86 ${y - 4} L 97 ${y - 11} L 91 ${y - 2} L 95 ${y + 1} L 86 ${y + 1} Z`} fill="#FFFFFF" />
+          <Path d={`M 60 ${y - 15} L 62 ${y - 10} L 67 ${y - 10} L 63 ${y - 7} L 64.5 ${y - 2} L 60 ${y - 5} L 55.5 ${y - 2} L 57 ${y - 7} L 53 ${y - 10} L 58 ${y - 10} Z`} fill="#FFFFFF" />
+        </G>
+      );
+    case 'viking_helm':
+      return (
+        <G>
+          <Path d={`M 36 ${y + 2} C 36 ${y - 13} 47 ${y - 19} 60 ${y - 19} C 73 ${y - 19} 84 ${y - 13} 84 ${y + 2} C 72 ${y + 5} 48 ${y + 5} 36 ${y + 2} Z`} fill="#94A3B8" stroke="#475569" strokeWidth="1.5" />
+          <Rect x="57.5" y={y - 19} width="5" height="22" rx="2" fill="#CBD5E1" />
+          <Path d={`M 36 ${y - 3} L 20 ${y - 19} L 25 ${y - 7} L 18 ${y - 9} L 28 ${y} L 36 ${y + 1} Z`} fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.2" />
+          <Path d={`M 84 ${y - 3} L 100 ${y - 19} L 95 ${y - 7} L 102 ${y - 9} L 92 ${y} L 84 ${y + 1} Z`} fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.2" />
+        </G>
+      );
+    // --- SERIES & CINE ---
+    case 'heisenberg':
+      return (
+        <G>
+          <Ellipse cx="60" cy={y} rx="35" ry="6.5" fill="#111827" />
+          <Path d={`M 40 ${y - 1} L 43 ${y - 16} C 48 ${y - 19} 72 ${y - 19} 77 ${y - 16} L 80 ${y - 1} Z`} fill="#1F2937" />
+          <Rect x="41" y={y - 6} width="38" height="4" fill="#0F172A" />
+        </G>
+      );
+    case 'trooper_helm':
+      return (
+        <G>
+          <Path d={`M 32 ${y + 6} C 31 ${y - 15} 44 ${y - 22} 60 ${y - 22} C 76 ${y - 22} 89 ${y - 15} 88 ${y + 6} C 76 ${y + 9} 44 ${y + 9} 32 ${y + 6} Z`} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1.6" />
+          <Path d={`M 33 ${y - 1} C 48 ${y - 4} 72 ${y - 4} 87 ${y - 1}`} fill="none" stroke="#0F172A" strokeWidth="4.2" strokeLinecap="round" />
+          <Path d={`M 42 ${y + 1} L 54 ${y + 1.5} L 52 ${y + 6} L 44 ${y + 5.5} Z`} fill="#0F172A" />
+          <Path d={`M 78 ${y + 1} L 66 ${y + 1.5} L 68 ${y + 6} L 76 ${y + 5.5} Z`} fill="#0F172A" />
+          <Path d={`M 50 ${y - 13} H 70`} fill="none" stroke="#94A3B8" strokeWidth="2.2" strokeLinecap="round" />
+        </G>
+      );
+    // --- ESTILO, CUTE & GEEK ---
+    case 'cap':
+      return (
+        <G>
+          <Path d={`M 34 ${y + 1} C 34 ${y - 14} 46 ${y - 20} 60 ${y - 20} C 74 ${y - 20} 86 ${y - 14} 86 ${y + 1} Z`} fill="#2563EB" />
+          <Path d={`M 32 ${y} C 46 ${y - 3} 76 ${y - 3} 96 ${y + 2} C 97 ${y + 5} 88 ${y + 7} 74 ${y + 4} C 58 ${y + 2} 42 ${y + 3} 32 ${y} Z`} fill="#1D4ED8" />
+          <Circle cx="60" cy={y - 20.5} r="2.8" fill="#93C5FD" />
+          <Rect x="54" y={y - 12} width="12" height="5" rx="2.5" fill="#FFFFFF" opacity="0.92" />
+        </G>
+      );
+    case 'beanie':
+      return (
+        <G>
+          <Circle cx="60" cy={y - 23} r="5" fill="#E07A5F" />
+          <Path d={`M 34 ${y + 1} C 35 ${y - 15} 45 ${y - 21} 60 ${y - 21} C 75 ${y - 21} 85 ${y - 15} 86 ${y + 1} Z`} fill="#C85A32" />
+          <Rect x="31" y={y - 5} width="58" height="9" rx="4.5" fill="#E07A5F" />
+          <Path d={`M 45 ${y - 5} V ${y + 4} M 60 ${y - 5} V ${y + 4} M 75 ${y - 5} V ${y + 4}`} fill="none" stroke="#9C3E1C" strokeWidth="1.8" opacity="0.55" />
+        </G>
+      );
+    case 'beret':
+      return (
+        <G>
+          <Path d={`M 59 ${y - 18} L 63 ${y - 23}`} fill="none" stroke="#881337" strokeWidth="2.8" strokeLinecap="round" />
+          <Path d={`M 31 ${y - 2} C 29 ${y - 14} 44 ${y - 20} 63 ${y - 19} C 82 ${y - 18} 92 ${y - 9} 87 ${y + 1} C 76 ${y + 4} 44 ${y + 4} 31 ${y - 2} Z`} fill="#BE123C" />
+          <Path d={`M 36 ${y + 1} C 50 ${y - 1} 70 ${y - 1} 84 ${y + 1}`} fill="none" stroke="#881337" strokeWidth="3" strokeLinecap="round" />
+        </G>
+      );
+    case 'bow':
+      return (
+        <G>
+          <Path d={`M 60 ${y - 6} C 52 ${y - 16} 40 ${y - 16} 41 ${y - 5} C 42 ${y + 3} 52 ${y + 2} 60 ${y - 4} Z`} fill="#F472B6" />
+          <Path d={`M 60 ${y - 6} C 68 ${y - 16} 80 ${y - 16} 79 ${y - 5} C 78 ${y + 3} 68 ${y + 2} 60 ${y - 4} Z`} fill="#F472B6" />
+          <Circle cx="60" cy={y - 5} r="4.5" fill="#DB2777" />
+        </G>
+      );
+    case 'flower':
+      return (
+        <G>
+          <Circle cx="52" cy={y - 10} r="6" fill="#FDA4AF" />
+          <Circle cx="68" cy={y - 10} r="6" fill="#FDA4AF" />
+          <Circle cx="55" cy={y - 18} r="6" fill="#FB7185" />
+          <Circle cx="65" cy={y - 18} r="6" fill="#FB7185" />
+          <Circle cx="60" cy={y - 6} r="6" fill="#FDA4AF" />
+          <Circle cx="60" cy={y - 12} r="4.8" fill="#FDE047" />
+        </G>
+      );
+    case 'tiara':
+      return (
+        <G>
+          <Path d={`M 42 ${y + 1} C 48 ${y - 5} 72 ${y - 5} 78 ${y + 1} L 74 ${y - 8} L 66 ${y - 3} L 60 ${y - 15} L 54 ${y - 3} L 46 ${y - 8} Z`} fill="#FBBF24" />
+          <Path d={`M 60 ${y - 11} L 62.6 ${y - 7.5} L 60 ${y - 4} L 57.4 ${y - 7.5} Z`} fill="#38BDF8" />
+          <Circle cx="49" cy={y - 4} r="1.8" fill="#FFFBEB" />
+          <Circle cx="71" cy={y - 4} r="1.8" fill="#FFFBEB" />
+        </G>
+      );
+    case 'chef':
+      return (
+        <G>
+          <Circle cx="46" cy={y - 13} r="9" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
+          <Circle cx="60" cy={y - 17} r="10.5" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
+          <Circle cx="74" cy={y - 13} r="9" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.4" />
+          <Rect x="41" y={y - 9} width="38" height="11" rx="3" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1.4" />
+          <Path d={`M 49 ${y - 7} V ${y + 1} M 60 ${y - 7} V ${y + 1} M 71 ${y - 7} V ${y + 1}`} fill="none" stroke="#CBD5E1" strokeWidth="1.4" />
+        </G>
+      );
+    case 'vueltiao':
+      return (
+        <G>
+          <Ellipse cx="60" cy={y} rx="38" ry="8.5" fill="#EAD7B7" stroke="#181920" strokeWidth="2.2" />
+          <Path d={`M 42 ${y - 1} C 44 ${y - 16} 50 ${y - 20} 60 ${y - 20} C 70 ${y - 20} 76 ${y - 16} 78 ${y - 1} Z`} fill="#EAD7B7" stroke="#181920" strokeWidth="2" />
+          <Path d={`M 43 ${y - 5} H 77`} fill="none" stroke="#181920" strokeWidth="4.2" />
+          <Path d={`M 48 ${y - 5} L 52 ${y - 8} L 56 ${y - 5} L 60 ${y - 8} L 64 ${y - 5} L 68 ${y - 8} L 72 ${y - 5}`} stroke="#EAD7B7" strokeWidth="1.6" fill="none" />
+        </G>
+      );
+    case 'grad':
+      return (
+        <G>
+          <Rect x="44" y={y - 7} width="32" height="9" rx="2.5" fill="#1E293B" />
+          <Path d={`M 60 ${y - 21} L 90 ${y - 11} L 60 ${y - 2} L 30 ${y - 11} Z`} fill="#0F172A" />
+          <Path d={`M 60 ${y - 11} L 83 ${y - 8} L 85 ${y + 4}`} fill="none" stroke="#FACC15" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <Circle cx="85" cy={y + 5} r="2.6" fill="#FACC15" />
+        </G>
+      );
+    case 'wizard':
+      return (
+        <G>
+          <Ellipse cx="60" cy={y} rx="31" ry="6.5" fill="#4C1D95" />
+          <Path d={`M 42 ${y - 1} L 58 ${y - 28} L 78 ${y - 1} Z`} fill="#5B21B6" />
+          <Path d={`M 44 ${y - 4} C 54 ${y - 2} 66 ${y - 2} 76 ${y - 4}`} fill="none" stroke="#FACC15" strokeWidth="3.5" strokeLinecap="round" />
+          <Path d={`M 58 ${y - 17} L 59.6 ${y - 13.5} L 63 ${y - 13} L 60.4 ${y - 10.6} L 61 ${y - 7} L 58 ${y - 8.8} L 55 ${y - 7} L 55.6 ${y - 10.6} L 53 ${y - 13} L 56.4 ${y - 13.5} Z`} fill="#FDE047" />
+        </G>
       );
     default:
       return null;
@@ -516,37 +557,39 @@ function renderFaceAccessory(
     case 'glasses':
       return (
         <G>
-          <Circle cx={ex - 12} cy={ey} r="11" stroke={palette.light ? '#181920' : '#FFFFFF'} strokeWidth="2.2" />
-          <Circle cx={ex + 12} cy={ey} r="11" stroke={palette.light ? '#181920' : '#FFFFFF'} strokeWidth="2.2" />
-          <Path d={`M ${ex - 1} ${ey} H ${ex + 1}`} stroke={palette.light ? '#181920' : '#FFFFFF'} strokeWidth="2.2" strokeLinecap="round" />
+          <Circle cx={ex - 12} cy={ey} r="11" fill="none" stroke={palette.light ? '#181920' : '#FFFFFF'} strokeWidth="2.2" />
+          <Circle cx={ex + 12} cy={ey} r="11" fill="none" stroke={palette.light ? '#181920' : '#FFFFFF'} strokeWidth="2.2" />
+          <Path d={`M ${ex - 1} ${ey} H ${ex + 1}`} fill="none" stroke={palette.light ? '#181920' : '#FFFFFF'} strokeWidth="2.2" strokeLinecap="round" />
         </G>
       );
-    case 'hp_glasses':
+    case 'hp_glasses': {
+      const scarY = Math.max(ty + 2, ey - 22);
       return (
         <G>
-          {/* Gafas redondas mágicas + rayito dorado en la frente */}
           <Circle cx={ex - 12} cy={ey} r="10.5" stroke="#181920" strokeWidth="2.5" fill="#FFFFFF" fillOpacity="0.14" />
           <Circle cx={ex + 12} cy={ey} r="10.5" stroke="#181920" strokeWidth="2.5" fill="#FFFFFF" fillOpacity="0.14" />
-          <Path d={`M ${ex - 1.5} ${ey} H ${ex + 1.5}`} stroke="#181920" strokeWidth="2.4" />
-          <Path d={`M ${ex + 9} ${ey - 22} L ${ex + 5} ${ey - 15} H ${ex + 9} L ${ex + 6} ${ey - 10}`} stroke="#FACC15" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={`M ${ex - 1.5} ${ey} H ${ex + 1.5}`} fill="none" stroke="#181920" strokeWidth="2.4" />
+          <Path d={`M ${ex + 9} ${scarY} L ${ex + 5} ${scarY + 7} H ${ex + 9} L ${ex + 6} ${scarY + 12}`} fill="none" stroke="#FACC15" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
         </G>
       );
-    case 'shinobi_band':
+    }
+    case 'shinobi_band': {
+      const bandY = Math.max(ty + 2, ey - 21);
       return (
         <G>
-          {/* Banda ninja frontal con placa metálica y espiral */}
-          <Rect x={ex - 34} y={ey - 23} width="68" height="10" rx="5" fill="#1E3A8A" />
-          <Rect x={ex - 14} y={ey - 22} width="28" height="8" rx="3" fill="#CBD5E1" stroke="#64748B" strokeWidth="1" />
-          <Path d={`M ${ex - 4} ${ey - 18} C ${ex - 4} ${ey - 20.5} ${ex + 3} ${ey - 20.5} ${ex + 3} ${ey - 18} C ${ex + 3} ${ey - 16} ${ex - 1} ${ey - 16} ${ex - 1} ${ey - 18}`} stroke="#1E293B" strokeWidth="1.6" strokeLinecap="round" />
+          <Rect x={ex - 34} y={bandY} width="68" height="10" rx="5" fill="#1E3A8A" />
+          <Rect x={ex - 14} y={bandY + 1} width="28" height="8" rx="3" fill="#CBD5E1" stroke="#64748B" strokeWidth="1" />
+          <Path d={`M ${ex - 4} ${bandY + 5} C ${ex - 4} ${bandY + 2.5} ${ex + 3} ${bandY + 2.5} ${ex + 3} ${bandY + 5} C ${ex + 3} ${bandY + 7} ${ex - 1} ${bandY + 7} ${ex - 1} ${bandY + 5}`} fill="none" stroke="#1E293B" strokeWidth="1.6" strokeLinecap="round" />
         </G>
       );
+    }
     case 'scouter':
       return (
         <G>
           {/* Scouter Saiyajin translúcido sobre ojo derecho */}
           <Rect x={ex + 22} y={ey - 7} width="8" height="14" rx="3" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.2" />
           <Path d={`M ${ex + 2} ${ey - 9} H ${ex + 24} V ${ey + 8} L ${ex + 6} ${ey + 8} L ${ex + 2} ${ey + 3} Z`} fill="#22C55E" fillOpacity="0.58" stroke="#15803D" strokeWidth="1.8" />
-          <Path d={`M ${ex + 8} ${ey - 2} H ${ex + 18} M ${ex + 13} ${ey - 6} V ${ey + 2}`} stroke="#BBF7D0" strokeWidth="1.4" strokeLinecap="round" />
+          <Path d={`M ${ex + 8} ${ey - 2} H ${ex + 18} M ${ex + 13} ${ey - 6} V ${ey + 2}`} fill="none" stroke="#BBF7D0" strokeWidth="1.4" strokeLinecap="round" />
         </G>
       );
     case 'spidey_lenses':
@@ -563,14 +606,14 @@ function renderFaceAccessory(
           <Path d={`M ${ex - 26} ${ey - 17} H ${ex + 26} L ${ex + 22} ${ey + 16} L ${ex + 9} ${ey + 20} H ${ex - 9} L ${ex - 22} ${ey + 16} Z`} fill="#FACC15" stroke="#B91C1C" strokeWidth="3.2" strokeLinejoin="round" />
           <Rect x={ex - 19} y={ey - 4} width="14" height="5.5" rx="2.5" fill="#7CEBFF" />
           <Rect x={ex + 5} y={ey - 4} width="14" height="5.5" rx="2.5" fill="#7CEBFF" />
-          <Path d={`M ${ex - 9} ${ey + 11} H ${ex + 9}`} stroke="#B91C1C" strokeWidth="2.4" strokeLinecap="round" />
+          <Path d={`M ${ex - 9} ${ey + 11} H ${ex + 9}`} fill="none" stroke="#B91C1C" strokeWidth="2.4" strokeLinecap="round" />
         </G>
       );
     case 'squid_mask':
       return (
         <G>
           <Rect x={ex - 24} y={ey - 16} width="48" height="34" rx="16" fill="#111827" stroke="#334155" strokeWidth="1.6" />
-          <Path d={`M ${ex} ${ey - 9} L ${ex + 11} ${ey + 9} H ${ex - 11} Z`} stroke="#FF4FD8" strokeWidth="3" strokeLinejoin="round" />
+          <Path d={`M ${ex} ${ey - 9} L ${ex + 11} ${ey + 9} H ${ex - 11} Z`} fill="none" stroke="#FF4FD8" strokeWidth="3" strokeLinejoin="round" />
         </G>
       );
     case 'heisenberg':
@@ -579,9 +622,9 @@ function renderFaceAccessory(
         <G>
           <Rect x={ex - 25} y={ey - 8.5} width="22" height="15" rx="5" fill="#111827" stroke="#FFFFFF" strokeWidth="1.5" />
           <Rect x={ex + 3} y={ey - 8.5} width="22" height="15" rx="5" fill="#111827" stroke="#FFFFFF" strokeWidth="1.5" />
-          <Path d={`M ${ex - 3} ${ey - 2} H ${ex + 3}`} stroke="#FFFFFF" strokeWidth="2.2" />
-          <Path d={`M ${ex - 21} ${ey - 4} L ${ex - 15} ${ey + 3}`} stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
-          <Path d={`M ${ex + 7} ${ey - 4} L ${ex + 13} ${ey + 3}`} stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
+          <Path d={`M ${ex - 3} ${ey - 2} H ${ex + 3}`} fill="none" stroke="#FFFFFF" strokeWidth="2.2" />
+          <Path d={`M ${ex - 21} ${ey - 4} L ${ex - 15} ${ey + 3}`} fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
+          <Path d={`M ${ex + 7} ${ey - 4} L ${ex + 13} ${ey + 3}`} fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
         </G>
       );
     case 'pixel_shades':
@@ -601,7 +644,7 @@ function renderFaceAccessory(
     case 'vr':
       return (
         <G>
-          <Path d={`M ${ex - 30} ${ey} H ${ex + 30}`} stroke="#1E293B" strokeWidth="6" strokeLinecap="round" />
+          <Path d={`M ${ex - 30} ${ey} H ${ex + 30}`} fill="none" stroke="#1E293B" strokeWidth="6" strokeLinecap="round" />
           <Rect x={ex - 27} y={ey - 11} width="54" height="22" rx="9" fill="#0F172A" stroke="#38BDF8" strokeWidth="2" />
           <Rect x={ex - 20} y={ey - 4} width="40" height="8" rx="4" fill="#00F0FF" opacity="0.9" />
           <Rect x={ex - 16} y={ey - 2} width="14" height="3" rx="1.5" fill="#FFFFFF" opacity="0.8" />
@@ -627,6 +670,7 @@ function renderDetailPiece(d: BakiAccentPiece, palette: BakiColorDef, key: strin
       <Path
         key={key}
         d={d.d}
+        fill="none"
         stroke={col}
         strokeWidth={2.6}
         strokeLinecap="round"
@@ -975,15 +1019,15 @@ export function BakiMiniShape({
       <G transform={`rotate(${shape.tilt} 60 60)`}>
         {shape.hasSteam && acc === 'none' ? (
           <G opacity={0.75}>
-            <Path d="M 42 24 C 39 19 45 15 42 10" stroke={palette.fill} strokeWidth="4" strokeLinecap="round" />
-            <Path d="M 55 21 C 52 16 58 12 55 7" stroke={palette.fill} strokeWidth="4.4" strokeLinecap="round" />
-            <Path d="M 68 24 C 65 19 71 15 68 10" stroke={palette.fill} strokeWidth="4" strokeLinecap="round" />
+            <Path d="M 42 24 C 39 19 45 15 42 10" fill="none" stroke={palette.fill} strokeWidth="4" strokeLinecap="round" />
+            <Path d="M 55 21 C 52 16 58 12 55 7" fill="none" stroke={palette.fill} strokeWidth="4.4" strokeLinecap="round" />
+            <Path d="M 68 24 C 65 19 71 15 68 10" fill="none" stroke={palette.fill} strokeWidth="4" strokeLinecap="round" />
           </G>
         ) : null}
-        <G transform={`translate(${ex - 60} 0)`}>{renderTopAccessory(acc, ex, ey, ty, palette)}</G>
+        <G transform={`translate(${ex - 60} 0)`}>{renderBackAccessory(acc, ex, ey, ty, palette)}</G>
         {shape.extraPath ? (
           shape.extraStroke ? (
-            <Path d={shape.extraPath} stroke={palette.fill} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+            <Path d={shape.extraPath} fill="none" stroke={palette.fill} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
           ) : (
             <Path d={shape.extraPath} fill={palette.tone} />
           )
@@ -1007,18 +1051,18 @@ export function BakiMiniShape({
           </G>
         ) : mappedEyes === 'happy' ? (
           <>
-            <Path d={`M ${ex - 17} ${ey + 2} C ${ex - 14} ${ey - 4.5} ${ex - 8} ${ey - 4.5} ${ex - 5} ${ey + 2}`} stroke={resolvedEye} strokeWidth="3.8" strokeLinecap="round" />
-            <Path d={`M ${ex + 5} ${ey + 2} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 2}`} stroke={resolvedEye} strokeWidth="3.8" strokeLinecap="round" />
+            <Path d={`M ${ex - 17} ${ey + 2} C ${ex - 14} ${ey - 4.5} ${ex - 8} ${ey - 4.5} ${ex - 5} ${ey + 2}`} fill="none" stroke={resolvedEye} strokeWidth="3.8" strokeLinecap="round" />
+            <Path d={`M ${ex + 5} ${ey + 2} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 2}`} fill="none" stroke={resolvedEye} strokeWidth="3.8" strokeLinecap="round" />
           </>
         ) : mappedEyes === 'wink' ? (
           <>
             <Rect x={ex - 10.5 - ew / 2} y={ey - eh / 2} width={ew} height={eh} rx={er} fill={resolvedEye} />
-            <Path d={`M ${ex + 5} ${ey + 1} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 1}`} stroke={resolvedEye} strokeWidth="3.8" strokeLinecap="round" />
+            <Path d={`M ${ex + 5} ${ey + 1} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 1}`} fill="none" stroke={resolvedEye} strokeWidth="3.8" strokeLinecap="round" />
           </>
         ) : mappedEyes === 'zen' ? (
           <>
-            <Path d={`M ${ex - 17} ${ey} C ${ex - 14} ${ey + 3.5} ${ex - 8} ${ey + 3.5} ${ex - 5} ${ey}`} stroke={resolvedEye} strokeWidth="3.5" strokeLinecap="round" />
-            <Path d={`M ${ex + 5} ${ey} C ${ex + 8} ${ey + 3.5} ${ex + 14} ${ey + 3.5} ${ex + 17} ${ey}`} stroke={resolvedEye} strokeWidth="3.5" strokeLinecap="round" />
+            <Path d={`M ${ex - 17} ${ey} C ${ex - 14} ${ey + 3.5} ${ex - 8} ${ey + 3.5} ${ex - 5} ${ey}`} fill="none" stroke={resolvedEye} strokeWidth="3.5" strokeLinecap="round" />
+            <Path d={`M ${ex + 5} ${ey} C ${ex + 8} ${ey + 3.5} ${ex + 14} ${ey + 3.5} ${ex + 17} ${ey}`} fill="none" stroke={resolvedEye} strokeWidth="3.5" strokeLinecap="round" />
           </>
         ) : mappedEyes === 'round' ? (
           <>
@@ -1031,6 +1075,7 @@ export function BakiMiniShape({
             <Rect x={ex + 10.5 - ew / 2} y={ey - eh / 2} width={ew} height={eh} rx={er} fill={resolvedEye} />
           </>
         )}
+        <G transform={`translate(${ex - 60} 0)`}>{renderFrontHeadAccessory(acc, ex, ey, ty, palette)}</G>
         {renderFaceAccessory(acc, ex, ey, ty, palette)}
       </G>
     </Svg>
@@ -1413,33 +1458,13 @@ export function BakiBuddy({
 
           <G transform={`rotate(${bodyTilt} 60 60)`}>
 
-            {/* Gorra street hacia atrás 100% monocromática en etapa Joven (`teen`) */}
-            {wearsCap ? (
-              <G>
-                <Path
-                  d={`M ${ex - 48} ${ty - 2} C ${ex - 49} ${ty - 6} ${ex - 43} ${ty - 8} ${ex - 28} ${ty - 7} L ${ex - 28} ${ty + 1} C ${ex - 41} ${ty + 2} ${ex - 47} ${ty + 2} ${ex - 48} ${ty - 2} Z`}
-                  fill={palette.tone}
-                />
-                <Path
-                  d={`M ${ex - 32} ${ty + 2} C ${ex - 32} ${ty - 15} ${ex - 19} ${ty - 21} ${ex} ${ty - 21} C ${ex + 19} ${ty - 21} ${ex + 32} ${ty - 15} ${ex + 32} ${ty + 2} C ${ex + 20} ${ty + 5} ${ex - 20} ${ty + 5} ${ex - 32} ${ty + 2} Z`}
-                  fill={palette.tone}
-                />
-                <Path
-                  d={`M ${ex - 28} ${ty} C ${ex - 28} ${ty - 6} ${ex - 22} ${ty - 8} ${ex - 18} ${ty} Z`}
-                  fill={palette.fill}
-                />
-                <Circle cx={ex} cy={ty - 21.5} r="3.4" fill={palette.eye} />
-                <Rect x={ex - 7} y={ty - 12} width="14" height="4.5" rx="2.25" fill={palette.eye} opacity="0.9" />
-              </G>
-            ) : null}
-
-            {/* Accesorios superiores limpios y flat (centrados ópticamente sobre ex para todas las 10 formas) */}
-            <G transform={`translate(${ex - 60} 0)`}>{renderTopAccessory(accessory, ex, ey, ty, palette)}</G>
+            {/* Accesorios traseros (orejas laterales, aura, diadema de audífonos, antena, velita, halo) */}
+            <G transform={`translate(${ex - 60} 0)`}>{renderBackAccessory(accessory, ex, ey, ty, palette)}</G>
 
             {/* Trazo externo opcional (ej. asa de taza de Tinto ya transformado) */}
             {bodyExtra ? (
               bodyExtraStroke ? (
-                <Path d={bodyExtra} stroke={palette.fill} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+                <Path d={bodyExtra} fill="none" stroke={palette.fill} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
               ) : (
                 <Path d={bodyExtra} fill={palette.tone} />
               )
@@ -1479,24 +1504,24 @@ export function BakiBuddy({
                 </G>
               ) : blinking || isZen ? (
                 <>
-                  <Path d={`M ${ex - 17} ${ey} C ${ex - 14} ${ey + 3.5} ${ex - 8} ${ey + 3.5} ${ex - 5} ${ey}`} stroke={resolvedEyeColor} strokeWidth="3.5" strokeLinecap="round" />
-                  <Path d={`M ${ex + 5} ${ey} C ${ex + 8} ${ey + 3.5} ${ex + 14} ${ey + 3.5} ${ex + 17} ${ey}`} stroke={resolvedEyeColor} strokeWidth="3.5" strokeLinecap="round" />
+                  <Path d={`M ${ex - 17} ${ey} C ${ex - 14} ${ey + 3.5} ${ex - 8} ${ey + 3.5} ${ex - 5} ${ey}`} fill="none" stroke={resolvedEyeColor} strokeWidth="3.5" strokeLinecap="round" />
+                  <Path d={`M ${ex + 5} ${ey} C ${ex + 8} ${ey + 3.5} ${ex + 14} ${ey + 3.5} ${ex + 17} ${ey}`} fill="none" stroke={resolvedEyeColor} strokeWidth="3.5" strokeLinecap="round" />
                 </>
               ) : isSad ? (
                 <>
-                  <Path d={`M ${ex - 16} ${ey + 1} C ${ex - 12} ${ey - 2} ${ex - 8} ${ey - 2} ${ex - 5} ${ey + 3}`} stroke={resolvedEyeColor} strokeWidth="3.4" strokeLinecap="round" />
-                  <Path d={`M ${ex + 5} ${ey + 3} C ${ex + 8} ${ey - 2} ${ex + 12} ${ey - 2} ${ex + 16} ${ey + 1}`} stroke={resolvedEyeColor} strokeWidth="3.4" strokeLinecap="round" />
+                  <Path d={`M ${ex - 16} ${ey + 1} C ${ex - 12} ${ey - 2} ${ex - 8} ${ey - 2} ${ex - 5} ${ey + 3}`} fill="none" stroke={resolvedEyeColor} strokeWidth="3.4" strokeLinecap="round" />
+                  <Path d={`M ${ex + 5} ${ey + 3} C ${ex + 8} ${ey - 2} ${ex + 12} ${ey - 2} ${ex + 16} ${ey + 1}`} fill="none" stroke={resolvedEyeColor} strokeWidth="3.4" strokeLinecap="round" />
                   <Circle cx={ex - 11} cy={ey + 6.5} r="2.2" fill="#7CEBFF" opacity="0.9" />
                 </>
               ) : isHappy ? (
                 <>
-                  <Path d={`M ${ex - 17} ${ey + 2} C ${ex - 14} ${ey - 4.5} ${ex - 8} ${ey - 4.5} ${ex - 5} ${ey + 2}`} stroke={resolvedEyeColor} strokeWidth="3.8" strokeLinecap="round" />
-                  <Path d={`M ${ex + 5} ${ey + 2} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 2}`} stroke={resolvedEyeColor} strokeWidth="3.8" strokeLinecap="round" />
+                  <Path d={`M ${ex - 17} ${ey + 2} C ${ex - 14} ${ey - 4.5} ${ex - 8} ${ey - 4.5} ${ex - 5} ${ey + 2}`} fill="none" stroke={resolvedEyeColor} strokeWidth="3.8" strokeLinecap="round" />
+                  <Path d={`M ${ex + 5} ${ey + 2} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 2}`} fill="none" stroke={resolvedEyeColor} strokeWidth="3.8" strokeLinecap="round" />
                 </>
               ) : isWink ? (
                 <>
                   <Rect x={ex - 10.5 - ew / 2} y={ey - eh / 2} width={ew} height={eh} rx={er} fill={resolvedEyeColor} />
-                  <Path d={`M ${ex + 5} ${ey + 1} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 1}`} stroke={resolvedEyeColor} strokeWidth="3.8" strokeLinecap="round" />
+                  <Path d={`M ${ex + 5} ${ey + 1} C ${ex + 8} ${ey - 4.5} ${ex + 14} ${ey - 4.5} ${ex + 17} ${ey + 1}`} fill="none" stroke={resolvedEyeColor} strokeWidth="3.8" strokeLinecap="round" />
                 </>
               ) : isRoundEyes ? (
                 <>
@@ -1535,6 +1560,29 @@ export function BakiBuddy({
                 />
               </G>
             ) : null}
+
+            {/* Gorra street hacia atrás de etapa Joven (`teen`) — SIEMPRE en capa frontal sobre la frente */}
+            {wearsCap ? (
+              <G>
+                <Path
+                  d={`M ${ex - 48} ${ty + 2} C ${ex - 49} ${ty - 2} ${ex - 43} ${ty - 4} ${ex - 28} ${ty - 3} L ${ex - 28} ${ty + 5} C ${ex - 41} ${ty + 6} ${ex - 47} ${ty + 6} ${ex - 48} ${ty + 2} Z`}
+                  fill={palette.tone}
+                />
+                <Path
+                  d={`M ${ex - 32} ${ty + 6} C ${ex - 32} ${ty - 11} ${ex - 19} ${ty - 17} ${ex} ${ty - 17} C ${ex + 19} ${ty - 17} ${ex + 32} ${ty - 11} ${ex + 32} ${ty + 6} C ${ex + 20} ${ty + 9} ${ex - 20} ${ty + 9} ${ex - 32} ${ty + 6} Z`}
+                  fill={palette.tone}
+                />
+                <Path
+                  d={`M ${ex - 28} ${ty + 4} C ${ex - 28} ${ty - 2} ${ex - 22} ${ty - 4} ${ex - 18} ${ty + 4} Z`}
+                  fill={palette.fill}
+                />
+                <Circle cx={ex} cy={ty - 17.5} r="3.4" fill={palette.eye} />
+                <Rect x={ex - 7} y={ty - 8} width="14" height="4.5" rx="2.25" fill={palette.eye} opacity="0.9" />
+              </G>
+            ) : null}
+
+            {/* Sombreros, gorras, cascos, coronas y moños EN CAPA FRONTAL (siempre bien puestos sobre la frente!) */}
+            <G transform={`translate(${ex - 60} 0)`}>{renderFrontHeadAccessory(accessory, ex, ey, ty, palette)}</G>
 
             {/* Accesorios faciales y máscaras (anime, cómics, series, geek, gafas) */}
             {renderFaceAccessory(accessory, ex, ey, ty, palette)}

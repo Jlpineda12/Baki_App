@@ -667,22 +667,31 @@ export const BAKI_SHAPES: readonly BakiShapeDef[] = [
     defaultName: 'Plati',
     defaultColor: '#F2A318',
     defaultAccessory: 'none',
-    // Plátano colombiano 100% monocromático: silueta curva de media luna inconfundible con cabito arriba a la derecha, arista longitudinal de cáscara y puntica abajo
-    path: 'M 83 22 C 87 17 94 18 96 23 C 97 27 94 31 94 36 C 98 54 92 76 76 89 C 59 101 34 102 20 90 C 14 85 14 78 20 75 C 32 70 48 63 59 51 C 68 41 75 30 83 22 Z',
+    // Plátano peladito vertical 100% monocromático: cuerpo gordito de plátano arriba + 3 cáscaras curvas cayendo en arco hacia abajo (inconfundible y perfecto para ojos y accesorios!)
+    path: 'M 60 22 C 74 22 83 33 85 52 C 86 73 79 97 60 97 C 41 97 34 73 35 52 C 37 33 46 22 60 22 Z',
     glazePath:
-      // Arista / sombra curva longitudinal de la cáscara de plátano (señal visual instantánea en 0.1s!)
-      'M 21 89 C 41 94 67 88 83 71 C 91 61 95 49 95 38 L 103 44 C 102 68 89 92 67 101 C 46 108 26 102 16 92 Z',
+      // Base de la cáscara donde se abre el plátano
+      'M 33 67 C 45 73 75 73 87 67 L 85 100 H 35 Z',
     details: [
-      // Cabito superior cuadrado típico del plátano + puntica inferior oscura (ambos en tono monocromático)
-      { d: 'M 83 21 C 87 17 94 18 96 23 C 97 26 95 29 93 31 L 82 26 Z', color: 'tone', clipped: true },
-      { d: 'M 15 80 C 17 77 20 75 24 74 L 28 89 C 24 91 19 90 16 86 Z', color: 'tone', clipped: true },
-      // Pliegue fino paralelo de la cáscara del plátano + sutil brillo curvo
-      { d: 'M 32 82 C 51 82 70 72 82 54', color: 'tone', clipped: true, opacity: 0.55 },
-      { d: 'M 40 68 C 54 61 65 51 74 37', color: 'eye', clipped: true, opacity: 0.24 },
+      // Cabito clásico del plátano arriba (compacto para que gorros y sombreros lo cubran natural)
+      { d: 'M 55.5 23 C 56.5 17.5 63.5 17.5 64.5 23 Z', color: 'tone', clipped: false },
+      // Brillo longitudinal suave y arista del plátano pelado
+      { d: 'M 47 31 C 43 43 43 56 45 66', color: 'eye', clipped: true, opacity: 0.25 },
+      { d: 'M 73 31 C 77 43 77 56 75 66', color: 'tone', clipped: true, opacity: 0.4 },
+      // Cáscara izquierda cayendo en arco elegante hacia abajo (forma clásica de banana/plátano pelado)
+      { d: 'M 37 64 C 24 63 17 72 17 85 C 17 91 21 94 25 91 C 28 88 28 80 35 76 C 39 84 46 93 58 97 C 43 96 35 84 37 64 Z', color: 'tone', clipped: false },
+      // Cáscara derecha cayendo en arco simétrico hacia abajo
+      { d: 'M 83 64 C 96 63 103 72 103 85 C 103 91 99 94 95 91 C 92 88 92 80 85 76 C 81 84 74 93 62 97 C 77 96 85 84 83 64 Z', color: 'tone', clipped: false },
+      // Pétalo frontal central de cáscara doblado suavemente hacia abajo
+      { d: 'M 38 69 C 48 76 72 76 82 69 C 81 86 73 99 60 99 C 47 99 39 86 38 69 Z', color: 'tone', clipped: false },
+      // Ribete claro monocromático en el doblez de las 3 cáscaras para dar volumen limpio
+      { d: 'M 43 74 C 52 79 68 79 77 74', color: 'eye', clipped: false, opacity: 0.34 },
+      { d: 'M 22 86 C 21 76 26 70 34 68', color: 'eye', clipped: false, opacity: 0.28 },
+      { d: 'M 98 86 C 99 76 94 70 86 68', color: 'eye', clipped: false, opacity: 0.28 },
     ],
-    eyeX: 65,
-    eyeY: 69,
-    eyeScale: 0.86,
+    eyeX: 60,
+    eyeY: 51,
+    eyeScale: 0.95,
     tilt: -3,
     topY: 22,
     unlockCost: 680,
