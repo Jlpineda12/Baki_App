@@ -517,27 +517,34 @@ export const BAKI_SHAPES: readonly BakiShapeDef[] = [
     tilt: 3,
     topY: 22,
   },
-  // --- 7 PERSONAJES COLOMBIANOS COLECCIONABLES (por racha o monedas) ---
+  // --- 7 PERSONAJES COLOMBIANOS COLECCIONABLES (100% monocromáticos, por racha o monedas) ---
   {
     id: 'pandeyuca',
     label: 'Pan de Yuca',
     defaultName: 'Yuqui',
     defaultColor: '#F2A318',
     defaultAccessory: 'none',
-    // Herradura / media luna clásica de panadería colombiana: corona gordita arriba y puntas redondeadas abajo
-    path: 'M 18 82 C 13 62 22 30 60 28 C 98 30 107 62 102 82 C 99 95 85 99 78 89 C 74 82 71 76 60 76 C 49 76 46 82 42 89 C 35 99 21 95 18 82 Z',
-    glazePath: 'M 18 32 C 34 25 86 25 102 32 C 94 44 82 47 60 46 C 38 47 26 44 18 32 Z',
+    // Pan de yuca colombiano auténtico: herradura abombada y esponjosa arriba, punticas curvas hacia adentro abajo y grietas de queso horneado
+    path: 'M 20 84 C 13 69 17 42 34 31 C 43 25 51 24 60 24 C 69 24 77 25 86 31 C 103 42 107 69 100 84 C 96 93 85 95 79 87 C 75 81 71 75 60 75 C 49 75 45 81 41 87 C 35 95 24 93 20 84 Z',
+    glazePath:
+      // Sombra inferior horneada a lo largo del arco interno y base de las puntas (100% tono monocromático)
+      'M 18 74 C 28 84 40 72 60 72 C 80 72 92 84 102 74 L 104 97 H 16 Z',
     details: [
-      // Tostaditas suaves de queso horneado en el lomo de la herradura
-      { d: 'M 33 44 A 4.2 2.8 -18 1 0 41 41 A 4.2 2.8 -18 1 0 33 44 Z', color: 'tone', clipped: true, opacity: 0.72 },
-      { d: 'M 78 41 A 4.4 2.8 18 1 0 86 44 A 4.4 2.8 18 1 0 78 41 Z', color: 'tone', clipped: true, opacity: 0.72 },
-      { d: 'M 55 34 A 4.5 2.4 0 1 0 64 34 A 4.5 2.4 0 1 0 55 34 Z', color: 'tone', clipped: true, opacity: 0.58 },
+      // Grietas crujientes características del almidón de yuca y queso horneado en la corona superior
+      { d: 'M 34 37 C 39 33 45 34 48 38', color: 'tone', clipped: true, opacity: 0.85 },
+      { d: 'M 54 30 C 58 28 63 29 66 33', color: 'tone', clipped: true, opacity: 0.8 },
+      { d: 'M 73 36 C 78 34 83 36 86 41', color: 'tone', clipped: true, opacity: 0.85 },
+      // Puntos suaves de queso dorado tostado en el horneado
+      { d: 'M 27 56 A 3.4 2.3 -25 1 0 33 53 A 3.4 2.3 -25 1 0 27 56 Z', color: 'tone', clipped: true, opacity: 0.65 },
+      { d: 'M 86 53 A 3.4 2.3 25 1 0 92 56 A 3.4 2.3 25 1 0 86 53 Z', color: 'tone', clipped: true, opacity: 0.65 },
+      // Brillo sutil monocromático en el lomo esponjoso
+      { d: 'M 31 44 C 36 39 42 37 47 37', color: 'eye', clipped: true, opacity: 0.22 },
     ],
     eyeX: 60,
     eyeY: 56,
-    eyeScale: 0.96,
+    eyeScale: 0.95,
     tilt: -2,
-    topY: 28,
+    topY: 25,
     unlockCost: 300,
     unlockStreak: 3,
   },
@@ -545,25 +552,30 @@ export const BAKI_SHAPES: readonly BakiShapeDef[] = [
     id: 'corazon',
     label: 'Corazón',
     defaultName: 'Palmi',
-    defaultColor: '#D97736',
+    defaultColor: '#C85A32',
     defaultAccessory: 'none',
-    // Palmerita / Corazón de hojaldre colombiano: dos espirales horneados encontrados en punta con azúcar caramelizada
-    path: 'M 60 98 C 36 86 14 68 14 47 C 14 31 27 22 41 22 C 51 22 57 27 60 34 C 63 27 69 22 79 22 C 93 22 106 31 106 47 C 106 68 84 86 60 98 Z',
-    glazePath: 'M 56 32 C 58 46 58 76 60 98 C 62 76 62 46 64 32 Z',
+    // Corazón de hojaldre / palmerita colombiana auténtica: doble espiral enrollado con escote central marcado, borde hojaldrado y punta caramelizada
+    path: 'M 60 98 C 37 88 13 70 12 47 C 11 30 24 20 39 21 C 49 22 56 29 60 40 C 64 29 71 22 81 21 C 96 20 109 30 108 47 C 107 70 83 88 60 98 Z',
+    glazePath:
+      // Pliegue central profundo donde se unen los dos rollos de hojaldre + borde exterior caramelizado inferior
+      'M 57.5 38 C 58.6 56 58.8 78 60 98 C 61.2 78 61.4 56 62.5 38 Z M 13 71 C 29 85 46 92 60 98 C 74 92 91 85 107 71 L 106 102 H 14 Z',
     details: [
-      // Espirales icónicos del hojaldre enrollado en ambos lóbulos (lejos de los ojos!)
-      { d: 'M 28 40 C 28 31 40 29 45 36 C 48 40 45 45 40 44', color: 'tone', clipped: true, opacity: 0.78 },
-      { d: 'M 92 40 C 92 31 80 29 75 36 C 72 40 75 45 80 44', color: 'tone', clipped: true, opacity: 0.78 },
-      // Cristales planos de azúcar caramelizada
-      { d: 'M 33 73 A 2.4 2.4 0 1 0 37.8 73 A 2.4 2.4 0 1 0 33 73 Z', color: '#FFF7DF', clipped: true, opacity: 0.85 },
-      { d: 'M 81 74 A 2.2 2.2 0 1 0 85.4 74 A 2.2 2.2 0 1 0 81 74 Z', color: '#FFF7DF', clipped: true, opacity: 0.85 },
-      { d: 'M 58 83 A 2 2 0 1 0 62 83 A 2 2 0 1 0 58 83 Z', color: '#FFF7DF', clipped: true, opacity: 0.8 },
+      // Espirales audaces de hojaldre enrollado (palmerita clásica de panadería colombiana, bien arriba de los ojos!)
+      { d: 'M 21 47 C 19 32 32 25 44 29 C 51 32 52 41 46 45 C 40 48 33 44 35 38 C 36 35 41 35 42 38', color: 'tone', clipped: true, opacity: 0.95 },
+      { d: 'M 99 47 C 101 32 88 25 76 29 C 69 32 68 41 74 45 C 80 48 87 44 85 38 C 84 35 79 35 78 38', color: 'tone', clipped: true, opacity: 0.95 },
+      // Segundo pliegue externo de hojaldre laminado siguiendo el costado del corazón
+      { d: 'M 17 57 C 22 69 33 78 46 86', color: 'tone', clipped: true, opacity: 0.72 },
+      { d: 'M 103 57 C 98 69 87 78 74 86', color: 'tone', clipped: true, opacity: 0.72 },
+      // Destellos monocromáticos de azúcar granulada sobre el hojaldre
+      { d: 'M 32 76 A 2.3 2.3 0 1 0 36.6 76 A 2.3 2.3 0 1 0 32 76 Z', color: 'eye', clipped: true, opacity: 0.5 },
+      { d: 'M 83 76 A 2.3 2.3 0 1 0 87.6 76 A 2.3 2.3 0 1 0 83 76 Z', color: 'eye', clipped: true, opacity: 0.5 },
+      { d: 'M 58 88 A 2 2 0 1 0 62 88 A 2 2 0 1 0 58 88 Z', color: 'eye', clipped: true, opacity: 0.42 },
     ],
     eyeX: 60,
-    eyeY: 60,
-    eyeScale: 0.96,
+    eyeY: 64,
+    eyeScale: 0.93,
     tilt: 2,
-    topY: 24,
+    topY: 22,
     unlockCost: 380,
     unlockStreak: 5,
   },
@@ -573,21 +585,22 @@ export const BAKI_SHAPES: readonly BakiShapeDef[] = [
     defaultName: 'Libi',
     defaultColor: '#E11D48',
     defaultAccessory: 'none',
-    // Clásico liberal rojo de panadería colombiana: sándwich de 2 bizcochos escarlata azucarados unidos por arequipe cremoso
-    path: 'M 20 55 C 20 33 36 24 60 24 C 84 24 100 33 100 55 C 102 60 102 68 100 73 C 100 90 84 98 60 98 C 36 98 20 90 20 73 C 18 68 18 60 20 55 Z',
-    glazePath: 'M 17 71 C 32 76 88 76 103 71 V 100 H 17 Z',
+    // Clásico liberal colombiano 100% monocromático: 2 bizcochos abombados unidos tipo sándwich con relleno grueso ondulado en el medio y azúcar escarchada
+    path: 'M 21 54 C 21 33 36 24 60 24 C 84 24 99 33 99 54 C 102 58 102 65 98 68 C 101 72 100 78 98 81 C 95 93 81 98 60 98 C 39 98 25 93 22 81 C 20 78 19 72 22 68 C 18 65 18 58 21 54 Z',
+    glazePath: 'M 17 72 C 32 77 88 77 103 72 V 100 H 17 Z',
     details: [
-      // Capa generosa e inconfundible de arequipe caramelo asomando entre los dos bizcochos rojos
-      { d: 'M 17 64 C 31 69 47 67 60 69 C 73 71 89 69 103 64 V 73 C 89 78 73 77 60 76 C 47 75 31 78 17 73 Z', color: '#D9822B', clipped: true },
-      { d: 'M 22 66 C 40 70 80 70 98 66 V 69 C 80 73 40 73 22 69 Z', color: '#F6C270', clipped: true, opacity: 0.72 },
-      // Granitos brillantes de azúcar escarchada en el domo superior
-      { d: 'M 36 35 A 2.1 2.1 0 1 0 40.2 35 A 2.1 2.1 0 1 0 36 35 Z', color: '#FFE4EC', clipped: true, opacity: 0.9 },
-      { d: 'M 79 34 A 2.3 2.3 0 1 0 83.6 34 A 2.3 2.3 0 1 0 79 34 Z', color: '#FFE4EC', clipped: true, opacity: 0.9 },
-      { d: 'M 58 29 A 1.9 1.9 0 1 0 61.8 29 A 1.9 1.9 0 1 0 58 29 Z', color: '#FFE4EC', clipped: true, opacity: 0.85 },
+      // Capa generosa de relleno (arequipe/crema) 100% monocromática asomando entre los dos bizcochos
+      { d: 'M 18 64 C 31 69 47 67 60 69 C 73 71 89 69 102 64 V 73 C 89 78 73 76 60 75 C 47 74 31 78 18 73 Z', color: 'eye', clipped: true, opacity: 0.86 },
+      { d: 'M 20 64 C 34 69 86 69 100 64', color: 'tone', clipped: true, opacity: 0.72 },
+      { d: 'M 20 73 C 34 78 86 78 100 73', color: 'tone', clipped: true, opacity: 0.72 },
+      // Azúcar escarchada en el domo superior (monocromática)
+      { d: 'M 36 34 A 2.1 2.1 0 1 0 40.2 34 A 2.1 2.1 0 1 0 36 34 Z', color: 'eye', clipped: true, opacity: 0.48 },
+      { d: 'M 79 34 A 2.2 2.2 0 1 0 83.4 34 A 2.2 2.2 0 1 0 79 34 Z', color: 'eye', clipped: true, opacity: 0.48 },
+      { d: 'M 58 29 A 1.9 1.9 0 1 0 61.8 29 A 1.9 1.9 0 1 0 58 29 Z', color: 'eye', clipped: true, opacity: 0.42 },
     ],
     eyeX: 60,
-    eyeY: 49,
-    eyeScale: 0.95,
+    eyeY: 48,
+    eyeScale: 0.94,
     tilt: -2,
     topY: 24,
     unlockCost: 450,
@@ -599,20 +612,21 @@ export const BAKI_SHAPES: readonly BakiShapeDef[] = [
     defaultName: 'Agui',
     defaultColor: '#22A366',
     defaultAccessory: 'none',
-    // Aguacate Hass gordito en silueta de pera con pulpa verde cremosita y pepita café abajo (sonriente y limpio!)
+    // Aguacate Hass 100% monocromático: silueta de pera gordita, cáscara exterior tonal, pulpa suave y pepita redonda con brillo
     path: 'M 60 22 C 75 22 83 34 89 49 C 96 66 96 99 60 99 C 24 99 24 66 31 49 C 37 34 45 22 60 22 Z',
+    glazePath: 'M 20 82 C 36 93 84 93 100 82 V 102 H 20 Z',
     details: [
-      // Pulpa interior clara con borde verde exterior (cascara)
-      { d: 'M 60 29 C 72 29 78 39 83 52 C 89 66 89 92 60 92 C 31 92 31 66 37 52 C 42 39 48 29 60 29 Z', color: '#BCE89A', clipped: true, opacity: 0.42 },
-      // Pepita café gordita abajo en la pancita (debajo de los ojos)
-      { d: 'M 60 72 C 70 72 75 78 75 84 C 75 91 69 95 60 95 C 51 95 45 91 45 84 C 45 78 50 72 60 72 Z', color: '#7C4A27', clipped: true },
-      { d: 'M 54 78 A 3 2 -20 1 0 59 76 A 3 2 -20 1 0 54 78 Z', color: '#B07246', clipped: true, opacity: 0.7 },
-      // Cabito tierno arriba
-      { d: 'M 57 22 L 58 17 C 59 15.5 61 15.5 62 17 L 63 22 Z', color: '#5A361E', clipped: false },
+      // Borde sutil de pulpa interior (monocromático con opacidad limpia)
+      { d: 'M 60 28 C 72 28 78 38 83 51 C 89 65 89 92 60 92 C 31 92 31 65 37 51 C 42 38 48 28 60 28 Z', color: 'eye', clipped: true, opacity: 0.16 },
+      // Pepita redonda icónica en la pancita (100% tono monocromático + brillo suave)
+      { d: 'M 60 70 C 70 70 76 76 76 83 C 76 90 70 95 60 95 C 50 95 44 90 44 83 C 44 76 50 70 60 70 Z', color: 'tone', clipped: true },
+      { d: 'M 52 78 C 54 75 58 74 61 75', color: 'eye', clipped: true, opacity: 0.36 },
+      // Cabito tierno en la punta superior
+      { d: 'M 57 22 L 58 17 C 59 15.5 61 15.5 62 17 L 63 22 Z', color: 'tone', clipped: false },
     ],
     eyeX: 60,
-    eyeY: 54,
-    eyeScale: 0.96,
+    eyeY: 51,
+    eyeScale: 0.95,
     tilt: 2,
     topY: 22,
     unlockCost: 520,
@@ -624,23 +638,24 @@ export const BAKI_SHAPES: readonly BakiShapeDef[] = [
     defaultName: 'Mazo',
     defaultColor: '#F2A318',
     defaultAccessory: 'none',
-    // Mazorca colombiana gordita y dorada abrazada por dos hojas verdes frescas en la base + granitos planos
+    // Mazorca colombiana 100% monocromática: mazorca gordita con hileras de granitos planos y dos hojas curvas abrazando la base
     path: 'M 60 22 C 77 22 86 35 87 56 C 88 78 79 98 60 98 C 41 98 32 78 33 56 C 34 35 43 22 60 22 Z',
     details: [
-      // Granitos planos ordenados en la corona superior
-      { d: 'M 46 31 A 3.6 3.6 0 1 0 53.2 31 A 3.6 3.6 0 1 0 46 31 Z', color: 'tone', clipped: true, opacity: 0.45 },
-      { d: 'M 56.4 29 A 3.6 3.6 0 1 0 63.6 29 A 3.6 3.6 0 1 0 56.4 29 Z', color: 'tone', clipped: true, opacity: 0.45 },
-      { d: 'M 66.8 31 A 3.6 3.6 0 1 0 74 31 A 3.6 3.6 0 1 0 66.8 31 Z', color: 'tone', clipped: true, opacity: 0.45 },
-      { d: 'M 42 41 A 3.4 3.4 0 1 0 48.8 41 A 3.4 3.4 0 1 0 42 41 Z', color: 'tone', clipped: true, opacity: 0.38 },
-      { d: 'M 71.2 41 A 3.4 3.4 0 1 0 78 41 A 3.4 3.4 0 1 0 71.2 41 Z', color: 'tone', clipped: true, opacity: 0.38 },
-      // Hojas verdes abrazando la base de la mazorca (inconfundible!)
-      { d: 'M 22 62 C 26 78 39 95 60 99 C 47 89 39 76 34 62 C 30 56 21 56 22 62 Z', color: '#22A366', clipped: false },
-      { d: 'M 98 62 C 94 78 81 95 60 99 C 73 89 81 76 86 62 C 90 56 99 56 98 62 Z', color: '#17804D', clipped: false },
-      { d: 'M 36 86 C 48 93 72 93 84 86 C 78 96 70 100 60 100 C 50 100 42 96 36 86 Z', color: '#2EC47E', clipped: false },
+      // Hileras limpias de granitos de maíz en la corona
+      { d: 'M 46 31 A 3.6 3.6 0 1 0 53.2 31 A 3.6 3.6 0 1 0 46 31 Z', color: 'tone', clipped: true, opacity: 0.52 },
+      { d: 'M 56.4 29 A 3.6 3.6 0 1 0 63.6 29 A 3.6 3.6 0 1 0 56.4 29 Z', color: 'tone', clipped: true, opacity: 0.52 },
+      { d: 'M 66.8 31 A 3.6 3.6 0 1 0 74 31 A 3.6 3.6 0 1 0 66.8 31 Z', color: 'tone', clipped: true, opacity: 0.52 },
+      { d: 'M 41 41 A 3.4 3.4 0 1 0 47.8 41 A 3.4 3.4 0 1 0 41 41 Z', color: 'tone', clipped: true, opacity: 0.42 },
+      { d: 'M 72.2 41 A 3.4 3.4 0 1 0 79 41 A 3.4 3.4 0 1 0 72.2 41 Z', color: 'tone', clipped: true, opacity: 0.42 },
+      // Dos hojas envolventes 100% monocromáticas en tono + brillo de borde
+      { d: 'M 21 60 C 24 78 38 95 60 99 C 46 89 39 76 34 61 C 30 55 20 54 21 60 Z', color: 'tone', clipped: false },
+      { d: 'M 99 60 C 96 78 82 95 60 99 C 74 89 81 76 86 61 C 90 55 100 54 99 60 Z', color: 'tone', clipped: false },
+      { d: 'M 35 84 C 48 92 72 92 85 84 C 78 96 70 100 60 100 C 50 100 42 96 35 84 Z', color: 'tone', clipped: false, opacity: 0.85 },
+      { d: 'M 39 87 C 49 92 71 92 81 87', color: 'eye', clipped: false, opacity: 0.28 },
     ],
     eyeX: 60,
-    eyeY: 58,
-    eyeScale: 0.96,
+    eyeY: 57,
+    eyeScale: 0.94,
     tilt: -3,
     topY: 22,
     unlockCost: 600,
@@ -652,22 +667,24 @@ export const BAKI_SHAPES: readonly BakiShapeDef[] = [
     defaultName: 'Plati',
     defaultColor: '#F2A318',
     defaultAccessory: 'none',
-    // Plátano maduro gordito en media luna alegre con punticas caramelizadas y rayitas de asado
-    path: 'M 26 86 C 14 74 16 53 31 39 C 45 26 67 21 86 24 C 95 25 99 32 94 40 C 87 51 87 67 96 78 C 101 84 97 92 89 95 C 69 101 41 99 26 86 Z',
-    glazePath: 'M 18 76 C 36 89 67 91 96 81 C 94 92 75 100 54 99 C 34 98 20 89 18 76 Z',
+    // Plátano colombiano 100% monocromático: silueta curva de media luna inconfundible con cabito arriba a la derecha, arista longitudinal de cáscara y puntica abajo
+    path: 'M 83 22 C 87 17 94 18 96 23 C 97 27 94 31 94 36 C 98 54 92 76 76 89 C 59 101 34 102 20 90 C 14 85 14 78 20 75 C 32 70 48 63 59 51 C 68 41 75 30 83 22 Z',
+    glazePath:
+      // Arista / sombra curva longitudinal de la cáscara de plátano (señal visual instantánea en 0.1s!)
+      'M 21 89 C 41 94 67 88 83 71 C 91 61 95 49 95 38 L 103 44 C 102 68 89 92 67 101 C 46 108 26 102 16 92 Z',
     details: [
-      // Puntas oscuras características del plátano maduro
-      { d: 'M 83 23 C 92 23 98 28 96 36 L 87 35 C 87 30 85 26 83 23 Z', color: '#523222', clipped: true },
-      { d: 'M 18 79 C 21 85 27 91 34 94 L 30 97 C 21 93 16 86 18 79 Z', color: '#523222', clipped: true },
-      // Suaves marquitas doradas de maduración
-      { d: 'M 40 38 A 4.5 2.2 -30 1 0 48 34 A 4.5 2.2 -30 1 0 40 38 Z', color: 'tone', clipped: true, opacity: 0.6 },
-      { d: 'M 68 85 A 5 2.2 -12 1 0 77 83 A 5 2.2 -12 1 0 68 85 Z', color: 'tone', clipped: true, opacity: 0.6 },
+      // Cabito superior cuadrado típico del plátano + puntica inferior oscura (ambos en tono monocromático)
+      { d: 'M 83 21 C 87 17 94 18 96 23 C 97 26 95 29 93 31 L 82 26 Z', color: 'tone', clipped: true },
+      { d: 'M 15 80 C 17 77 20 75 24 74 L 28 89 C 24 91 19 90 16 86 Z', color: 'tone', clipped: true },
+      // Pliegue fino paralelo de la cáscara del plátano + sutil brillo curvo
+      { d: 'M 32 82 C 51 82 70 72 82 54', color: 'tone', clipped: true, opacity: 0.55 },
+      { d: 'M 40 68 C 54 61 65 51 74 37', color: 'eye', clipped: true, opacity: 0.24 },
     ],
-    eyeX: 56,
-    eyeY: 61,
-    eyeScale: 0.96,
-    tilt: -2,
-    topY: 24,
+    eyeX: 65,
+    eyeY: 69,
+    eyeScale: 0.86,
+    tilt: -3,
+    topY: 22,
     unlockCost: 680,
     unlockStreak: 21,
   },
@@ -677,21 +694,23 @@ export const BAKI_SHAPES: readonly BakiShapeDef[] = [
     defaultName: 'Tami',
     defaultColor: '#22A366',
     defaultAccessory: 'none',
-    // Tamal tolimense envuelto en hoja de plátano: moñito de hoja arriba + paquetico gordito amarrado con cabuya
-    path: 'M 46 21 C 52 19 56 26 60 31 C 64 26 68 19 74 21 C 79 23 76 32 71 36 C 88 41 99 54 99 73 C 99 90 85 98 60 98 C 35 98 21 90 21 73 C 21 54 32 41 49 36 C 44 32 41 23 46 21 Z',
+    // Tamal tolimense 100% monocromático: moñito de hojas recogidas arriba + paquetico gordito amarrado con cabuya y nervaduras
+    path: 'M 45 21 C 52 19 56 26 60 32 C 64 26 68 19 75 21 C 80 23 76 32 71 36 C 88 41 99 54 99 73 C 99 90 85 98 60 98 C 35 98 21 90 21 73 C 21 54 32 41 49 36 C 44 32 40 23 45 21 Z',
     glazePath: 'M 20 35 C 36 42 54 44 60 34 C 66 44 84 42 100 35 V 50 C 84 53 36 53 20 50 Z',
     details: [
-      // Cabuya / fique tradicional amarrando el cuello y la cintura del tamalito
-      { d: 'M 46 34 H 74 C 76 34 76 39 74 39 H 46 C 44 39 44 34 46 34 Z', color: '#E6C280', clipped: false },
-      { d: 'M 21 82 C 36 86 84 86 99 82 V 86 C 84 90 36 90 21 86 Z', color: '#E6C280', clipped: true, opacity: 0.92 },
-      { d: 'M 58 84 L 58 98 H 62 L 62 84 Z', color: '#E6C280', clipped: true, opacity: 0.85 },
-      // Nervaduras sutiles de hoja de plátano
-      { d: 'M 28 56 L 36 60', color: 'tone', clipped: true, opacity: 0.55 },
-      { d: 'M 92 56 L 84 60', color: 'tone', clipped: true, opacity: 0.55 },
+      // Cabuya tradicional en monocromático (tono + hilo claro sutil) amarrando el cuello y la cintura
+      { d: 'M 45 34 H 75 C 77 34 77 39 75 39 H 45 C 43 39 43 34 45 34 Z', color: 'tone', clipped: false },
+      { d: 'M 48 36.5 H 72', color: 'eye', clipped: false, opacity: 0.65 },
+      { d: 'M 21 82 C 36 86 84 86 99 82 V 87 C 84 91 36 91 21 87 Z', color: 'tone', clipped: true, opacity: 0.9 },
+      { d: 'M 25 84.5 C 40 88 80 88 95 84.5', color: 'eye', clipped: true, opacity: 0.42 },
+      { d: 'M 58 84 L 58 98 H 62 L 62 84 Z', color: 'tone', clipped: true, opacity: 0.85 },
+      // Nervaduras limpias de la hoja de plátano
+      { d: 'M 27 56 L 35 60', color: 'tone', clipped: true, opacity: 0.65 },
+      { d: 'M 93 56 L 85 60', color: 'tone', clipped: true, opacity: 0.65 },
     ],
     eyeX: 60,
     eyeY: 64,
-    eyeScale: 0.96,
+    eyeScale: 0.95,
     tilt: 2,
     topY: 22,
     unlockCost: 850,
@@ -934,7 +953,7 @@ export const BAKI_ORIGIN_SHAPES: Record<BakiShapeId, BakiOriginShapeDef> = {
     stage1Label: 'Hojita',
     path: 'M 60 22 C 80 28 94 48 92 70 C 90 88 77 98 60 98 C 43 98 30 88 28 70 C 26 48 40 28 60 22 Z',
     details: [
-      { d: 'M 26 78 C 42 82 78 82 94 78 V 83 C 78 87 42 87 26 83 Z', color: '#E6C280', clipped: true },
+      { d: 'M 26 78 C 42 82 78 82 94 78 V 83 C 78 87 42 87 26 83 Z', color: 'tone', clipped: true },
     ],
     eyeX: 60,
     eyeY: 62,
@@ -970,11 +989,20 @@ export function resolveBakiColor(hexOrId?: string): BakiColorDef {
   if (q === '#f09a14') return BAKI_COLORS[3]!;
   if (q === '#7559ff') return BAKI_COLORS[5]!;
   if (q === '#f2efe9' || q === '#eae6dd') return BAKI_COLORS[9]!;
+  // Para cualquier color personalizado fuera de la paleta fija, oscurecemos un 22% para que `tone` siempre dé relieve monocromático real.
+  let autoTone = hexOrId;
+  const m = q.match(/^#([0-9a-f]{6})$/);
+  if (m) {
+    const r = Math.max(0, Math.round(parseInt(m[1]!.slice(0, 2), 16) * 0.76));
+    const g = Math.max(0, Math.round(parseInt(m[1]!.slice(2, 4), 16) * 0.76));
+    const b = Math.max(0, Math.round(parseInt(m[1]!.slice(4, 6), 16) * 0.76));
+    autoTone = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+  }
   return {
     id: 'custom',
     label: 'Tuyo',
     fill: hexOrId,
-    tone: hexOrId,
+    tone: autoTone,
     eye: '#FFFFFF',
     visorGlow: '#7CEBFF',
   };

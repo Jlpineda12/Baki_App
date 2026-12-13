@@ -272,12 +272,15 @@ export function PetScreen() {
     setBubbleText(line);
   };
 
+  const directInteractionRef = useRef(handleDirectInteraction);
+  directInteractionRef.current = handleDirectInteraction;
+
   const bakiPan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
       onPanResponderMove: (_, g) => {
-        handleDirectInteraction(g.dx * 0.55, g.dy * 0.55);
+        directInteractionRef.current(g.dx * 0.55, g.dy * 0.55);
       },
       onPanResponderRelease: () => {
         Animated.spring(toolX, { toValue: 0, friction: 6, tension: 120, useNativeDriver: NATIVE }).start();

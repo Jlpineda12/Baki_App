@@ -114,7 +114,7 @@ export function BakiCustomizer({
       ]
     : [
         { id: 'shape', label: 'Bakis' },
-        { id: 'color', label: 'Colores' },
+        { id: 'color', label: 'Skins' },
         { id: 'accessory', label: 'Extras' },
         { id: 'room', label: 'Cuartos' },
         { id: 'eyes', label: 'Ojos' },
@@ -220,30 +220,28 @@ export function BakiCustomizer({
         })}
       </View>
 
-      {/* Filtros temáticos limpios (se reinician al cambiar pestaña) */}
+      {/* Filtros temáticos limpios (envuelven en varias filas sin salirse jamás en móvil ni escritorio) */}
       {!allowShapeChange && activeFilters ? (
-        <View style={styles.filterHeader}>
-          <View style={styles.filterRow}>
-            {activeFilters.map((cat) => {
-              const active = filter === cat.id;
-              return (
-                <PressableScale
-                  key={cat.id}
-                  onPress={() => {
-                    haptic('select');
-                    setFilter(cat.id);
-                  }}
-                  scaleTo={0.95}
-                  hapticKind={null}
-                  style={[styles.filterChip, active && styles.filterChipActive]}
-                >
-                  <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                    {cat.label}
-                  </Text>
-                </PressableScale>
-              );
-            })}
-          </View>
+        <View style={styles.filterRow}>
+          {activeFilters.map((cat) => {
+            const active = filter === cat.id;
+            return (
+              <PressableScale
+                key={cat.id}
+                onPress={() => {
+                  haptic('select');
+                  setFilter(cat.id);
+                }}
+                scaleTo={0.95}
+                hapticKind={null}
+                style={[styles.filterChip, active && styles.filterChipActive]}
+              >
+                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                  {cat.label}
+                </Text>
+              </PressableScale>
+            );
+          })}
         </View>
       ) : null}
 
@@ -672,8 +670,8 @@ const styles = StyleSheet.create({
   },
   tabPill: {
     flex: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 2,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
   },
@@ -682,7 +680,7 @@ const styles = StyleSheet.create({
   },
   tabText: {
     fontFamily: FONTS.bold,
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: '700',
     color: THEME.ink2,
   },
@@ -690,11 +688,8 @@ const styles = StyleSheet.create({
     color: THEME.ink,
     fontWeight: '800',
   },
-  filterHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
   filterRow: {
+    width: '100%',
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
