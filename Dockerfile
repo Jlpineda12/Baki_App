@@ -24,7 +24,9 @@ RUN npm ci --no-audit --no-fund
 
 COPY packages/shared packages/shared
 COPY apps/mobile apps/mobile
-RUN NODE_OPTIONS=--max-old-space-size=1536 npm run build:pwa
+# 2 procesos de Metro en vez de uno por núcleo: ~1 GB de memoria en lugar de ~1,9 GB
+# (los planes pequeños de Render se quedaban sin memoria al construir).
+RUN NODE_OPTIONS=--max-old-space-size=1536 npm --workspace=@lingopulse/mobile run build:pwa:ci
 
 # Etapa 2: imagen final liviana (API de IA + ffmpeg + PWA estática en el mismo origen HTTPS)
 FROM node:22-slim
