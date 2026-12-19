@@ -129,6 +129,8 @@ export interface Progress {
   reminders?: { enabled: boolean; hour: number };
   /** Progreso de las islas por tema (pasos hechos, mejor quiz, estrellas). */
   units?: Record<string, UnitProgress>;
+  /** Preguntas que el estudiante ya vio en cada isla (claves de questionKey), para no repetirlas pronto. */
+  seenQuestions?: Record<string, string[]>;
   /** Última etapa de crecimiento de la mascota que el jugador ya celebró (índice en PET_STAGES). */
   petStageSeen?: number;
   /** Tutorial interactivo de bienvenida (false = pendiente; undefined = cuentas antiguas). */
@@ -302,6 +304,8 @@ interface GameContextValue {
   finishScene: (scene: RoleplayScene, result: { score: number; stars: number; speakingSec: number }) => { reward: Reward; firstTime: boolean; newStars: number };
   /** Marca un paso de teoría de una isla (vocabulario o gramática). */
   markUnitStep: (unitId: string, step: UnitStep) => void;
+  /** Recuerda las preguntas que el estudiante ya vio en una isla (se priorizan las nuevas). */
+  markQuestionsSeen: (unitId: string, keys: string[]) => void;
   /** Registra el quiz final de una isla: XP, monedas y estrellas. */
   finishUnitQuiz: (unitId: string, title: string, score: number) => UnitQuizResult;
   awardDailyQuiz: (itemId: string, correct: boolean) => boolean;
@@ -1255,6 +1259,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       },
       markUnitStep: (unitId, step) => {
         const next = withUnitStep(progressRef.current, unitId, step);
+        progressRef.current = next;
+        setProgress(next);
+      },
+      markQuestionsSeen: (unitId, keys) => {
+        if (!keys.length) return;
+        const p = progressRef.current;
+        const before = p.seenQuestions?.[unitId] ?? [];
+        const merged = [...before.filter((k) => !keys.includes(k)), ...keys];
+        // Se guardan las 300 más recientes por isla: si ya vio todo, vuelven primero las más antiguas.
+        const next: Progress = {
+          ...p,
+          seenQuestions: { ...(p.seenQuestions ?? {}), [unitId]: merged.slice(-300) },
+        };
         progressRef.current = next;
         setProgress(next);
       },

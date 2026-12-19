@@ -1,5 +1,5 @@
 import { PersonaAvatar } from '../components/vocab/SceneArt';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { VocabIcon } from '../components/vocab/VocabIcon';
 import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
@@ -23,6 +23,7 @@ import {
   type PronunciationReport,
   type Unit,
   type UnitLesson,
+  questionKey,
   type UnitQuestion,
   type UnitStep,
 } from '@lingopulse/shared';
@@ -210,6 +211,22 @@ function Question({
   );
 }
 
+/**
+ * Preguntas que el estudiante ya vio en esta isla. Se toma una foto al empezar cada intento
+ * (no se recalcula al anotar las nuevas, así las preguntas no cambian a mitad de la práctica)
+ * y se anotan como vistas las que se le muestran.
+ */
+function useSeenQuestions(unitId: string, attempt: number) {
+  const { progress, markQuestionsSeen } = useGame();
+  const seen = useMemo(
+    () => new Set(progress.seenQuestions?.[unitId] ?? []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [unitId, attempt]
+  );
+  const remember = useCallback((qs: UnitQuestion[]) => markQuestionsSeen(unitId, qs.map(questionKey)), [unitId, markQuestionsSeen]);
+  return { seen, remember };
+}
+
 /* ------------------------------ 1. Vocabulario (1 tarjeta por pantalla -> Repaso) ------------------------------ */
 
 function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
@@ -218,7 +235,9 @@ function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; don
   const { height } = useWindowDimensions();
   const compact = height < 720;
   const [attempt, setAttempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
-  const check = useMemo(() => buildVocabPractice(unit, attempt, 6), [unit, attempt]);
+  const seenQ = useSeenQuestions(unit.id, attempt);
+  const check = useMemo(() => buildVocabPractice(unit, attempt, 6, seenQ.seen), [unit, attempt, seenQ.seen]);
+  useEffect(() => seenQ.remember(check), [check]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [phase, setPhase] = useState<'cards' | 'quiz'>('cards');
   const [i, setI] = useState(0);
@@ -408,7 +427,9 @@ function FormulaBlocks({ row }: { row: string }) {
 function GrammarStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; done: boolean }) {
   const g = unit.grammar;
   const [attempt, setAttempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
-  const items = useMemo<QuizItem[]>(() => buildGrammarPractice(unit, attempt, 6), [unit, attempt]);
+  const seenQ = useSeenQuestions(unit.id, attempt);
+  const items = useMemo<QuizItem[]>(() => buildGrammarPractice(unit, attempt, 6, seenQ.seen), [unit, attempt, seenQ.seen]);
+  useEffect(() => seenQ.remember(items as UnitQuestion[]), [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [phase, setPhase] = useState<'rule' | 'quiz'>('rule');
   const [finished, setFinished] = useState(done);
@@ -962,7 +983,9 @@ function IslandSceneCard({ unitId }: { unitId: string }) {
 function QuizStep({ unit }: { unit: Unit }) {
   const { finishUnitQuiz, goBack } = useGame();
   const [attempt, setAttempt] = useState(() => Math.floor(Date.now() / 60000) % 97);
-  const quiz = useMemo(() => buildUnitQuiz(unit, attempt), [unit, attempt]);
+  const seenQ = useSeenQuestions(unit.id, attempt);
+  const quiz = useMemo(() => buildUnitQuiz(unit, attempt, 10, seenQ.seen), [unit, attempt, seenQ.seen]);
+  useEffect(() => seenQ.remember(quiz), [quiz]); // eslint-disable-line react-hooks/exhaustive-deps
   const [result, setResult] = useState<(UnitQuizResult & { score: number }) | null>(null);
 
   if (result) {

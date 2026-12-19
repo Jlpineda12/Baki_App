@@ -84,6 +84,11 @@ export function sanitizeProgress(raw: unknown, fallback: Progress): Progress {
         ])
       )
     ),
+    seenQuestions: optional(p.seenQuestions, isObj(p.seenQuestions), () =>
+      Object.fromEntries(
+        Object.entries(p.seenQuestions as Record<string, unknown>).map(([unitId, keys]) => [unitId, strArr(keys).slice(-300)])
+      )
+    ),
     units: optional(p.units, isObj(p.units), () =>
       Object.fromEntries(
         Object.entries(p.units as Record<string, unknown>)
