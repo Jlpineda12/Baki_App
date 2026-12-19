@@ -9,3 +9,5 @@ export * from './practice/index.js';
 export * from './units/index.js';
 export * from './design/tokens.js';
 export * from './design/baki.js';
+export * from './roleplay/index.js';
+export * from './vocab-icons/index.js';

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FlatIcon } from '../components/FlatIcons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../i18n';
 import type { WritingEvaluationResult } from '@lingopulse/shared';
@@ -59,9 +60,10 @@ export function Phase3WritingScreen() {
 
         <View style={styles.promptBox}>
           <Text style={styles.promptText}>{writing.scenarioPrompt}</Text>
-          <Text style={styles.checklistText}>
-            ✓ {writing.grammarChecklistEs}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+            <FlatIcon name="check" size={14} color="#22B567" />
+            <Text style={[styles.checklistText, { flex: 1 }]}>{writing.grammarChecklistEs}</Text>
+          </View>
         </View>
 
         <TextInput
@@ -135,7 +137,7 @@ export function Phase3WritingScreen() {
                     : 'Intención Resuelta · Falta Objetivo Léxico'}
               </Text>
               <Text style={styles.dialectPill}>
-                {evaluation.locale === 'en-GB' ? '🇬🇧 UK' : '🇺🇸 US'}
+                {evaluation.locale === 'en-GB' ? 'UK' : 'US'}
               </Text>
             </View>
 

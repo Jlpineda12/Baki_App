@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text, getUiLanguage } from '../i18n';
+import { VocabIcon } from '../components/vocab/VocabIcon';
 import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -435,14 +436,14 @@ function DailyItemCard({
           { id: 'learn', label: 'Aprende', icon: 'learn-lamp' },
           {
             id: 'quiz',
-            label: quizLocked ? 'Quiz ✓' : 'Quiz',
+            label: 'Quiz',
             icon: 'quiz-stars',
             done: quizLocked,
             disabled: quizLocked && step !== 'quiz',
           },
           {
             id: 'speak',
-            label: speakLockedToday ? 'Dilo ✓' : 'Dilo',
+            label: 'Dilo',
             icon: 'say-wave',
             done: speakLockedToday,
             disabled: speakLockedToday && step !== 'speak',
@@ -478,7 +479,10 @@ function DailyItemCard({
                 </PressableScale>
               </View>
 
-              <Text style={styles.term}>{item.term}</Text>
+              <View style={styles.termRow}>
+                <Text style={[styles.term, { flex: 1 }]}>{item.term}</Text>
+                <VocabIcon key={item.term} term={item.term} kind={item.partOfSpeech} size={84} idle />
+              </View>
 
               <View style={ui.rowWrap}>
                 {item.ipa ? <Text style={styles.ipa}>{item.ipa}</Text> : null}
@@ -613,7 +617,7 @@ function DailyItemCard({
                 />
               ) : (
                 <Button
-                  label="¡Completado hoy! ✓"
+                  label="¡Completado hoy!"
                   icon="checkmark-circle"
                   variant="success"
                   disabled
@@ -1059,6 +1063,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroCaption: { fontFamily: FONTS.extraBold, fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+  termRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   term: {
     fontFamily: FONTS.displayBold,
     fontSize: 38,

@@ -676,7 +676,7 @@ export function TomodachiDreamModal({
 
             <Text style={styles.dreamTitle}>{dream.titleEs}</Text>
             {isCompleted ? (
-              <Text style={styles.dreamCompletedTag}>✓ Sueño dominado</Text>
+              <Text style={styles.dreamCompletedTag}>Sueño dominado</Text>
             ) : null}
 
             <PressableScale

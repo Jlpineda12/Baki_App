@@ -114,8 +114,8 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
     }
     const res = await fetchDuelLobby(handle, pin);
     if (res.ok) {
-      setPeers(res.data.peers);
-      setDuels(res.data.duels);
+      setPeers(Array.isArray(res.data.peers) ? res.data.peers : []);
+      setDuels(Array.isArray(res.data.duels) ? res.data.duels : []);
     } else if (!silent) {
       setError(res.error);
     }
@@ -943,8 +943,8 @@ export function DuelScreen({ initialDuelId, embedded = false }: { initialDuelId?
                 onPress={async () => {
                   const res = await fetchDuelLobby(handle, pin);
                   if (res.ok) {
-                    setDuels(res.data.duels);
-                    const fresh = res.data.duels.find((d) => d.id === activeDuel.id);
+                    setDuels(Array.isArray(res.data.duels) ? res.data.duels : []);
+                    const fresh = (res.data.duels ?? []).find((d) => d.id === activeDuel.id);
                     if (fresh) setActiveDuel(fresh);
                   }
                 }}

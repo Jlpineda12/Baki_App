@@ -388,7 +388,7 @@ export function PetQuickPicker({
                 />
                 <Text style={[local.pinHint, pinValid && { color: THEME.green }]}>
                   {pinValid
-                    ? '✓ PIN listo para proteger tu cuenta'
+                    ? 'PIN listo para proteger tu cuenta'
                     : 'Mínimo 4 números para poder iniciar sesión luego.'}
                 </Text>
               </View>

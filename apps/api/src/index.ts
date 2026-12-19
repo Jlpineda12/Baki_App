@@ -136,6 +136,19 @@ function consumeDailyAiBudget(cost = 1): boolean {
   return true;
 }
 
+/** Turnos de roleplay libre con IA por conexión y día (las escenas guionadas no usan IA). */
+const FREE_ROLEPLAY_TURNS_PER_DAY = Math.max(0, Number(process.env.FREE_ROLEPLAY_TURNS_PER_DAY) || 12);
+let freeRoleplayBucket: { day: string; byIp: Map<string, number> } = { day: '', byIp: new Map() };
+
+function allowFreeRoleplayTurn(ip: string): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (freeRoleplayBucket.day !== today) freeRoleplayBucket = { day: today, byIp: new Map() };
+  const used = freeRoleplayBucket.byIp.get(ip) ?? 0;
+  if (used >= FREE_ROLEPLAY_TURNS_PER_DAY) return false;
+  freeRoleplayBucket.byIp.set(ip, used + 1);
+  return true;
+}
+
 const AI_ROUTES = new Set([
   '/api/speech/transcribe',
   '/api/speech/review',
@@ -910,14 +923,16 @@ const server = createServer(async (req, res) => {
 
     // Roleplay rápido con IA (misiones por nivel). Sin IA responde con el guion de la misión.
     if (req.method === 'POST' && url.pathname === '/api/roleplay/turn') {
-      const body = await readJsonBody<{ missionId?: string; history?: unknown; learnerText?: string }>(req);
+      const body = await readJsonBody<{ missionId?: string; sceneId?: string; history?: unknown; learnerText?: string }>(req);
       const learnerText = String(body.learnerText ?? '').trim();
       if (!learnerText) {
         sendJson(res, 400, { error: 'learnerText is required' });
         return;
       }
-      const mission = findMission(body.missionId);
-      sendJson(res, 200, await roleplayTurn({ mission, history: parseHistory(body.history), learnerText }));
+      const mission = findMission(body.sceneId ?? body.missionId);
+      // Modo libre con IA: cuenta en el presupuesto diario y tiene un tope por conexión al día.
+      const aiAllowed = allowFreeRoleplayTurn(clientIp(req)) && consumeDailyAiBudget(1);
+      sendJson(res, 200, await roleplayTurn({ mission, history: parseHistory(body.history), learnerText, aiAllowed }));
       return;
     }
 

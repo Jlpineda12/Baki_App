@@ -54,7 +54,21 @@ export async function fetchLeagueStandings(
         error: typeof json.error === 'string' ? json.error : 'No pudimos cargar la liga en vivo.',
       };
     }
-    return { ok: true, data: json as unknown as LiveLeagueResponse };
+    // Respuesta incompleta (proxy, versión vieja del servidor…): nunca debe tumbar la pantalla.
+    const rawBands = (json.bands ?? null) as Record<string, unknown> | null;
+    if (!rawBands || typeof rawBands !== 'object') {
+      return { ok: false, error: 'No pudimos cargar la liga en vivo.' };
+    }
+    const clean = (list: unknown): LiveLeagueEntry[] =>
+      Array.isArray(list)
+        ? (list as LiveLeagueEntry[]).filter((e) => e && typeof e.handle === 'string' && typeof e.playerName === 'string')
+        : [];
+    const bands: Record<LeagueBandId, LiveLeagueEntry[]> = {
+      'A1-A2': clean(rawBands['A1-A2']),
+      'B1-B2': clean(rawBands['B1-B2']),
+      'C1-C2': clean(rawBands['C1-C2']),
+    };
+    return { ok: true, data: { ...(json as unknown as LiveLeagueResponse), bands } };
   } catch {
     return { ok: false, error: 'Sin conexión para actualizar la tabla de la liga.' };
   } finally {

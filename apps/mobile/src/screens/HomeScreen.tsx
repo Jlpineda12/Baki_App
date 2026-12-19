@@ -7,8 +7,8 @@ import {
   CEFR_LEVEL_META,
   getDailyDrop,
   getDailyPractice,
-  getDailyVoiceArenaTheme,
   isDuelUnlockedForLevel,
+  sceneOfTheDay,
   seededShuffle,
   SPANGLISH_TRAPS,
   weekStartKey,
@@ -40,6 +40,7 @@ export const KIND_META: Record<ActivityKind, { icon: IconName; label: string; gr
   writing: { icon: 'pen', label: 'Writing', gradient: 'writing' },
   daily: { icon: 'sparkle', label: 'Daily Drop', gradient: 'daily' },
   lesson: { icon: 'crown', label: 'Voice Arena', gradient: 'lesson' },
+  roleplay: { icon: 'chat', label: 'Roleplay', gradient: 'pet' },
 };
 
 export const NEED_RINGS = {
@@ -214,7 +215,12 @@ export function HomeScreen() {
 
   const drop = useMemo(() => getDailyDrop(todayKey, progress.level), [todayKey, progress.level]);
   const practice = useMemo(() => getDailyPractice(todayKey, progress.level), [todayKey, progress.level]);
-  const arenaTheme = useMemo(() => getDailyVoiceArenaTheme(todayKey, progress.level), [todayKey, progress.level]);
+  // Escena de roleplay del día: sigue el orden de las islas del nivel y no cambia durante el día.
+  const scene = useMemo(
+    () => sceneOfTheDay(progress.level, todayKey, progress.scenePassport ?? {}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [progress.level, todayKey]
+  );
   const levelInfo = CEFR_LEVEL_META[progress.level];
   const petName = displayPetName(pet.name);
   const greeting = moodMessage(petName, mood, pet.catchphrase);
@@ -257,7 +263,7 @@ export function HomeScreen() {
   const speakingDoneToday = isDoneToday(`speaking:${practice.speaking.id}`) || todayActivities.some((a) => a.kind === 'speaking');
   const listeningDoneToday = isDoneToday(`listening:${practice.listening.id}`) || todayActivities.some((a) => a.kind === 'listening');
   const readingDoneToday = isDoneToday(`reading:${practice.reading.id}`) || todayActivities.some((a) => a.kind === 'reading') || todayActivities.some((a) => a.kind === 'writing');
-  const arenaDoneToday = isDoneToday('arena:daily') || todayActivities.some((a) => a.kind === 'lesson');
+  const sceneDoneToday = todayActivities.some((a) => a.kind === 'roleplay');
 
   const notifyAlreadyDone = (label: string) => {
     haptic('light');
@@ -276,6 +282,20 @@ export function HomeScreen() {
       onPress: () => {
         setDailyNotice(null);
         setTab('daily');
+      },
+    },
+    {
+      id: 'scene',
+      label: 'Escena del día',
+      sub: scene.titleEs,
+      icon: 'chat',
+      color: '#9B6BFF',
+      soft: PASTEL.violet,
+      done: sceneDoneToday,
+      onPress: () => {
+        setDailyNotice(null);
+        // Se puede repetir para mejorar estrellas; cuenta para la ruta una vez al día.
+        openScreen({ name: 'roleplay', sceneId: scene.id });
       },
     },
     {
@@ -327,23 +347,6 @@ export function HomeScreen() {
         }
         setDailyNotice(null);
         openScreen({ name: 'reading', passageId: practice.reading.id });
-      },
-    },
-    {
-      id: 'arena',
-      label: 'Voice Arena',
-      sub: arenaTheme,
-      icon: 'crown',
-      color: '#EE428A',
-      soft: PASTEL.blush,
-      done: arenaDoneToday,
-      onPress: () => {
-        if (arenaDoneToday) {
-          notifyAlreadyDone('Voice Arena');
-          return;
-        }
-        setDailyNotice(null);
-        openScreen({ name: 'lesson' });
       },
     },
     {
@@ -629,7 +632,7 @@ export function HomeScreen() {
                       </PressableScale>
                     ) : (
                       <Text style={[styles.questMeta, q.claimed && { color: THEME.green }]}>
-                        {q.claimed ? 'Cobrada ✓' : `${q.current}/${q.target}`}
+                        {q.claimed ? 'Cobrada' : `${q.current}/${q.target}`}
                       </Text>
                     )}
                   </View>
@@ -736,7 +739,7 @@ export function HomeScreen() {
             </View>
             <Text style={styles.extraTitle}>Spanglish</Text>
             <Text style={styles.extraSub}>
-              {spanglishDoneToday ? 'Hecho hoy ✓' : trapOpen ? 'Cerrar' : `${SPANGLISH_DAILY_COUNT} retos hoy`}
+              {spanglishDoneToday ? 'Hecho hoy' : trapOpen ? 'Cerrar' : `${SPANGLISH_DAILY_COUNT} retos hoy`}
             </Text>
           </PressableScale>
         </View>

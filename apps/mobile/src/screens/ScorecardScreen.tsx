@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { FlatIcon } from '../components/FlatIcons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../i18n';
 import { useAppState } from '../context/AppStateContext';
@@ -60,9 +61,10 @@ export function ScorecardScreen() {
     <View style={styles.container}>
       <View style={styles.card}>
         <View style={styles.badgeRow}>
-          <View style={styles.scoreBadge}>
+          <View style={[styles.scoreBadge, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+            <FlatIcon name="star" size={12} color="#FFCA3A" />
             <Text style={styles.scoreBadgeText}>
-              ★ SCORECARD CON EVIDENCIA VERIFICADA
+              SCORECARD CON EVIDENCIA VERIFICADA
             </Text>
           </View>
           <Text style={styles.statusTag}>
@@ -196,7 +198,7 @@ export function ScorecardScreen() {
           style={styles.primaryBtn}
         >
           <Text style={styles.primaryBtnText}>
-            Finalizar sesión de hoy ✓
+            Finalizar sesión de hoy
           </Text>
         </Pressable>
       </View>

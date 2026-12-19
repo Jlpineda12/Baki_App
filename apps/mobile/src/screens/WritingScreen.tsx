@@ -141,7 +141,7 @@ export function WritingScreen({
         <Muted>{prompt.instructionsEs}</Muted>
         <View style={ui.rowWrap}>
           {prompt.checklist.map((c) => (
-            <Badge key={c} label={`☐ ${c}`} color={COLORS.inkSecondary} bg="#FFFFFF" />
+            <Badge key={c} label={c} icon="check-circle" color={COLORS.inkSecondary} bg="#FFFFFF" />
           ))}
         </View>
         <Text style={styles.label}>Vocabulario sugerido (escríbelo tú en tu texto)</Text>
@@ -151,7 +151,8 @@ export function WritingScreen({
             return (
               <Badge
                 key={w}
-                label={`${used ? '✓ ' : ''}${w}`}
+                label={w}
+                icon={used ? 'check' : undefined}
                 color={used ? COLORS.emerald : THEME.violet}
                 bg={used ? '#EAF8EF' : '#FFFFFF'}
               />

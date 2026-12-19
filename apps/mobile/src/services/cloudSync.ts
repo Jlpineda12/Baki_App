@@ -29,15 +29,21 @@ async function postCloud<T>(path: string, body: Record<string, unknown>): Promis
     });
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok || json.ok === false) {
+      // Un fallo del servidor (5xx) no es culpa del usuario: se trata como "sin conexión"
+      // para no bloquear el registro ni el progreso; se sincroniza más tarde.
+      const serverDown = res.status >= 500;
       return {
         ok: false,
+        offline: serverDown || undefined,
         code: typeof json.code === 'string' ? json.code : `http_${res.status}`,
         error:
           typeof json.error === 'string'
             ? json.error
             : res.status === 401
               ? 'PIN incorrecto.'
-              : 'No pudimos conectar con el servidor de cuentas.',
+              : serverDown
+                ? 'Sin conexión con el servidor para sincronizar la cuenta.'
+                : 'No pudimos conectar con el servidor de cuentas.',
       };
     }
     return { ok: true, data: json as unknown as T };

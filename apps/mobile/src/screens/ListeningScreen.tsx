@@ -330,7 +330,7 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
                 actionLabel={
                   qIdx < shuffledQuestions.length - 1
                     ? `Siguiente (${qIdx + 2}/${shuffledQuestions.length})`
-                    : `${correct}/${shuffledQuestions.length} listas ✓`
+                    : `${correct}/${shuffledQuestions.length} listas`
                 }
                 actionDisabled={qIdx >= shuffledQuestions.length - 1}
                 onAction={() => setQIdx((i) => Math.min(shuffledQuestions.length - 1, i + 1))}
@@ -398,7 +398,7 @@ export function ListeningScreen({ trackId, embedded = false }: { trackId?: strin
             )}
           </>
         ) : (
-          <Text style={styles.accuracy}>Promedio de dictado: {dictAvg}% ✓</Text>
+          <Text style={styles.accuracy}>Promedio de dictado: {dictAvg}%</Text>
         )}
       </Card>
 

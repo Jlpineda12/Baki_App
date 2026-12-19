@@ -1394,3 +1394,8 @@ export function Glyph({
 }
 
 export const GLYPH_NAMES = Object.keys(OBJECTS).concat(Object.keys(FACES));
+
+/** Dibujo de un objeto (lienzo de 48) para componerlo dentro de otro SVG, como los íconos de vocabulario. */
+export function glyphObject(name: string): React.ReactElement | null {
+  return OBJECTS[name] ? OBJECTS[name]!() : null;
+}

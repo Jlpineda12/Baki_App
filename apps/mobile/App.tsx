@@ -54,6 +54,7 @@ import { MinigameScreen } from './src/screens/MinigameScreen';
 import { EventScreen } from './src/screens/EventScreen';
 import { LeagueScreen } from './src/screens/LeagueScreen';
 import { UnitScreen } from './src/screens/UnitScreen';
+import { RoleplayScreen } from './src/screens/RoleplayScreen';
 import { MistakeVaultScreen } from './src/screens/MistakeVaultScreen';
 import { DuelScreen } from './src/screens/DuelScreen';
 import { THEME } from './src/theme/colors';
@@ -111,6 +112,8 @@ function DetailContent({ screen }: { screen: Screen }) {
       return <SettingsScreen />;
     case 'privacy':
       return <PrivacyScreen />;
+    case 'roleplay':
+      return <RoleplayScreen sceneId={screen.sceneId} />;
     default:
       return null;
   }

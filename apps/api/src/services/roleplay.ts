@@ -1,9 +1,20 @@
 import { z } from 'zod';
-import { QUICK_ROLEPLAY_MISSIONS, uiLanguageFor, type PracticeLevel, type QuickRoleplayMission } from '@lingopulse/shared';
-import { DEFAULT_GEMINI_LITE_MODEL, DEFAULT_GEMINI_MODEL, generateGeminiJson, isGeminiEnabled, raceWithBackup } from './gemini.js';
+import {
+  QUICK_ROLEPLAY_MISSIONS,
+  missionFromScene,
+  sceneById,
+  uiLanguageFor,
+  type PracticeLevel,
+  type QuickRoleplayMission,
+} from '@lingopulse/shared';
+import { DEFAULT_GEMINI_LITE_MODEL, DEFAULT_GEMINI_MODEL, generateGeminiJson, isGeminiEnabled } from './gemini.js';
 import { HttpError } from '../http.js';
 
 /**
+ * Las escenas de cada isla corren en la app con un guion local (sin IA). Este servicio solo se usa
+ * para el "modo libre": el mismo personaje improvisa con IA. Usa el modelo ligero, una sola llamada
+ * por turno (el modelo principal solo si el ligero falla) y cae al guion si no hay IA o presupuesto.
+ *
  * Roleplay rápido con IA: el estudiante conversa con un personaje (barista, agente de aduanas…)
  * hasta cumplir la misión. La IA responde en personaje con el inglés del nivel, mete un imprevisto
  * en el segundo turno, cierra al cumplirse el objetivo y da un consejo corto si hubo un error.
@@ -60,8 +71,10 @@ const ResultSchema = z.object({
 
 export function findMission(id: unknown): QuickRoleplayMission {
   const mission = QUICK_ROLEPLAY_MISSIONS.find((m) => m.id === id);
-  if (!mission) throw new HttpError(404, 'mission_not_found');
-  return mission;
+  if (mission) return mission;
+  const scene = typeof id === 'string' ? sceneById(id) : undefined;
+  if (scene) return missionFromScene(scene);
+  throw new HttpError(404, 'mission_not_found');
 }
 
 /** Valida el historial que manda la app (texto plano, longitudes razonables). */
@@ -102,13 +115,17 @@ export async function roleplayTurn(params: {
   mission: QuickRoleplayMission;
   history: RoleplayLine[];
   learnerText: string;
+  /** Si es false (sin presupuesto de IA), se usa el guion. */
+  aiAllowed?: boolean;
 }): Promise<RoleplayTurnResult> {
   const { mission, history } = params;
   const learnerText = params.learnerText.trim().slice(0, 600);
   const all = [...history, { role: 'learner' as const, text: learnerText }];
   const learnerTurns = all.filter((l) => l.role === 'learner').length;
   const lastTurn = learnerTurns >= MAX_ROLEPLAY_TURNS;
-  if (!isGeminiEnabled() || process.env.ROLEPLAY_AI === '0') return scriptedTurn(mission, history, learnerText);
+  if (!isGeminiEnabled() || process.env.ROLEPLAY_AI === '0' || params.aiAllowed === false) {
+    return scriptedTurn(mission, history, learnerText);
+  }
 
   const tipLanguage = uiLanguageFor(mission.level) === 'es' ? 'Spanish' : 'simple English';
   const context = {
@@ -155,7 +172,13 @@ export async function roleplayTurn(params: {
     return parsed.data;
   };
   try {
-    const r = await raceWithBackup(ask(process.env.ROLEPLAY_AI_MODEL || DEFAULT_GEMINI_MODEL), ask(DEFAULT_GEMINI_LITE_MODEL), 2500);
+    // Una sola llamada con el modelo ligero (respuestas de 1–3 frases); el principal solo si falla.
+    const primary = process.env.ROLEPLAY_AI_MODEL || DEFAULT_GEMINI_LITE_MODEL;
+    const controller = new AbortController();
+    const r = await ask(primary)(controller.signal).catch((err: unknown) => {
+      if (primary === DEFAULT_GEMINI_MODEL || Date.now() > deadline - 1500) throw err;
+      return ask(DEFAULT_GEMINI_MODEL)(new AbortController().signal);
+    });
     const done = r.done || lastTurn;
     // Solo cuenta lo que el estudiante escribió de verdad (la IA a veces cuenta lo que dijo el personaje).
     const used = phrasesUsed(mission, all);

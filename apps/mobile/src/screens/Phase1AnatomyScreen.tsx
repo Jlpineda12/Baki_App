@@ -40,7 +40,7 @@ export function Phase1AnatomyScreen() {
             <Text style={styles.phaseBadgeText}>FASE 1 · ANATOMÍA Y ESCUCHA MODELO</Text>
           </View>
           <Text style={styles.localeTag}>
-            {locale === 'en-GB' ? '🇬🇧 UK Model' : '🇺🇸 US Model'}
+            {locale === 'en-GB' ? 'UK Model' : 'US Model'}
           </Text>
         </View>
 
@@ -122,7 +122,7 @@ export function Phase1AnatomyScreen() {
               ]}
             >
               {hasPracticedRepeat
-                ? '✓ Repetición grabada (+4s Combustible)'
+                ? 'Repetición grabada (+4s Combustible)'
                 : 'Repetir oración modelo en voz alta'}
             </Text>
           </Pressable>

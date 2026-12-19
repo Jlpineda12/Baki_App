@@ -44,9 +44,9 @@ const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 const PIP_GREETINGS: Record<SupportedLocale, string> = {
   'en-GB':
-    'Cheerio! Soy Pip 🇬🇧. Hoy dominaremos "put off" para reprogramar reuniones en equipo.',
+    'Cheerio! Soy Pip, con acento británico. Hoy dominaremos "put off" para reprogramar reuniones en equipo.',
   'en-US':
-    'Hey there! Soy Pip 🇺🇸. Hoy dominaremos "put off" con ritmo natural americano.',
+    'Hey there! Soy Pip, con acento americano. Hoy dominaremos "put off" con ritmo natural americano.',
 };
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {

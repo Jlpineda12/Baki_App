@@ -14,6 +14,7 @@ import {
   isoWeekKey,
   localDateKey,
   QUIZ_PASS,
+  recordScene,
   resolveBakiColor,
   resolveBakiShape,
   unitStars,
@@ -23,6 +24,8 @@ import {
   type DailyQuestItem,
   type FlameTier,
   type PracticeLevel,
+  type RoleplayScene,
+  type ScenePassport,
   type StreakMilestone,
   type UnitProgress,
   type UnitStep,
@@ -64,7 +67,7 @@ import {
   normalizePet,
 } from '../game/pet';
 
-export type ActivityKind = 'speaking' | 'listening' | 'reading' | 'writing' | 'daily' | 'lesson';
+export type ActivityKind = 'speaking' | 'listening' | 'reading' | 'writing' | 'daily' | 'lesson' | 'roleplay';
 
 export interface ActivityEntry {
   kind: ActivityKind;
@@ -142,6 +145,8 @@ export interface Progress {
   dailyCompleted?: Record<string, string[]>;
   /** Skins, accesorios y cuartos de Baki desbloqueados con monedas de estudio ("skin:cyber", "accessory:vr", "room:gamer"). */
   unlockedBakiItems?: string[];
+  /** Pasaporte de escenas de roleplay: mejores estrellas y último día jugado por escena. */
+  scenePassport?: ScenePassport;
 }
 
 export interface PlayerAccount {
@@ -205,7 +210,8 @@ export type Screen =
   | { name: 'mistakes' }
   | { name: 'duel'; duelId?: string }
   | { name: 'settings' }
-  | { name: 'privacy' };
+  | { name: 'privacy' }
+  | { name: 'roleplay'; sceneId?: string };
 
 /** Resultado del quiz final de una isla. */
 export interface UnitQuizResult {
@@ -292,6 +298,8 @@ interface GameContextValue {
   dismissReward: () => void;
   /** `refId` = id del ejercicio; si es de una isla ("unit:a1-03:reading") marca ese paso. */
   completeActivity: (entry: { kind: ActivityKind; title: string; score?: number; speakingSec?: number; refId?: string }) => Reward;
+  /** Registra una escena de roleplay terminada: sello del pasaporte, XP y monedas. */
+  finishScene: (scene: RoleplayScene, result: { score: number; stars: number; speakingSec: number }) => { reward: Reward; firstTime: boolean; newStars: number };
   /** Marca un paso de teoría de una isla (vocabulario o gramática). */
   markUnitStep: (unitId: string, step: UnitStep) => void;
   /** Registra el quiz final de una isla: XP, monedas y estrellas. */
@@ -367,7 +375,7 @@ function yesterdayKey(todayKey: string): string {
 
 function baseXp(kind: ActivityKind, score?: number): number {
   const base: Record<ActivityKind, number> = {
-    speaking: 30, writing: 25, listening: 20, reading: 20, daily: 10, lesson: 60,
+    speaking: 30, writing: 25, listening: 20, reading: 20, daily: 10, lesson: 60, roleplay: 35,
   };
   const bonus = score !== undefined ? Math.round((score / 100) * 15) : 0;
   return base[kind] + bonus;
@@ -1231,6 +1239,20 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       lastReward,
       dismissReward: () => setLastReward(null),
       completeActivity,
+      finishScene: (scene, { score, stars, speakingSec }) => {
+        const before = progressRef.current.scenePassport ?? {};
+        const prevStars = before[scene.id]?.stars ?? 0;
+        const passport = recordScene(before, scene.id, score, stars, localDateKey());
+        progressRef.current = { ...progressRef.current, scenePassport: passport };
+        const reward = completeActivity({
+          kind: 'roleplay',
+          title: `Escena: ${scene.titleEs}`,
+          score,
+          speakingSec,
+          refId: `scene:${scene.id}`,
+        });
+        return { reward, firstTime: prevStars === 0, newStars: Math.max(0, stars - prevStars) };
+      },
       markUnitStep: (unitId, step) => {
         const next = withUnitStep(progressRef.current, unitId, step);
         progressRef.current = next;

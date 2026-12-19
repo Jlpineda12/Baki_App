@@ -325,7 +325,7 @@ export function CompanionTraveler() {
 
   // En el Santuario de Mascota ('pet') o en la Ruta Principal ('home') ya se muestra en grande,
   // y en las islas la mascota ya actúa dentro del diorama de la unidad.
-  if ((screen.name === 'tabs' && (tab === 'pet' || tab === 'home')) || ['unit', 'settings', 'privacy'].includes(screen.name)) {
+  if ((screen.name === 'tabs' && (tab === 'pet' || tab === 'home')) || ['unit', 'settings', 'privacy', 'roleplay'].includes(screen.name)) {
     return null;
   }
 

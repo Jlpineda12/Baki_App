@@ -1,5 +1,7 @@
+import { PersonaAvatar } from '../components/vocab/SceneArt';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { VocabIcon } from '../components/vocab/VocabIcon';
 import { FlatIcon, resolveFlatIcon } from '../components/FlatIcons';
 import {
   buildGrammarPractice,
@@ -13,6 +15,7 @@ import {
   uiLanguageFor,
   unitActivityId,
   unitLockState,
+  sceneForUnit,
   unitsForLevel,
   unitStars,
   UNIT_STEPS,
@@ -303,6 +306,7 @@ function VocabStep({ unit, onDone, done }: { unit: Unit; onDone: () => void; don
           <ProgressBar value={(i + 1) / total} color="#1B6EF3" height={7} />
 
           <View style={[styles.wordCenter, compact && { paddingVertical: 4 }]}>
+            <VocabIcon key={v.term} term={v.term} kind={v.pos} size={compact ? 92 : 124} idle />
             <Text style={[styles.termBig, compact && { fontSize: 27 }]}>{v.term}</Text>
             <View style={styles.posRow}>
               <View style={styles.posChip}>
@@ -754,7 +758,8 @@ function FunctionsStep({ unit, onDone, done }: { unit: Unit; onDone: () => void;
                   return (
                     <Badge
                       key={ph.en}
-                      label={`${used ? '✓ ' : ''}${ph.en}`}
+                      label={ph.en}
+                      icon={used ? 'check' : undefined}
                       color={used ? THEME.green : '#0EA5A0'}
                       bg={used ? '#EAF8EF' : '#FFFFFF'}
                     />
@@ -899,6 +904,7 @@ function SkillStep({
         </View>
         {step === 'reading' ? <ReadingScreen passageId={id} embedded /> : null}
         {step === 'listening' ? <ListeningScreen trackId={id} embedded /> : null}
+        {step === 'speaking' ? <IslandSceneCard unitId={unit.id} /> : null}
         {step === 'speaking' ? <SpeakingScreen topicId={id} embedded /> : null}
         {step === 'writing' ? <WritingScreen promptId={id} embedded /> : null}
       </ScrollView>
@@ -915,6 +921,39 @@ function SkillStep({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** Escena de roleplay de esta isla: conversación guionada con un personaje (sin IA). */
+function IslandSceneCard({ unitId }: { unitId: string }) {
+  const { progress, openScreen } = useGame();
+  const scene = sceneForUnit(unitId);
+  if (!scene) return null;
+  const stars = progress.scenePassport?.[scene.id]?.stars ?? 0;
+  return (
+    <PressableScale
+      onPress={() => openScreen({ name: 'roleplay', sceneId: scene.id })}
+      hapticKind="medium"
+      scaleTo={0.98}
+      style={styles.sceneCard}
+    >
+      <PersonaAvatar scene={scene} size={60} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.sceneKicker}>ESCENA DE LA ISLA · ROLEPLAY</Text>
+        <Text style={styles.sceneTitle} numberOfLines={2}>
+          {scene.titleEs}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 2, alignItems: 'center' }}>
+          {[0, 1, 2].map((k) => (
+            <FlatIcon key={k} name="star" size={13} color={k < stars ? THEME.goldBright : 'rgba(255,255,255,0.45)'} />
+          ))}
+          <Text style={styles.sceneMeta}> {stars > 0 ? 'Mejora tu sello' : `Habla con ${scene.persona.name}`}</Text>
+        </View>
+      </View>
+      <View style={styles.sceneGo}>
+        <FlatIcon name="play" size={15} color="#5E35E8" />
+      </View>
+    </PressableScale>
   );
 }
 
@@ -1186,6 +1225,11 @@ export function UnitScreen({ unitId }: { unitId: string }) {
 }
 
 const styles = StyleSheet.create({
+  sceneCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14, backgroundColor: '#6D4AFF' },
+  sceneKicker: { color: '#FFFFFF', opacity: 0.85, fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
+  sceneTitle: { color: '#FFFFFF', fontSize: 16.5, fontWeight: '900' },
+  sceneMeta: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700', opacity: 0.9 },
+  sceneGo: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFCA3A', alignItems: 'center', justifyContent: 'center' },
   viewport: {
     flex: 1,
     width: '100%',

@@ -82,7 +82,7 @@ const VALID_ACCESSORIES: ReadonlySet<BakiAccessoryId> = new Set([
   'chef',
 ]);
 
-function mapAccessory(acc?: AccessoryId | BakiAccessoryId, glasses?: string): BakiAccessoryId {
+export function mapAccessory(acc?: AccessoryId | BakiAccessoryId, glasses?: string): BakiAccessoryId {
   if (acc && VALID_ACCESSORIES.has(acc as BakiAccessoryId)) {
     return acc as BakiAccessoryId;
   }
@@ -90,7 +90,7 @@ function mapAccessory(acc?: AccessoryId | BakiAccessoryId, glasses?: string): Ba
   return 'none';
 }
 
-function renderSkinPattern(palette: BakiColorDef) {
+export function renderSkinPattern(palette: BakiColorDef) {
   switch (palette.pattern) {
     case 'cyber':
       return (
@@ -203,7 +203,7 @@ function renderSkinPattern(palette: BakiColorDef) {
 }
 
 /** Accesorios que físicamente salen por DETRÁS del cuerpo (orejas laterales, aura, diadema trasera de audífonos, antena, velita, halo). */
-function renderBackAccessory(
+export function renderBackAccessory(
   accessory: BakiAccessoryId,
   ex: number,
   ey: number,
@@ -332,7 +332,7 @@ function renderBackAccessory(
 }
 
 /** Sombreros, gorras, cascos, coronas, moños y copas de audífonos que van ENCIMA de la frente (capa frontal, nunca detrás de la cabeza!). */
-function renderFrontHeadAccessory(
+export function renderFrontHeadAccessory(
   accessory: BakiAccessoryId,
   ex: number,
   ey: number,
@@ -546,7 +546,7 @@ function renderFrontHeadAccessory(
   }
 }
 
-function renderFaceAccessory(
+export function renderFaceAccessory(
   accessory: BakiAccessoryId,
   ex: number,
   ey: number,
@@ -662,7 +662,7 @@ function resolveDetailColor(c: BakiAccentPiece['color'], palette: BakiColorDef):
   return c;
 }
 
-function renderDetailPiece(d: BakiAccentPiece, palette: BakiColorDef, key: string) {
+export function renderDetailPiece(d: BakiAccentPiece, palette: BakiColorDef, key: string) {
   const col = resolveDetailColor(d.color, palette);
   const isStroke = d.d.startsWith('M') && !d.d.includes('Z');
   if (isStroke) {

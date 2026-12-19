@@ -308,7 +308,7 @@ const HookScene: React.FC<{ isIos: boolean }> = ({ isIos }) => {
 const Step1OpenBrowser: React.FC<{ isIos: boolean }> = ({ isIos }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const url = 'baki-s1a4.onrender.com';
+  const url = 'app.playbaki.com';
   const typedCount = Math.floor(interpolate(frame, [6, 46], [0, url.length], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
   const bakiAppear = spring({ frame: frame - 40, fps, config: { damping: 14, stiffness: 130 } });
 
@@ -530,7 +530,7 @@ const Step3InstallAction: React.FC<{ isIos: boolean }> = ({ isIos }) => {
                 color: COLORS.ink2,
               }}
             >
-              baki-s1a4.onrender.com
+              app.playbaki.com
             </div>
             <div
               style={{
@@ -630,7 +630,7 @@ const Step3InstallAction: React.FC<{ isIos: boolean }> = ({ isIos }) => {
               <Img src={staticFile('baki-icon.png')} style={{ width: 52, height: 52, borderRadius: 14 }} />
               <div>
                 <div style={{ fontFamily: DISPLAY_FONT, fontSize: 24, fontWeight: 700, color: COLORS.ink }}>Baki</div>
-                <div style={{ fontFamily: SANS_FONT, fontSize: 17, fontWeight: 600, color: COLORS.ink2 }}>baki-s1a4.onrender.com</div>
+                <div style={{ fontFamily: SANS_FONT, fontSize: 17, fontWeight: 600, color: COLORS.ink2 }}>app.playbaki.com</div>
               </div>
             </div>
 

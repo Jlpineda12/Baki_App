@@ -150,7 +150,9 @@ export async function fetchDuelLeaderboard(level: string = 'ALL'): Promise<DuelA
         error: typeof json.error === 'string' ? json.error : 'No pudimos cargar el ranking de duelos.',
       };
     }
-    return { ok: true, data: json as unknown as DuelLeaderboardResponse };
+    const data = json as unknown as DuelLeaderboardResponse;
+    // Si la respuesta llega incompleta, el ranking queda vacío en vez de romper la pantalla.
+    return { ok: true, data: { ...data, entries: Array.isArray(data.entries) ? data.entries : [] } };
   } catch {
     return { ok: false, error: 'Sin conexión para cargar el ranking de duelos.' };
   } finally {

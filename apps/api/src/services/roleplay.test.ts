@@ -35,4 +35,17 @@ describe('Roleplay rápido', () => {
     assert.deepEqual(parseHistory([{ role: 'hacker', text: 'x' }, { role: 'npc', text: 'Hi' }, 'nope']), [{ role: 'npc', text: 'Hi' }]);
     assert.throws(() => findMission('nope'), /mission_not_found/);
   });
+
+  it('acepta escenas de isla para el modo libre, sin slots sin llenar', () => {
+    const m = findMission('sc-a1-06');
+    assert.equal(m.level, 'A1');
+    assert.ok(!/[{}]/.test(m.twistLineEn + m.closingLineEn));
+  });
+
+  it('sin presupuesto de IA usa el guion aunque haya clave', async () => {
+    process.env.GEMINI_API_KEY = 'test-key-not-used';
+    const r = await roleplayTurn({ mission, history: [{ role: 'npc', text: mission.openingLineEn }], learnerText: 'A latte, please.', aiAllowed: false });
+    delete process.env.GEMINI_API_KEY;
+    assert.equal(r.source, 'script');
+  });
 });

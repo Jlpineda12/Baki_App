@@ -3,7 +3,6 @@ import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-
 import { getUiLanguage, Text } from '../i18n';
 import { FlatIcon, resolveFlatIcon, type FlatIconName } from '../components/FlatIcons';
 import { BakiBuddy, BakiSpeechBubble } from '../components/BakiBuddy';
-import { DailyDoneCard } from '../components/DailyDoneCard';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   CEFR_LEVEL_META,
@@ -11,7 +10,6 @@ import {
   completedIslandToday,
   LISTENING_TRACKS,
   PLACEMENT_QUESTIONS,
-  QUICK_ROLEPLAY_MISSIONS,
   READING_PASSAGES,
   scorePlacementTest,
   SPEAKING_TOPICS,
@@ -22,7 +20,6 @@ import {
   WRITING_PROMPTS,
   type PlacementResult,
   type PracticeLevel,
-  type QuickRoleplayMission,
 } from '@lingopulse/shared';
 import { useAppState } from '../context/AppStateContext';
 import { SCENE_META, unitSceneTheme } from '../game/unitScenes';
@@ -49,7 +46,7 @@ import {
 } from '../components/ui';
 import { playSfx } from '../services/sfx';
 import { sayEnglish } from '../services/neuralTts';
-import { RoleplayChat } from '../components/RoleplayChat';
+import { ScenePassport } from '../components/ScenePassport';
 import { FONTS, GRADIENTS, PASTEL, RADIUS, SHADOW, THEME, TYPE } from '../theme/colors';
 
 const ISLAND_OFFSETS = [0, -56, -70, -14, 52, 68, 16, -48, -66, -12, 50, 0] as const;
@@ -98,7 +95,7 @@ const HUB_WORLDS: Array<{
   { id: 'listening', label: 'Isla Oído', biome: 'listening', mcIcon: 'headphones-settings' },
   { id: 'reading', label: 'Isla Lectura', biome: 'reading', mcIcon: 'book-open-page-variant' },
   { id: 'writing', label: 'Isla Pluma', biome: 'writing', mcIcon: 'fountain-pen-tip' },
-  { id: 'roleplay', label: 'Roleplay IA', biome: 'roleplay', mcIcon: 'drama-masks' },
+  { id: 'roleplay', label: 'Roleplay', biome: 'roleplay', mcIcon: 'drama-masks' },
 ];
 
 interface IslandItem {
@@ -119,12 +116,10 @@ export function PracticeHubScreen() {
     progress,
     setLevel,
     openScreen,
-    completeActivity,
     todayKey,
     pet,
     petStage,
     isDoneToday,
-    markDoneToday,
     countDoneToday,
   } = useGame();
   const [activeTab, setActiveTab] = useState<HubCategory>('topics');
@@ -141,8 +136,6 @@ export function PracticeHubScreen() {
   }, [progress.activityLog]);
 
   // Estado para Misiones de Roleplay Rápidas
-  const [selectedMission, setSelectedMission] = useState<QuickRoleplayMission | null>(null);
-  const [missionStage, setMissionStage] = useState<0 | 1 | 2>(0);
 
   // Estado para Examen de Nivelación desde el Hub
   const [examIdx, setExamIdx] = useState(0);
@@ -709,43 +702,17 @@ export function PracticeHubScreen() {
   };
 
   const renderRoleplayArchipelago = () => {
-    const missions = QUICK_ROLEPLAY_MISSIONS.filter(
-      (m) => m.level === progress.level
-    );
-    const roleplayDoneToday = isDoneToday('roleplay:daily');
     const arenaDoneToday = isDoneToday('arena:daily');
-
-    if (selectedMission) {
-      // Conversación real con IA (o el guion si no hay conexión): ya no se "supera" con un botón.
-      return (
-        <Reveal index={2}>
-          <RoleplayChat
-            key={selectedMission.id}
-            mission={selectedMission}
-            locale={locale}
-            onExit={() => {
-              setSelectedMission(null);
-              setMissionStage(0);
-            }}
-            onFinish={({ score, speakingSec }) => {
-              setMissionStage(2);
-              markDoneToday('roleplay:daily');
-              markDoneToday(`roleplay:${selectedMission.id}`);
-              completeActivity({
-                kind: 'speaking',
-                title: `Roleplay: ${selectedMission.title}`,
-                score,
-                speakingSec,
-              });
-            }}
-          />
-        </Reveal>
-      );
-    }
-
+    // Escenas de roleplay por isla: corren en el dispositivo (sin IA) y dejan sello en el pasaporte.
     return (
       <View style={{ gap: 14 }}>
-        <Reveal index={2}>
+        <ScenePassport
+          level={progress.level}
+          passport={progress.scenePassport ?? {}}
+          today={todayKey}
+          onOpen={(scene) => openScreen({ name: 'roleplay', sceneId: scene.id })}
+        />
+        <Reveal index={14}>
           <PressableScale
             onPress={() => openScreen({ name: 'lesson' })}
             scaleTo={0.98}
@@ -759,7 +726,7 @@ export function PracticeHubScreen() {
             >
               <View style={ui.rowBetween}>
                 <Badge
-                  label={arenaDoneToday ? 'HECHO HOY ✓ · 1/1' : 'ISLA JEFE · SCORECARD EN VIVO'}
+                  label={arenaDoneToday ? 'HECHO HOY · 1/1' : 'ISLA JEFE · SCORECARD EN VIVO'}
                   bg="rgba(255, 255, 255, 0.22)"
                   color="#FFFFFF"
                   icon="sparkles"
@@ -776,47 +743,6 @@ export function PracticeHubScreen() {
           </PressableScale>
         </Reveal>
 
-        {roleplayDoneToday ? (
-          <DailyDoneCard
-            title="¡Roleplay IA completado hoy!"
-            subtitle="Ya completaste tu conversación diaria con IA hoy. Mañana se desbloquea una nueva misión."
-            badge="1/1 hoy"
-            onBack={() => setActiveTab('topics')}
-            backLabel="Ir a Islas Tema"
-          />
-        ) : (
-        <IslandSkyBackdrop>
-          {missions.map((m, idx) => {
-            const firstUserIdx = missions.findIndex(
-              (item) => item.level === progress.level
-            );
-            const companionIdx = firstUserIdx >= 0 ? firstUserIdx : 0;
-            const isCurrent = idx === companionIdx;
-            const isLast = idx === missions.length - 1;
-            return (
-              <Reveal key={m.id} index={3 + idx}>
-                <FloatingIslandQuestNode
-                  index={idx}
-                  biomeKey="roleplay"
-                  stepLabel={`SIMULACIÓN · ${m.level}`}
-                  title={m.title}
-                  level={m.level}
-                  xpReward={40}
-                  active={isCurrent}
-                  showCompanion={isCurrent}
-                  onPress={() => {
-                    setSelectedMission(m);
-                    setMissionStage(0);
-                  }}
-                />
-                {!isLast ? (
-                  <SkyBridgeConnector fromLeft={idx % 2 === 0} />
-                ) : null}
-              </Reveal>
-            );
-          })}
-        </IslandSkyBackdrop>
-        )}
       </View>
     );
   };
@@ -841,9 +767,10 @@ export function PracticeHubScreen() {
             <View style={{ gap: 6 }}>
               <Text style={TYPE.caption}>Fortalezas de tu perfil:</Text>
               {examResult.strengthsEs.map((s) => (
-                <Text key={s} style={TYPE.subhead}>
-                  ✓ {s}
-                </Text>
+                <View key={s} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+                  <FlatIcon name="check" size={14} color={THEME.green} />
+                  <Text style={[TYPE.subhead, { flex: 1 }]}>{s}</Text>
+                </View>
               ))}
             </View>
             <View style={ui.row}>
@@ -1088,6 +1015,7 @@ const styles = StyleSheet.create({
   },
   islandStatRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 4,
   },

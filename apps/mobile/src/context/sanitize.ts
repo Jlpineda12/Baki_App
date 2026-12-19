@@ -115,6 +115,24 @@ export function sanitizeProgress(raw: unknown, fallback: Progress): Progress {
         Object.entries(p.dailyCompleted as Record<string, unknown>).map(([day, ids]) => [day, strArr(ids)])
       )
     ),
+    scenePassport: optional(p.scenePassport, isObj(p.scenePassport), () =>
+      Object.fromEntries(
+        Object.entries(p.scenePassport as Record<string, unknown>)
+          .filter(([, v]) => isObj(v))
+          .map(([k, v]) => {
+            const r = v as Record<string, unknown>;
+            return [
+              k,
+              {
+                stars: Math.max(0, Math.min(3, Math.round(num(r.stars, 0)))),
+                best: Math.max(0, Math.min(100, Math.round(num(r.best, 0)))),
+                plays: Math.max(0, Math.round(num(r.plays, 0))),
+                lastDate: typeof r.lastDate === 'string' ? r.lastDate : '',
+              },
+            ];
+          })
+      )
+    ),
     unlockedBakiItems: optional(p.unlockedBakiItems, Array.isArray(p.unlockedBakiItems), () => strArr(p.unlockedBakiItems)),
     reminders: optional(p.reminders, isObj(p.reminders), () => {
       const r = p.reminders as Record<string, unknown>;

@@ -174,9 +174,9 @@ export function LeagueScreen({ embedded = false }: { embedded?: boolean } = {}) 
           <View style={[styles.trophyCircle, { backgroundColor: BAND_META[myBand].color }]}>
             <FlatIcon name="trophy" size={26} color="#FFFFFF" />
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
             <Text style={styles.kicker}>TU POSICIÓN EN {BAND_META[myBand].tabLabel}</Text>
-            <View style={ui.row}>
+            <View style={[ui.rowWrap, { alignItems: 'center' }]}>
               <Text style={[styles.rank, { color: BAND_META[myBand].color }]}>#{myRankInOwnBand}</Text>
               <Badge
                 label={myRankInOwnBand <= 3 ? 'Podio Top 3' : `de ${myBandTotal} jugadores`}
