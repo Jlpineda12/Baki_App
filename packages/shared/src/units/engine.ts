@@ -1,4 +1,5 @@
 import type { PracticeLevel } from '../practice/types.js';
+import { uiLanguageFor } from '../practice/language.js';
 import { REQUIRED_BEFORE_QUIZ, type Unit, type UnitProgress, type UnitQuestion, type UnitStep } from './types.js';
 
 /* ------------------------------------------------------------------ */
@@ -66,6 +67,32 @@ function mc(q: string, correct: string, wrong: string[], seed: string, why?: str
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Clave estable de una pregunta, para recordar cuáles ya vio cada estudiante. */
+export function questionKey(q: Pick<UnitQuestion, 'q' | 'opts'>): string {
+  return `${hash(`${q.q}|${[...q.opts].sort().join('|')}`).toString(36)}`;
+}
+
+/**
+ * Vuelve a mezclar las opciones de una pregunta de opción múltiple con otra semilla (p. ej. el
+ * intento), así la respuesta correcta no queda siempre en la misma posición. Los bloques y los
+ * pares no se tocan.
+ */
+export function shuffleChoices(q: UnitQuestion, seed: string): UnitQuestion {
+  if ((q.kind && q.kind !== 'mc') || q.opts.length < 2) return q;
+  const correct = q.opts[q.a];
+  if (correct === undefined) return q;
+  const opts = seededShuffle(q.opts, `${seed}|${q.q}`);
+  return { ...q, opts, a: opts.indexOf(correct) };
+}
+
+/** Ordena un grupo poniendo primero las preguntas que el estudiante aún no ha visto. */
+function unseenFirst(pool: UnitQuestion[], seen?: ReadonlySet<string>): UnitQuestion[] {
+  if (!seen || !seen.size) return pool;
+  const fresh = pool.filter((q) => !seen.has(questionKey(q)));
+  const old = pool.filter((q) => seen.has(questionKey(q)));
+  return [...fresh, ...old];
+}
 
 /** Formas irregulares frecuentes (pasado y participio) para encontrar el término conjugado. */
 const IRREGULAR: Record<string, string[]> = {
@@ -361,12 +388,14 @@ export function unitQuestionBank(unit: Unit): UnitQuestion[] {
     bank.push(mc(`${spanish ? 'Gramática' : 'Grammar'} · ${lead}${g.q}`, g.a, g.opts, `${unit.id}-gr-${i}`, safeWhy));
   });
 
+  // Las explicaciones siguen la política de idioma de la app: español en A1–B1, inglés en B2–C2.
+  const spanishWhy = uiLanguageFor(unit.level) === 'es';
   (unit.extraQuiz ?? []).forEach((q) => {
     if (!spanish && hasSpanishChars(q.q)) return;
     const safeWhy =
-      q.why && (spanish || !hasSpanishChars(q.why))
+      q.why && (spanishWhy || !hasSpanishChars(q.why))
         ? q.why
-        : spanish
+        : spanishWhy
           ? `Respuesta correcta: «${q.opts[q.a] ?? ''}».`
           : `Correct answer: "${q.opts[q.a] ?? ''}".`;
     bank.push({ ...q, why: safeWhy });
@@ -407,21 +436,24 @@ function makeMatchQuestion(unit: Unit, seed: string): UnitQuestion | null {
  * Repaso variado de vocabulario (6 preguntas mezclando huecos, significado, contexto,
  * emparejar pares y construir la oración con bloques), distinto en cada intento.
  */
-export function buildVocabPractice(unit: Unit, attempt = 0, size = 6): UnitQuestion[] {
+export function buildVocabPractice(unit: Unit, attempt = 0, size = 6, seenKeys?: ReadonlySet<string>): UnitQuestion[] {
   const seed = `${unit.id}-vocab-${attempt}`;
   const bank = unitQuestionBank(unit);
-  const meaning = bank.filter((q) => q.kind !== 'blocks' && /^(¿Qué significa|Which word matches)/.test(q.q));
-  const cloze = bank.filter((q) => q.kind !== 'blocks' && /^(Completa:|Complete:)/.test(q.q));
-  const context = bank.filter((q) => q.kind !== 'blocks' && /^(En “|In “)/.test(q.q));
-  const recall = bank.filter((q) => q.kind !== 'blocks' && /^¿Cómo se dice/.test(q.q));
+  const handWritten = bank.filter((q) => q.cat === 'vocab');
+  const meaning = bank.filter((q) => !q.cat && q.kind !== 'blocks' && /^(¿Qué significa|Which word matches)/.test(q.q));
+  const cloze = bank.filter((q) => !q.cat && q.kind !== 'blocks' && /^(Completa:|Complete:)/.test(q.q));
+  const context = bank.filter((q) => !q.cat && q.kind !== 'blocks' && /^(En “|In “)/.test(q.q));
+  const recall = bank.filter((q) => !q.cat && q.kind !== 'blocks' && /^¿Cómo se dice/.test(q.q));
   const blocks = bank.filter((q) => q.kind === 'blocks' && !/^(Gramática|Grammar) ·/.test(q.q));
 
   const picked: UnitQuestion[] = [];
   const seen = new Set<string>();
-  const addFrom = (pool: UnitQuestion[], count: number, salt: string) => {
-    for (const q of seededShuffle(pool, `${seed}-${salt}`)) {
+  // Primero solo preguntas que el estudiante no ha visto; las vistas solo rellenan al final.
+  const addFrom = (pool: UnitQuestion[], count: number, salt: string, allowSeen = false) => {
+    for (const q of unseenFirst(seededShuffle(pool, `${seed}-${salt}`), seenKeys)) {
       if (picked.length >= size || count <= 0) break;
       if (seen.has(q.q)) continue;
+      if (!allowSeen && seenKeys?.has(questionKey(q))) continue;
       seen.add(q.q);
       picked.push(q);
       count--;
@@ -433,19 +465,24 @@ export function buildVocabPractice(unit: Unit, attempt = 0, size = 6): UnitQuest
     seen.add(matchQ.q);
     picked.push(matchQ);
   }
+  // Una pregunta escrita a mano (colocación, la que no encaja, sinónimo…) rompe la monotonía.
+  addFrom(handWritten, 1, 'hw');
   addFrom(cloze, 2, 'c');
   addFrom(meaning, 1, 'm');
   addFrom(context, 1, 'ctx');
   addFrom(blocks, 1, 'blk');
-  addFrom([...recall, ...cloze, ...meaning, ...context], size - picked.length, 'fill');
-  return seededShuffle(picked, `${seed}-out`).slice(0, size);
+  addFrom([...recall, ...cloze, ...meaning, ...context, ...handWritten], size - picked.length, 'fill');
+  addFrom([...recall, ...cloze, ...meaning, ...context, ...handWritten, ...blocks], size - picked.length, 'fill-seen', true);
+  return seededShuffle(picked, `${seed}-out`)
+    .slice(0, size)
+    .map((q) => shuffleChoices(q, seed));
 }
 
 /**
  * Práctica variada de gramática: mezcla huecos gramaticales + 1 reto de ordenar bloques
  * con los ejemplos de la regla, rotando preguntas y opciones en cada intento.
  */
-export function buildGrammarPractice(unit: Unit, attempt = 0, size = 6): UnitQuestion[] {
+export function buildGrammarPractice(unit: Unit, attempt = 0, size = 6, seenKeys?: ReadonlySet<string>): UnitQuestion[] {
   const seed = `${unit.id}-grammar-${attempt}`;
   const spanish = SPANISH_SUPPORT.includes(unit.level);
   const mcItems = unit.grammar.practice.map((g, i) => {
@@ -472,9 +509,17 @@ export function buildGrammarPractice(unit: Unit, attempt = 0, size = 6): UnitQue
     })
     .filter((x): x is UnitQuestion => x !== null);
 
+  const handWritten = unseenFirst(
+    seededShuffle(
+      (unit.extraQuiz ?? []).filter((q) => q.cat === 'grammar'),
+      `${seed}-hw`
+    ),
+    seenKeys
+  ).slice(0, 1);
   const pickBlocks = seededShuffle(blockItems, `${seed}-b`).slice(0, 2);
-  const pickMc = seededShuffle(mcItems, `${seed}-m`).slice(0, Math.min(size - pickBlocks.length, mcItems.length));
-  return seededShuffle([...pickMc, ...pickBlocks], `${seed}-mix`);
+  const room = Math.max(0, size - pickBlocks.length - handWritten.length);
+  const pickMc = unseenFirst(seededShuffle(mcItems, `${seed}-m`), seenKeys).slice(0, Math.min(room, mcItems.length));
+  return seededShuffle([...pickMc, ...handWritten, ...pickBlocks], `${seed}-mix`).map((q) => shuffleChoices(q, seed));
 }
 
 /**
@@ -549,36 +594,48 @@ export function buildLessonPractice(unit: Unit, lessonIndex: number, attempt = 0
  * Quiz final equilibrado: 10 preguntas variadas entre gramática, huecos en contexto,
  * situaciones comunicativas, comprensión en oración y armar oraciones con bloques.
  */
-export function buildUnitQuiz(unit: Unit, attempt = 0, size = 10): UnitQuestion[] {
+export function buildUnitQuiz(unit: Unit, attempt = 0, size = 10, seenKeys?: ReadonlySet<string>): UnitQuestion[] {
   const seed = `${unit.id}-quiz-${attempt}`;
   const bank = unitQuestionBank(unit);
+  const handWritten = bank.filter((q) => q.cat);
   const grammar = bank.filter((q) => q.kind !== 'blocks' && /^(Gramática|Grammar) ·/.test(q.q));
   const situations = bank.filter((q) => q.kind !== 'blocks' && /^(Función|Function|Situación|Expression) ·/.test(q.q));
-  const cloze = bank.filter((q) => q.kind !== 'blocks' && /^(Completa:|Complete:)/.test(q.q));
+  const cloze = bank.filter((q) => !q.cat && q.kind !== 'blocks' && /^(Completa:|Complete:)/.test(q.q));
   const blocks = bank.filter((q) => q.kind === 'blocks');
-  const other = bank.filter((q) => q.kind !== 'blocks' && !grammar.includes(q) && !situations.includes(q) && !cloze.includes(q));
+  const other = bank.filter(
+    (q) => q.kind !== 'blocks' && !q.cat && !grammar.includes(q) && !situations.includes(q) && !cloze.includes(q)
+  );
 
   const picked: UnitQuestion[] = [];
   const seen = new Set<string>();
-  const addFrom = (pool: UnitQuestion[], count: number, salt: string) => {
-    for (const q of seededShuffle(pool, `${seed}-${salt}`)) {
+  // Primero solo preguntas que el estudiante no ha visto; las vistas solo rellenan al final.
+  const addFrom = (pool: UnitQuestion[], count: number, salt: string, allowSeen = false) => {
+    for (const q of unseenFirst(seededShuffle(pool, `${seed}-${salt}`), seenKeys)) {
       if (picked.length >= size || count <= 0) break;
       if (seen.has(q.q)) continue;
+      if (!allowSeen && seenKeys?.has(questionKey(q))) continue;
       seen.add(q.q);
       picked.push(q);
       count--;
     }
   };
 
-  const freshGrammar = grammar.length > 4 && attempt % 2 === 0 ? grammar.slice(4) : grammar;
-  addFrom(freshGrammar.length >= 3 ? freshGrammar : grammar, 3, 'gr');
+  // Sin historial se alternan mitades de la gramática entre intentos; con historial manda lo no visto.
+  const freshGrammar = !seenKeys?.size && grammar.length > 4 && attempt % 2 === 0 ? grammar.slice(4) : grammar;
+  // 3 preguntas escritas a mano con formatos distintos (colocaciones, registro, error, inferencia…).
+  addFrom(handWritten, 3, 'hw');
+  addFrom(freshGrammar.length >= 3 ? freshGrammar : grammar, 2, 'gr');
   addFrom(cloze, 2, 'cl');
-  addFrom(situations, 2, 'sit');
+  addFrom(situations, 1, 'sit');
   addFrom(blocks, 1, 'blk');
   addFrom(other, size - picked.length, 'voc');
   addFrom(bank, size - picked.length, 'fill');
+  addFrom(bank, size - picked.length, 'fill-seen', true);
 
-  return seededShuffle(picked, `${seed}-all`).slice(0, size);
+  // Las opciones se vuelven a mezclar en cada intento: la respuesta cambia de lugar.
+  return seededShuffle(picked, `${seed}-all`)
+    .slice(0, size)
+    .map((q) => shuffleChoices(q, seed));
 }
 
 export const QUIZ_PASS = 70;

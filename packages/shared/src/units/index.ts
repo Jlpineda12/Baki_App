@@ -20,6 +20,11 @@ import { B1_LESSONS } from './content/lessons-b1.js';
 import { B2_LESSONS } from './content/lessons-b2.js';
 import { C1_LESSONS } from './content/lessons-c1.js';
 import { C2_LESSONS } from './content/lessons-c2.js';
+import { A2_BANK } from './content/bank-a2.js';
+import { B1_BANK } from './content/bank-b1.js';
+import { B2_BANK } from './content/bank-b2.js';
+import { C1_BANK } from './content/bank-c1.js';
+import { C2_BANK } from './content/bank-c2.js';
 import { blankTerm, seededShuffle } from './engine.js';
 import type { Unit, UnitLesson, UnitQuestion } from './types.js';
 
@@ -35,10 +40,23 @@ const LESSONS: Record<string, UnitLesson[]> = {
   ...C2_LESSONS,
 };
 
-/** Unidades con sus funciones comunicativas (viven en content/lessons-*.ts para no alargar cada archivo). */
+/** Banco ampliado escrito a mano (10 preguntas variadas por isla de A2 a C2). */
+export const EXPANDED_UNIT_BANK: Record<string, UnitQuestion[]> = {
+  ...A2_BANK,
+  ...B1_BANK,
+  ...B2_BANK,
+  ...C1_BANK,
+  ...C2_BANK,
+};
+
+/**
+ * Unidades con sus funciones comunicativas (viven en content/lessons-*.ts para no alargar cada
+ * archivo) y su banco ampliado de preguntas (content/bank-*.ts), que se suma a las preguntas extra.
+ */
 export const ALL_UNITS: Unit[] = [...A1_UNITS, ...A2_UNITS, ...B1_UNITS, ...B2_UNITS, ...C1_UNITS, ...C2_UNITS].map((u) => ({
   ...u,
   lessons: LESSONS[u.id] ?? u.lessons ?? [],
+  extraQuiz: [...(u.extraQuiz ?? []), ...(EXPANDED_UNIT_BANK[u.id] ?? [])],
 }));
 
 export function unitsForLevel(level: PracticeLevel): Unit[] {

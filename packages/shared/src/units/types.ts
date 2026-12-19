@@ -25,6 +25,11 @@ export interface UnitQuestion {
   pairs?: Array<{ left: string; right: string }>;
   /** Frase completa en inglés para reproducir en audio (obligatoria en `audio-blocks`, opcional en otros). */
   speak?: string;
+  /**
+   * Preguntas del banco ampliado (content/bank-*.ts): además del quiz final, se reparten en el
+   * repaso de vocabulario (`vocab`), la práctica de gramática (`grammar`) o el quiz (`usage`).
+   */
+  cat?: 'vocab' | 'grammar' | 'usage';
 }
 
 /** Hueco para completar: `q` lleva "___" y `a` es la respuesta; `opts` incluye la respuesta. */
