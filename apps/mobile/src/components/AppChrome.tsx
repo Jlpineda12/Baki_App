@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { open186 } from '../services/brand186';
 import { Text } from '../i18n';
 import { useGame, type TabId } from '../context/GameContext';
 import { playSfx } from '../services/sfx';
@@ -285,13 +286,18 @@ export function TopBar() {
                 <Text style={styles.drawerLogoutText}>Cambiar de perfil</Text>
               </PressableScale>
             ) : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 8 }}>
+            <PressableScale
+              onPress={() => runAndClose(open186)}
+              accessibilityRole="link"
+              accessibilityLabel="Hecho por 186. Abrir la página de 186"
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 8 }}
+            >
               <Text style={{ fontSize: 12, fontWeight: '700', color: THEME.ink3 }}>Hecho por</Text>
               <View style={{ backgroundColor: '#0b0b0b', borderRadius: 8, paddingHorizontal: 8, paddingTop: 3, paddingBottom: 4, alignItems: 'center' }}>
                 <Text style={{ fontSize: 12, fontWeight: '900', color: '#efede6', letterSpacing: -0.5 }}>186</Text>
                 <View style={{ width: '100%', height: 2.5, backgroundColor: '#d4ff3a', borderRadius: 2, marginTop: 1.5 }} />
               </View>
-            </View>
+            </PressableScale>
           </Animated.View>
           <Pressable style={{ flex: 1 }} onPress={closeMenu} />
         </View>

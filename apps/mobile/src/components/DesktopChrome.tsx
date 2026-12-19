@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { open186 } from '../services/brand186';
 import { accent } from '@lingopulse/shared';
 import { getUiLanguage, Text } from '../i18n';
 import { useGame, type TabId } from '../context/GameContext';
@@ -179,13 +180,18 @@ export function DesktopSidebar() {
         </View>
       ) : null}
 
-      <View style={styles.footer186}>
+      <PressableScale
+        onPress={open186}
+        style={styles.footer186}
+        accessibilityRole="link"
+        accessibilityLabel="Hecho por 186. Abrir la página de 186"
+      >
         <Text style={styles.footer186Text}>Hecho por</Text>
         <View style={styles.badge186}>
           <Text style={styles.badge186Num}>186</Text>
           <View style={styles.badge186Bar} />
         </View>
-      </View>
+      </PressableScale>
     </View>
   );
 }

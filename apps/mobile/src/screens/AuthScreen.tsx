@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { open186 } from '../services/brand186';
 import type { BakiShapeId, PracticeLevel } from '@lingopulse/shared';
 import { resolveBakiShape } from '@lingopulse/shared';
 import { Text } from '../i18n';
@@ -287,13 +288,18 @@ export function AuthScreen() {
               </PressableScale>
             </View>
 
-            <View style={local.desktopBrandFoot}>
+            <PressableScale
+              onPress={open186}
+              style={local.desktopBrandFoot}
+              accessibilityRole="link"
+              accessibilityLabel="Hecho por 186. Abrir la página de 186"
+            >
               <Text style={local.desktopBrandFootText}>Hecho por</Text>
               <View style={local.badge186}>
                 <Text style={local.badge186Num}>186</Text>
                 <View style={local.badge186Bar} />
               </View>
-            </View>
+            </PressableScale>
           </View>
         </View>
       </View>
